@@ -1,0 +1,1093 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BrickWall,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  DoorOpen,
+  Eye,
+  EyeOff,
+  FilePlus2,
+  FolderOpen,
+  Group,
+  Hand,
+  ImageDown,
+  Layers3,
+  Lock,
+  Magnet,
+  Menu,
+  MoreVertical,
+  MousePointer2,
+  PanelTop,
+  RotateCw,
+  Save,
+  Scissors,
+  Search,
+  Trash2,
+  Undo2,
+  Ungroup,
+  Unlock,
+  Redo2,
+  ZoomIn,
+  ZoomOut,
+  PanelsTopLeft,
+} from "lucide-react";
+import EditorCanvas, { viewportForContent } from "./EditorCanvas";
+import { alignAttachedOpenings, contentBounds, doorPlacementOnWall, orientTrackedCameras, splitWallAndOpenings, wallCenter, wallLength } from "./geometry";
+import mordisquitoSlashes from "./assets/mordisquito-slashes-red.png";
+import {
+  EMPTY_VIEWPORT,
+  createObject,
+  createProject,
+  nextAutomaticName,
+  normalizeProject,
+  normalizeViewport,
+  reorderObjects,
+  selectionWithGroups,
+} from "./projectModel";
+
+const STORAGE_KEY = "planta:project:v6";
+const PREVIOUS_STORAGE_KEYS = ["planta:project:v5", "planta:project:v4", "planta:project:v3", "planta:project:v2"];
+const LEGACY_KEY = "planta:objects";
+const constrainObjects = (objects) => alignAttachedOpenings(orientTrackedCameras(objects));
+
+function CameraPlanIcon({ size = 24 }) {
+  return (
+    <svg className="plan-icon" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M5 16 L14 21 V27 L5 32 Z M14 19 H20 V29 H14" />
+      <rect x="20" y="12" width="21" height="24" rx="3" />
+      <path d="M27 12 V9 H34 V12 M41 19 H45 V29 H41" />
+      <path className="direction-fill" d="M25 24 L31 20 V28 Z" />
+    </svg>
+  );
+}
+
+function PersonPlanIcon({ size = 24 }) {
+  return (
+    <svg className="plan-icon" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="23" cy="24" r="18" />
+      <circle cx="23" cy="20" r="6.5" />
+      <path d="M14 31 V27 Q14 25 17 25 H18 M28 25 H29 Q32 25 32 27 V31 Q32 35 23 35 Q14 35 14 31 Z" />
+      <path className="direction-fill" d="M41 24 L36 20 V28 Z" />
+    </svg>
+  );
+}
+
+function LightPlanIcon({ size = 24 }) {
+  return (
+    <svg className="plan-icon" width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="20" cy="24" r="13" />
+      <path d="M16 11 V7 H24 V11 M7 20 H4 V28 H7 M33 18 L44 13 V35 L33 30 Z" />
+      <path className="direction-fill" d="M27 24 L23 20 V28 Z" />
+    </svg>
+  );
+}
+
+function BrandMark() {
+  return <img className="bite-mark" src={mordisquitoSlashes} alt="" aria-hidden="true" />;
+}
+
+function Header({ onNew, onSave, onLoad, onExport, onUndo, onRedo, canUndo, canRedo, savedAt, scene, onScene }) {
+  return (
+    <header className="topbar">
+      <div className="brand-area">
+        <button className="icon-button menu-button" aria-label="Abrir menú"><Menu size={19} /></button>
+        <div className="brand">
+          <div className="brand-title"><span>PLANTA</span><BrandMark /></div>
+          <div className="brand-subtitle">
+            <span>Editor de plantas de cámara</span>
+            <small>por El Mordisquito Films</small>
+          </div>
+        </div>
+      </div>
+      <div className="project-meta">
+        <input className="project-name" value={scene} onChange={(event) => onScene(event.target.value)} aria-label="Nombre de la planta" />
+        <span className="save-state"><Save size={13} /> Guardado local · {savedAt}</span>
+      </div>
+      <div className="header-actions">
+        <button className="icon-button" aria-label="Deshacer" title="Deshacer · Ctrl+Z" onClick={onUndo} disabled={!canUndo}><Undo2 size={17} /></button>
+        <button className="icon-button" aria-label="Rehacer" title="Rehacer · Ctrl+Y" onClick={onRedo} disabled={!canRedo}><Redo2 size={17} /></button>
+        <button className="icon-button" aria-label="Nueva planta" onClick={onNew}><FilePlus2 size={17} /></button>
+        <button className="icon-button" aria-label="Guardar proyecto JSON" onClick={onSave}><Save size={17} /></button>
+        <button className="icon-button" aria-label="Cargar proyecto JSON" onClick={onLoad}><FolderOpen size={17} /></button>
+        <button className="export-button" onClick={onExport}><ImageDown size={16} /> Exportar PNG</button>
+        <button className="icon-button" aria-label="Más opciones"><MoreVertical size={17} /></button>
+      </div>
+    </header>
+  );
+}
+
+const CATALOG = [
+  { title: "Cámara", type: "camera", label: "Cámara", Icon: CameraPlanIcon },
+  { title: "Luz", type: "light", label: "Luz", Icon: LightPlanIcon },
+  { title: "Personajes", type: "person", label: "Personaje", Icon: PersonPlanIcon },
+];
+
+function SidebarTabs({ activePanel, onPanel }) {
+  return (
+    <div className="sidebar-tabs" role="tablist" aria-label="Panel lateral">
+      <button className={activePanel === "library" ? "active" : ""} onClick={() => onPanel("library")} role="tab">Biblioteca</button>
+      <button className={activePanel === "layers" ? "active" : ""} onClick={() => onPanel("layers")} role="tab">Capas</button>
+    </div>
+  );
+}
+
+function Library({ onAdd, tool, onTool, activePanel, onPanel }) {
+  const [query, setQuery] = useState("");
+  const beginDrag = (event, type) => {
+    event.dataTransfer.setData("application/x-planta-object", type);
+    event.dataTransfer.setData("text/plain", type);
+    event.dataTransfer.effectAllowed = "copy";
+  };
+  const matches = (label) => label.toLowerCase().includes(query.trim().toLowerCase());
+
+  return (
+    <aside className="library">
+      <SidebarTabs activePanel={activePanel} onPanel={onPanel} />
+      <div className="panel-heading sidebar-heading"><span>Objetos</span><span className="panel-index">01</span></div>
+      <label className="search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar objeto" /></label>
+      <div className="catalog">
+        {CATALOG.filter((item) => matches(item.label)).map(({ title, type, label, Icon }) => (
+          <section className="catalog-group" key={type}>
+            <h2>{title}</h2>
+            <div className="tool-list">
+              <button className="tool-item" draggable onDragStart={(event) => beginDrag(event, type)} onClick={() => onAdd(type)}>
+                <span className="tool-icon"><Icon size={20} /></span><span>{label}</span><b>+</b>
+              </button>
+            </div>
+          </section>
+        ))}
+        {(matches("Puerta") || matches("Ventana corredera") || matches("Ventana fija") || matches("Ventana abatible") || matches("Muro fijo") || matches("Muro móvil") || matches("Dividir muro")) && (
+          <section className="catalog-group">
+            <h2>Arquitectura</h2>
+            <div className="tool-list">
+              {matches("Puerta") && (
+                <button className="tool-item" draggable onDragStart={(event) => beginDrag(event, "door")} onClick={() => onAdd("door")}>
+                  <span className="tool-icon"><DoorOpen size={19} /></span><span>Puerta</span><b>+</b>
+                </button>
+              )}
+              {(matches("Ventana corredera") || matches("Ventana fija") || matches("Ventana abatible")) && (
+                <p className="catalog-subgroup-title">Ventanas</p>
+              )}
+              {matches("Ventana corredera") && (
+                <button className="tool-item" draggable onDragStart={(event) => beginDrag(event, "window:sliding")} onClick={() => onAdd("window", undefined, { windowKind: "sliding" })}>
+                  <span className="tool-icon"><PanelsTopLeft size={19} /></span><span>Corredera</span><b>+</b>
+                </button>
+              )}
+              {matches("Ventana fija") && (
+                <button className="tool-item" draggable onDragStart={(event) => beginDrag(event, "window:fixed")} onClick={() => onAdd("window", undefined, { windowKind: "fixed" })}>
+                  <span className="tool-icon"><PanelsTopLeft size={19} /></span><span>Paño fijo</span><b>+</b>
+                </button>
+              )}
+              {matches("Ventana abatible") && (
+                <button className="tool-item" draggable onDragStart={(event) => beginDrag(event, "window:casement")} onClick={() => onAdd("window", undefined, { windowKind: "casement" })}>
+                  <span className="tool-icon"><PanelsTopLeft size={19} /></span><span>Abatible</span><b>+</b>
+                </button>
+              )}
+              {matches("Muro fijo") && (
+                <button className={`tool-item wall-tool ${tool === "wall-fixed" ? "active" : ""}`} onClick={() => onTool("wall-fixed")}>
+                  <span className="tool-icon"><BrickWall size={19} /></span><span>Muro fijo</span><b>↗</b>
+                </button>
+              )}
+              {matches("Muro móvil") && (
+                <button className={`tool-item wall-tool ${tool === "wall-mobile" ? "active" : ""}`} onClick={() => onTool("wall-mobile")}>
+                  <span className="tool-icon"><PanelTop size={19} /></span><span>Muro móvil</span><b>↗</b>
+                </button>
+              )}
+              {matches("Dividir muro") && (
+                <button className={`tool-item wall-tool ${tool === "wall-split" ? "active" : ""}`} onClick={() => onTool("wall-split")}>
+                  <span className="tool-icon"><Scissors size={18} /></span><span>Dividir muro</span><b>⌁</b>
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
+      <p className="library-note">Muros: cada clic fija un nodo; Enter termina; Escape cancela el tramo actual; Shift restringe a ángulos de 45°.</p>
+    </aside>
+  );
+}
+
+const LAYER_FILTERS = [
+  { id: "all", label: "Todos" },
+  { id: "camera", label: "Cámaras" },
+  { id: "person", label: "Personas" },
+  { id: "light", label: "Luces" },
+  { id: "door", label: "Puertas" },
+  { id: "window", label: "Ventanas" },
+  { id: "wall", label: "Muros" },
+];
+
+function LayerIcon({ object }) {
+  if (object.type === "camera") return <CameraPlanIcon size={18} />;
+  if (object.type === "person") return <PersonPlanIcon size={18} />;
+  if (object.type === "light") return <LightPlanIcon size={18} />;
+  if (object.type === "door") return <DoorOpen size={17} />;
+  if (object.type === "window") return <PanelsTopLeft size={17} />;
+  return object.wallKind === "mobile" ? <PanelTop size={17} /> : <BrickWall size={17} />;
+}
+
+function layerTypeName(object) {
+  if (object.type === "camera") return "Cámara";
+  if (object.type === "person") return "Personaje";
+  if (object.type === "light") return "Luz";
+  if (object.type === "door") return "Puerta";
+  if (object.type === "window") {
+    if (object.windowKind === "fixed") return "Ventana fija";
+    if (object.windowKind === "casement") return "Ventana abatible";
+    return "Ventana corredera";
+  }
+  return object.wallKind === "mobile" ? "Muro móvil" : "Muro fijo";
+}
+
+function LayersPanel({
+  objects,
+  selectedIds,
+  activePanel,
+  onPanel,
+  onSelect,
+  onRename,
+  onToggleVisibility,
+  onToggleLock,
+  onReorder,
+  onGroup,
+  onUngroup,
+}) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const groups = useMemo(() => {
+    const ids = [...new Set(objects.map((object) => object.groupId).filter(Boolean))];
+    return new Map(ids.map((id, index) => [id, index + 1]));
+  }, [objects]);
+  const filtered = objects
+    .map((object, index) => ({ object, index }))
+    .filter(({ object }) => filter === "all" || object.type === filter)
+    .filter(({ object }) => object.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .reverse();
+  const groupedSelection = selectedIds.some((id) => objects.find((object) => object.id === id)?.groupId);
+
+  return (
+    <aside className="library layers-panel">
+      <SidebarTabs activePanel={activePanel} onPanel={onPanel} />
+      <div className="panel-heading sidebar-heading"><span>Orden visual</span><span className="panel-index">01</span></div>
+      <label className="search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar en capas" /></label>
+      <div className="layer-filters" aria-label="Filtrar capas">
+        {LAYER_FILTERS.map((item) => (
+          <button key={item.id} className={filter === item.id ? "active" : ""} onClick={() => setFilter(item.id)}>{item.label}</button>
+        ))}
+      </div>
+      <div className="layer-batch-actions">
+        <button onClick={onGroup} disabled={selectedIds.length < 2}><Group size={14} /> Agrupar</button>
+        <button onClick={onUngroup} disabled={!groupedSelection}><Ungroup size={14} /> Desagrupar</button>
+      </div>
+      <div className="layer-list">
+        {filtered.map(({ object, index }) => {
+          const selected = selectedIds.includes(object.id);
+          const groupNumber = object.groupId ? groups.get(object.groupId) : null;
+          return (
+            <div
+              key={object.id}
+              className={`layer-row ${selected ? "selected" : ""} ${object.visible === false ? "hidden-layer" : ""} ${groupNumber ? "grouped-layer" : ""}`}
+              onClick={(event) => onSelect(object.id, event.shiftKey)}
+            >
+              <span className="layer-symbol"><LayerIcon object={object} /></span>
+              <div className="layer-copy">
+                <input
+                  value={object.name}
+                  aria-label={`Nombre de ${object.name}`}
+                  onClick={(event) => event.stopPropagation()}
+                  onChange={(event) => onRename(object.id, event.target.value)}
+                  onFocus={() => onSelect(object.id, false)}
+                />
+                <small>{layerTypeName(object)}{groupNumber ? ` · Grupo ${groupNumber}` : ""}</small>
+              </div>
+              <div className="layer-primary-actions">
+                <button title={object.visible === false ? "Mostrar" : "Ocultar"} onClick={(event) => { event.stopPropagation(); onToggleVisibility(object.id); }}>
+                  {object.visible === false ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+                <button title={object.locked ? "Desbloquear" : "Bloquear"} onClick={(event) => { event.stopPropagation(); onToggleLock(object.id); }}>
+                  {object.locked ? <Lock size={14} /> : <Unlock size={14} />}
+                </button>
+              </div>
+              <div className="layer-order-actions">
+                <button title="Traer hacia delante" disabled={index === objects.length - 1} onClick={(event) => { event.stopPropagation(); onReorder(object.id, 1); }}><ChevronUp size={13} /></button>
+                <button title="Enviar hacia atrás" disabled={index === 0} onClick={(event) => { event.stopPropagation(); onReorder(object.id, -1); }}><ChevronDown size={13} /></button>
+              </div>
+            </div>
+          );
+        })}
+        {!filtered.length && <p className="empty-layer-list">No hay capas que coincidan con este filtro.</p>}
+      </div>
+      <p className="library-note">La primera capa de la lista queda por delante en el plano. Usa Mayús para ampliar la selección.</p>
+    </aside>
+  );
+}
+
+function NumberField({ label, value, suffix, step = 1, min, max, onChange }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <div>
+        <input type="number" value={Number.isFinite(value) ? value : 0} step={step} min={min} max={max} onChange={(event) => onChange(Number(event.target.value))} />
+        {suffix && <em>{suffix}</em>}
+      </div>
+    </label>
+  );
+}
+
+function ToggleField({ label, checked, onChange }) {
+  return <label className="toggle-field"><span>{label}</span><input type="checkbox" checked={Boolean(checked)} onChange={(event) => onChange(event.target.checked)} /></label>;
+}
+
+function Inspector({ object, selectionCount, onUpdate, onDelete, onDuplicate }) {
+  const typeName = object?.type === "camera" ? "Cámara" : object?.type === "person" ? "Personaje" : object?.type === "light" ? "Luz" : object?.type === "door" ? "Puerta" : object?.type === "window" ? "Ventana" : object?.wallKind === "mobile" ? "Muro móvil" : "Muro fijo";
+  const wallMidpoint = object?.type === "wall" ? wallCenter(object) : null;
+
+  return (
+    <aside className="inspector">
+      <div className="panel-heading"><span>Propiedades</span><span className="panel-index">02</span></div>
+      {selectionCount > 1 ? (
+        <div className="empty-inspector multi-inspector">
+          <MousePointer2 size={24} strokeWidth={1.3} />
+          <h2>{selectionCount} elementos seleccionados</h2>
+          <p>Muévelos, duplícalos, bloquéalos o elimínalos como un conjunto.</p>
+        </div>
+      ) : !object ? (
+        <div className="empty-inspector">
+          <MousePointer2 size={24} strokeWidth={1.3} />
+          <h2>Ningún objeto seleccionado</h2>
+          <p>Selecciona un elemento para editarlo aquí o directamente sobre el lienzo.</p>
+        </div>
+      ) : (
+        <div className="properties">
+          <section className="object-summary">
+            <span className="object-number">{typeName.slice(0, 2).toUpperCase()}</span>
+            <div><p>{typeName}</p><h2>{object.name}</h2></div>
+          </section>
+          <section className="property-section">
+            <h3>Identificación</h3>
+            <label className="field full"><span>Nombre</span><div><input value={object.name} onChange={(event) => onUpdate({ name: event.target.value, label: event.target.value })} /></div></label>
+            {object.type !== "wall" && (
+              <label className="color-field"><span>Color</span><input type="color" value={object.color} onChange={(event) => onUpdate({ color: event.target.value })} /><code>{object.color}</code></label>
+            )}
+            <ToggleField label="Bloquear elemento" checked={object.locked} onChange={(locked) => onUpdate({ locked })} />
+          </section>
+
+          {object.type === "wall" ? (
+            <>
+              <section className="property-section">
+                <h3>Geometría métrica</h3>
+                <div className="metric-readout"><span>Longitud aproximada</span><strong>{(wallLength(object) / 100).toFixed(2)} m</strong></div>
+                <div className="field-grid">
+                  <NumberField label="Grosor" value={object.thickness} suffix="cm" min={1} onChange={(thickness) => onUpdate({ thickness: Math.max(1, thickness) })} />
+                  <NumberField label="Centro X" value={Math.round(wallMidpoint.x)} suffix="cm" onChange={(x) => {
+                    const dx = x - wallMidpoint.x;
+                    onUpdate({ x1: object.x1 + dx, x2: object.x2 + dx, controlX: object.controlX + dx });
+                  }} />
+                  <NumberField label="Inicio X" value={Math.round(object.x1)} suffix="cm" onChange={(x1) => onUpdate({ x1 })} />
+                  <NumberField label="Inicio Y" value={Math.round(object.y1)} suffix="cm" onChange={(y1) => onUpdate({ y1 })} />
+                  <NumberField label="Final X" value={Math.round(object.x2)} suffix="cm" onChange={(x2) => onUpdate({ x2 })} />
+                  <NumberField label="Final Y" value={Math.round(object.y2)} suffix="cm" onChange={(y2) => onUpdate({ y2 })} />
+                  <NumberField label="Curva X" value={Math.round(object.controlX)} suffix="cm" onChange={(controlX) => onUpdate({ controlX })} />
+                  <NumberField label="Curva Y" value={Math.round(object.controlY)} suffix="cm" onChange={(controlY) => onUpdate({ controlY })} />
+                </div>
+              </section>
+              <section className="property-section">
+                <h3>Tipo de muro</h3>
+                <div className="segmented-control">
+                  <button className={object.wallKind === "fixed" ? "active" : ""} onClick={() => onUpdate({ wallKind: "fixed" })}>Fijo</button>
+                  <button className={object.wallKind === "mobile" ? "active" : ""} onClick={() => onUpdate({ wallKind: "mobile" })}>Móvil</button>
+                </div>
+              </section>
+            </>
+          ) : (
+            <section className="property-section">
+              <h3>Transformación</h3>
+              <div className="field-grid">
+                <NumberField label="Posición X" value={Math.round(object.x)} suffix="cm" onChange={(x) => onUpdate({ x })} />
+                <NumberField label="Posición Y" value={Math.round(object.y)} suffix="cm" onChange={(y) => onUpdate({ y })} />
+                <NumberField label="Rotación" value={Math.round(object.rotation)} suffix="°" onChange={(rotation) => onUpdate({ rotation })} />
+              </div>
+            </section>
+          )}
+
+          {object.type === "camera" && (
+            <section className="property-section">
+              <h3>Cono de visión</h3>
+              <ToggleField label="Mostrar cono" checked={object.fieldOfViewVisible} onChange={(fieldOfViewVisible) => onUpdate({ fieldOfViewVisible })} />
+              <div className="field-grid">
+                <NumberField label="Distancia" value={object.fieldOfViewDistance} suffix="cm" min={40} onChange={(fieldOfViewDistance) => onUpdate({ fieldOfViewDistance })} />
+                <NumberField label="Ángulo" value={object.fieldOfViewAngle} suffix="°" min={10} max={140} onChange={(fieldOfViewAngle) => onUpdate({ fieldOfViewAngle })} />
+              </div>
+            </section>
+          )}
+          {object.type === "person" && (
+            <section className="property-section">
+              <h3>Dirección y acción</h3>
+              <ToggleField label="Mostrar mirada" checked={object.lookDirectionVisible} onChange={(lookDirectionVisible) => onUpdate({ lookDirectionVisible })} />
+              <ToggleField label="Mostrar movimiento" checked={object.movementArrowVisible} onChange={(movementArrowVisible) => onUpdate({ movementArrowVisible })} />
+              <label className="field full"><span>Acción</span><div><input value={object.actionText} onChange={(event) => onUpdate({ actionText: event.target.value })} /></div></label>
+            </section>
+          )}
+          {object.type === "light" && (
+            <section className="property-section">
+              <h3>Haz de luz</h3>
+              <label className="field full"><span>Tipo de luz</span><div><input value={object.lightType} onChange={(event) => onUpdate({ lightType: event.target.value })} /></div></label>
+              <ToggleField label="Mostrar haz" checked={object.lightBeamVisible} onChange={(lightBeamVisible) => onUpdate({ lightBeamVisible })} />
+              <div className="field-grid">
+                <NumberField label="Distancia" value={object.lightBeamDistance} suffix="cm" min={40} onChange={(lightBeamDistance) => onUpdate({ lightBeamDistance })} />
+                <NumberField label="Ángulo" value={object.lightBeamAngle} suffix="°" min={10} max={140} onChange={(lightBeamAngle) => onUpdate({ lightBeamAngle })} />
+              </div>
+            </section>
+          )}
+          {object.type === "door" && (
+            <section className="property-section">
+              <h3>Apertura de puerta</h3>
+              <div className="metric-readout"><span>Anchura de paso</span><strong>{Math.round(object.width)} cm</strong></div>
+              <NumberField label="Anchura" value={Math.round(object.width)} suffix="cm" min={40} max={300} onChange={(width) => onUpdate({ width: Math.max(40, width) })} />
+              <span className="property-label">Sentido de apertura</span>
+              <div className="segmented-control property-segment">
+                <button className={object.swingDirection === "in" ? "active" : ""} onClick={() => onUpdate({ swingDirection: "in" })}>Adentro</button>
+                <button className={object.swingDirection === "out" ? "active" : ""} onClick={() => onUpdate({ swingDirection: "out" })}>Afuera</button>
+              </div>
+              <span className="property-label">Lado de bisagra</span>
+              <div className="segmented-control property-segment">
+                <button className={object.hingeSide === "left" ? "active" : ""} onClick={() => onUpdate({ hingeSide: "left" })}>Izquierda</button>
+                <button className={object.hingeSide === "right" ? "active" : ""} onClick={() => onUpdate({ hingeSide: "right" })}>Derecha</button>
+              </div>
+            </section>
+          )}
+          {object.type === "window" && (
+            <section className="property-section">
+              <h3>Tipo de ventana</h3>
+              <div className="metric-readout"><span>Anchura del hueco</span><strong>{Math.round(object.width)} cm</strong></div>
+              <NumberField label="Anchura" value={Math.round(object.width)} suffix="cm" min={40} max={500} onChange={(width) => onUpdate({ width: Math.max(40, width) })} />
+              <div className="window-kind-control">
+                <button className={object.windowKind === "sliding" ? "active" : ""} onClick={() => onUpdate({ windowKind: "sliding" })}>Corredera</button>
+                <button className={object.windowKind === "fixed" ? "active" : ""} onClick={() => onUpdate({ windowKind: "fixed" })}>Paño fijo</button>
+                <button className={object.windowKind === "casement" ? "active" : ""} onClick={() => onUpdate({ windowKind: "casement" })}>Abatible</button>
+              </div>
+            </section>
+          )}
+          <section className="property-section">
+            <h3>Notas</h3>
+            <label className="field full notes"><textarea value={object.notes} onChange={(event) => onUpdate({ notes: event.target.value })} placeholder="Añadir notas opcionales…" /></label>
+          </section>
+          <div className="object-actions">
+            <button className="secondary-action" onClick={onDuplicate}><Copy size={15} /> Duplicar</button>
+            <button className="delete-button" onClick={onDelete} disabled={object.locked}><Trash2 size={15} /> Eliminar</button>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function ToolButton({ active, label, children, onClick, disabled }) {
+  return <button className={active ? "active" : ""} onClick={onClick} disabled={disabled} aria-pressed={active} title={label}>{children}<span>{label}</span></button>;
+}
+
+function StatusBar({ count, selectionCount, viewport, onZoom, tool, onTool, showGrid, onToggleGrid, snapToGrid, onToggleSnap, selected, onDuplicate, onToggleLock, onDelete, layersOpen, onToggleLayers }) {
+  return (
+    <footer className="statusbar">
+      <div className="status-left">
+        <button className={`layers-button ${layersOpen ? "active" : ""}`} onClick={onToggleLayers}><Layers3 size={15} /> Capas <ChevronDown size={13} /></button>
+        <ToolButton active={showGrid} label="Cuadrícula" onClick={onToggleGrid}><Eye size={15} /></ToolButton>
+        <ToolButton active={snapToGrid} label="Ajuste" onClick={onToggleSnap}><Magnet size={15} /></ToolButton>
+      </div>
+      <div className="central-tools" aria-label="Herramientas del lienzo">
+        <ToolButton active={tool === "select"} label="Seleccionar" onClick={() => onTool("select")}><MousePointer2 size={16} /></ToolButton>
+        <ToolButton active={tool === "pan"} label="Mover" onClick={() => onTool("pan")}><Hand size={16} /></ToolButton>
+        <ToolButton active={tool === "wall-fixed"} label="Muro fijo" onClick={() => onTool("wall-fixed")}><BrickWall size={16} /></ToolButton>
+        <ToolButton active={tool === "wall-mobile"} label="Muro móvil" onClick={() => onTool("wall-mobile")}><PanelTop size={16} /></ToolButton>
+        <ToolButton active={tool === "wall-split"} label="Dividir muro" onClick={() => onTool("wall-split")}><Scissors size={16} /></ToolButton>
+        <ToolButton label="Duplicar" onClick={onDuplicate} disabled={!selectionCount}><Copy size={16} /></ToolButton>
+        <ToolButton label={selected?.locked && selectionCount === 1 ? "Desbloquear" : "Bloquear"} onClick={onToggleLock} disabled={!selectionCount}>{selected?.locked && selectionCount === 1 ? <Unlock size={16} /> : <Lock size={16} />}</ToolButton>
+        <ToolButton label="Eliminar" onClick={onDelete} disabled={!selectionCount}><Trash2 size={16} /></ToolButton>
+      </div>
+      <div className="status-right">
+        <span>{count} elementos</span>
+        <span>Cuadrícula 20 cm</span>
+        <div className="zoom-control">
+          <button onClick={() => onZoom(viewport.zoom / 1.2)}><ZoomOut size={15} /></button>
+          <span>{Math.round(viewport.zoom * 100)}%</span>
+          <button onClick={() => onZoom(viewport.zoom * 1.2)}><ZoomIn size={15} /></button>
+        </div>
+        <span className="scale-button">Sistema métrico</span>
+      </div>
+    </footer>
+  );
+}
+
+function loadInitialProject() {
+  try {
+    const current = window.localStorage.getItem(STORAGE_KEY);
+    if (current) return normalizeProject(JSON.parse(current));
+    for (const key of PREVIOUS_STORAGE_KEYS) {
+      const previous = window.localStorage.getItem(key);
+      if (previous) return normalizeProject(JSON.parse(previous));
+    }
+    const legacy = window.localStorage.getItem(LEGACY_KEY);
+    if (legacy) return normalizeProject(JSON.parse(legacy), { removeDemo: true });
+  } catch {
+    // Start with a clean project when browser storage is unavailable or damaged.
+  }
+  return normalizeProject([]);
+}
+
+export default function App() {
+  const canvasRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const [project, setProject] = useState(loadInitialProject);
+  const [selectedId, setSelectedId] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [leftPanel, setLeftPanel] = useState("library");
+  const [tool, setTool] = useState("select");
+  const [showGrid, setShowGrid] = useState(true);
+  const [snapToGrid, setSnapToGrid] = useState(true);
+  const [spacePressed, setSpacePressed] = useState(false);
+  const [savedAt, setSavedAt] = useState("ahora");
+  const [notice, setNotice] = useState("");
+  const historyPastRef = useRef([]);
+  const historyFutureRef = useRef([]);
+  const historyTransactionRef = useRef(null);
+  const projectRef = useRef(project);
+  const [, setHistoryVersion] = useState(0);
+  const { objects, viewport, scene } = project;
+  const visibleObjects = useMemo(() => objects.filter((object) => object.visible !== false), [objects]);
+  const selected = useMemo(() => objects.find((object) => object.id === selectedId), [objects, selectedId]);
+  const selectedObjects = useMemo(() => objects.filter((object) => selectedIds.includes(object.id)), [objects, selectedIds]);
+  const canUndo = historyPastRef.current.length > 0;
+  const canRedo = historyFutureRef.current.length > 0;
+
+  useEffect(() => {
+    projectRef.current = project;
+  }, [project]);
+
+  const cloneProject = useCallback((value) => structuredClone(value), []);
+  const notifyHistory = useCallback(() => setHistoryVersion((value) => value + 1), []);
+
+  const changeProject = useCallback((updater, { record = true } = {}) => {
+    setProject((current) => {
+      const next = typeof updater === "function" ? updater(current) : updater;
+      if (next === current || JSON.stringify(next) === JSON.stringify(current)) return current;
+      if (record && !historyTransactionRef.current) {
+        historyPastRef.current.push(cloneProject(current));
+        if (historyPastRef.current.length > 100) historyPastRef.current.shift();
+        historyFutureRef.current = [];
+        queueMicrotask(notifyHistory);
+      }
+      projectRef.current = next;
+      return next;
+    });
+  }, [cloneProject, notifyHistory]);
+
+  const beginHistoryInteraction = useCallback(() => {
+    if (!historyTransactionRef.current) historyTransactionRef.current = cloneProject(projectRef.current);
+  }, [cloneProject]);
+
+  const endHistoryInteraction = useCallback(() => {
+    setProject((current) => {
+      const start = historyTransactionRef.current;
+      historyTransactionRef.current = null;
+      if (start && JSON.stringify(start) !== JSON.stringify(current)) {
+        historyPastRef.current.push(start);
+        if (historyPastRef.current.length > 100) historyPastRef.current.shift();
+        historyFutureRef.current = [];
+        queueMicrotask(notifyHistory);
+      }
+      return current;
+    });
+  }, [notifyHistory]);
+
+  const undo = useCallback(() => {
+    const previous = historyPastRef.current.pop();
+    if (!previous) return;
+    historyTransactionRef.current = null;
+    historyFutureRef.current.push(cloneProject(projectRef.current));
+    projectRef.current = previous;
+    setProject(previous);
+    setSelectedId(null);
+    setSelectedIds([]);
+    notifyHistory();
+  }, [cloneProject, notifyHistory]);
+
+  const redo = useCallback(() => {
+    const next = historyFutureRef.current.pop();
+    if (!next) return;
+    historyTransactionRef.current = null;
+    historyPastRef.current.push(cloneProject(projectRef.current));
+    projectRef.current = next;
+    setProject(next);
+    setSelectedId(null);
+    setSelectedIds([]);
+    notifyHistory();
+  }, [cloneProject, notifyHistory]);
+
+  const selectObjects = useCallback((ids) => {
+    const unique = selectionWithGroups(projectRef.current.objects, ids);
+    setSelectedIds(unique);
+    setSelectedId(unique.at(-1) ?? null);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(createProject(objects, viewport, scene)));
+        PREVIOUS_STORAGE_KEYS.forEach((key) => window.localStorage.removeItem(key));
+        window.localStorage.removeItem(LEGACY_KEY);
+      } catch {
+        // Direct file access can restrict localStorage in some browsers.
+      }
+      setSavedAt(new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }));
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [objects, viewport, scene]);
+
+  useEffect(() => {
+    const keyDown = (event) => {
+      if (event.code === "Space" && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
+        event.preventDefault();
+        setSpacePressed(true);
+      }
+      const modifier = event.ctrlKey || event.metaKey;
+      if (modifier && !event.altKey && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if (modifier && !event.altKey && event.key.toLowerCase() === "y") {
+        event.preventDefault();
+        redo();
+        return;
+      }
+      if (modifier && !event.altKey && event.key.toLowerCase() === "a" && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
+        event.preventDefault();
+        selectObjects(visibleObjects.map((object) => object.id));
+        return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
+        const removableIds = selectedIds.filter((id) => !objects.find((item) => item.id === id)?.locked);
+        if (removableIds.length) {
+          changeProject((current) => ({
+            ...current,
+            objects: constrainObjects(current.objects.filter((item) => !removableIds.includes(item.id))),
+          }));
+          setSelectedId(null);
+          setSelectedIds([]);
+        }
+      }
+    };
+    const keyUp = (event) => {
+      if (event.code === "Space") setSpacePressed(false);
+    };
+    window.addEventListener("keydown", keyDown);
+    window.addEventListener("keyup", keyUp);
+    return () => {
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keyup", keyUp);
+    };
+  }, [changeProject, objects, redo, selectObjects, selectedIds, undo, visibleObjects]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(""), 2200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const setViewport = useCallback((next) => {
+    setProject((current) => ({ ...current, viewport: normalizeViewport(next) }));
+  }, []);
+
+  const updateObject = useCallback((id, patch) => {
+    changeProject((current) => ({
+      ...current,
+      objects: constrainObjects(current.objects.map((object) => object.id === id ? { ...object, ...patch } : object)),
+    }));
+  }, [changeProject]);
+
+  const updateObjects = useCallback((updates) => {
+    const patches = new Map(updates.map(({ id, patch }) => [id, patch]));
+    changeProject((current) => ({
+      ...current,
+      objects: constrainObjects(current.objects.map((object) => patches.has(object.id) ? { ...object, ...patches.get(object.id) } : object)),
+    }));
+  }, [changeProject]);
+
+  const addObject = useCallback((type, position, overrides = {}) => {
+    changeProject((current) => {
+      const name = nextAutomaticName(current.objects, type);
+      const initialPoint = {
+        x: position?.x ?? current.viewport.centerX,
+        y: position?.y ?? current.viewport.centerY,
+      };
+      const openingPlacement = ["door", "window"].includes(type) ? doorPlacementOnWall(current.objects, initialPoint) : null;
+      const object = createObject(type, name, openingPlacement ? {
+        x: openingPlacement.x,
+        y: openingPlacement.y,
+        rotation: openingPlacement.rotation,
+        wallId: openingPlacement.wallId,
+        wallT: openingPlacement.wallT,
+        wallThickness: openingPlacement.wallThickness,
+        ...overrides,
+      } : { ...initialPoint, ...overrides });
+      setSelectedId(object.id);
+      setSelectedIds([object.id]);
+      setTool("select");
+      return { ...current, objects: [...current.objects, object] };
+    });
+  }, [changeProject]);
+
+  const addWall = useCallback((wall) => {
+    changeProject((current) => ({ ...current, objects: [...current.objects, wall] }));
+    setSelectedId(wall.id);
+    setSelectedIds([wall.id]);
+  }, [changeProject]);
+
+  const splitWall = useCallback((wallId, point) => {
+    const currentObjects = projectRef.current.objects;
+    const objects = splitWallAndOpenings(currentObjects, wallId, point, crypto.randomUUID());
+    if (!objects) {
+      setNotice("El corte está demasiado cerca de un extremo");
+      return;
+    }
+    changeProject((current) => ({ ...current, objects: constrainObjects(objects) }));
+    selectObjects([]);
+    setTool("select");
+    setNotice("Muro dividido");
+  }, [changeProject, selectObjects]);
+
+  const removeObject = useCallback((id) => {
+    changeProject((current) => {
+      const object = current.objects.find((item) => item.id === id);
+      if (!object || object.locked) return current;
+      return { ...current, objects: constrainObjects(current.objects.filter((item) => item.id !== id)) };
+    });
+    setSelectedId((current) => current === id ? null : current);
+    setSelectedIds((current) => current.filter((selected) => selected !== id));
+  }, [changeProject]);
+
+  const duplicateObject = useCallback((id) => {
+    changeProject((current) => {
+      const source = current.objects.find((object) => object.id === id);
+      if (!source) return current;
+      const newId = crypto.randomUUID();
+      const name = nextAutomaticName(current.objects, source.type, source.wallKind);
+      const duplicate = source.type === "wall"
+        ? {
+          ...source,
+          id: newId,
+          name,
+          label: name,
+          x1: source.x1 + 30,
+          y1: source.y1 + 30,
+          x2: source.x2 + 30,
+          y2: source.y2 + 30,
+          controlX: source.controlX + 30,
+          controlY: source.controlY + 30,
+          locked: false,
+          groupId: null,
+        }
+        : {
+          ...source,
+          id: newId,
+          name,
+          label: name,
+          x: source.x + 30,
+          y: source.y + 30,
+          locked: false,
+          groupId: null,
+          wallId: ["door", "window"].includes(source.type) ? null : source.wallId,
+          wallT: ["door", "window"].includes(source.type) ? null : source.wallT,
+        };
+      setSelectedId(newId);
+      setSelectedIds([newId]);
+      return { ...current, objects: [...current.objects, duplicate] };
+    });
+  }, [changeProject]);
+
+  const removeSelectedObjects = useCallback(() => {
+    const ids = selectedObjects.filter((object) => !object.locked).map((object) => object.id);
+    if (!ids.length) return;
+    changeProject((current) => ({
+      ...current,
+      objects: constrainObjects(current.objects.filter((object) => !ids.includes(object.id))),
+    }));
+    selectObjects([]);
+  }, [changeProject, selectObjects, selectedObjects]);
+
+  const duplicateSelectedObjects = useCallback(() => {
+    if (!selectedObjects.length) return;
+    changeProject((current) => {
+      const namingObjects = [...current.objects];
+      const duplicateGroups = new Map();
+      const duplicates = selectedObjects.map((source) => {
+        const id = crypto.randomUUID();
+        const name = nextAutomaticName(namingObjects, source.type, source.wallKind);
+        if (source.groupId && !duplicateGroups.has(source.groupId)) duplicateGroups.set(source.groupId, crypto.randomUUID());
+        const groupId = source.groupId ? duplicateGroups.get(source.groupId) : null;
+        const duplicate = source.type === "wall"
+          ? { ...source, id, name, label: name, x1: source.x1 + 30, y1: source.y1 + 30, x2: source.x2 + 30, y2: source.y2 + 30, controlX: source.controlX + 30, controlY: source.controlY + 30, locked: false, groupId }
+          : {
+            ...source,
+            id,
+            name,
+            label: name,
+            x: source.x + 30,
+            y: source.y + 30,
+            locked: false,
+            groupId,
+            trackingTargetId: source.type === "camera" ? null : source.trackingTargetId,
+            wallId: ["door", "window"].includes(source.type) ? null : source.wallId,
+            wallT: ["door", "window"].includes(source.type) ? null : source.wallT,
+          };
+        namingObjects.push(duplicate);
+        return duplicate;
+      });
+      queueMicrotask(() => selectObjects(duplicates.map((object) => object.id)));
+      return { ...current, objects: [...current.objects, ...duplicates] };
+    });
+  }, [changeProject, selectObjects, selectedObjects]);
+
+  const toggleSelectedLock = useCallback(() => {
+    if (!selectedObjects.length) return;
+    const shouldLock = !selectedObjects.every((object) => object.locked);
+    updateObjects(selectedObjects.map((object) => ({ id: object.id, patch: { locked: shouldLock } })));
+  }, [selectedObjects, updateObjects]);
+
+  const selectLayerObject = useCallback((id, additive) => {
+    const object = objects.find((item) => item.id === id);
+    if (!object) return;
+    const relatedIds = object.groupId
+      ? objects.filter((item) => item.groupId === object.groupId).map((item) => item.id)
+      : [id];
+    if (!additive) {
+      selectObjects(relatedIds);
+      return;
+    }
+    const allSelected = relatedIds.every((relatedId) => selectedIds.includes(relatedId));
+    selectObjects(allSelected
+      ? selectedIds.filter((selected) => !relatedIds.includes(selected))
+      : [...selectedIds, ...relatedIds]);
+  }, [objects, selectObjects, selectedIds]);
+
+  const toggleObjectVisibility = useCallback((id) => {
+    const object = objects.find((item) => item.id === id);
+    if (!object) return;
+    const visible = object.visible === false;
+    updateObject(id, { visible });
+    if (!visible && selectedIds.includes(id)) selectObjects([]);
+  }, [objects, selectObjects, selectedIds, updateObject]);
+
+  const reorderObject = useCallback((id, direction) => {
+    changeProject((current) => {
+      const next = reorderObjects(current.objects, id, direction);
+      if (next === current.objects) return current;
+      return { ...current, objects: next };
+    });
+  }, [changeProject]);
+
+  const groupSelectedObjects = useCallback(() => {
+    if (selectedIds.length < 2) return;
+    const groupId = crypto.randomUUID();
+    updateObjects(selectedIds.map((id) => ({ id, patch: { groupId } })));
+    setNotice("Elementos agrupados");
+  }, [selectedIds, updateObjects]);
+
+  const ungroupSelectedObjects = useCallback(() => {
+    const groupedIds = selectedObjects.filter((object) => object.groupId).map((object) => object.id);
+    if (!groupedIds.length) return;
+    updateObjects(groupedIds.map((id) => ({ id, patch: { groupId: null } })));
+    setNotice("Grupo deshecho");
+  }, [selectedObjects, updateObjects]);
+
+  const fitContent = useCallback(() => {
+    const bounds = canvasRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    setViewport(viewportForContent(visibleObjects, { width: bounds.width, height: bounds.height }));
+  }, [setViewport, visibleObjects]);
+
+  const newProject = () => {
+    changeProject(normalizeProject({ objects: [], viewport: EMPTY_VIEWPORT, scene: "Nueva planta" }));
+    setSelectedId(null);
+    setSelectedIds([]);
+    setTool("select");
+    setNotice("Nueva planta creada");
+  };
+
+  const downloadBlob = (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  };
+
+  const saveProject = () => {
+    downloadBlob(new Blob([JSON.stringify(createProject(objects, viewport, scene), null, 2)], { type: "application/json" }), "planta-proyecto.json");
+    setNotice("Proyecto JSON guardado");
+  };
+
+  const loadProject = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const loaded = normalizeProject(JSON.parse(await file.text()));
+      changeProject(loaded);
+      setSelectedId(null);
+      setSelectedIds([]);
+      setTool("select");
+      setNotice("Proyecto cargado");
+    } catch {
+      setNotice("No se pudo cargar el proyecto");
+    }
+    event.target.value = "";
+  };
+
+  const exportPlan = () => {
+    const svg = canvasRef.current;
+    if (!svg) return;
+    const bounds = contentBounds(visibleObjects, 60);
+    const width = Math.max(800, Math.min(3200, Math.round(bounds.width * 2)));
+    const height = Math.max(600, Math.min(3200, Math.round(bounds.height * 2)));
+    const clone = svg.cloneNode(true);
+    clone.setAttribute("viewBox", `${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`);
+    clone.setAttribute("width", width);
+    clone.setAttribute("height", height);
+    clone.querySelectorAll(".selection-controls, .object-handles, .camera-tracking-control, .camera-tracking-line, .wall-handles, .wall-local-appearance, .selection-box, .marquee-selection, .object-name-foreign").forEach((element) => element.remove());
+    clone.querySelectorAll(".export-object-name").forEach((element) => {
+      element.style.display = "block";
+    });
+    clone.querySelectorAll(".is-selected").forEach((element) => element.classList.remove("is-selected"));
+    const background = clone.querySelector(".canvas-background");
+    if (background) {
+      background.setAttribute("x", bounds.minX);
+      background.setAttribute("y", bounds.minY);
+      background.setAttribute("width", bounds.width);
+      background.setAttribute("height", bounds.height);
+      background.setAttribute("fill", "#faf8f3");
+    }
+    const styles = document.createElementNS("http://www.w3.org/2000/svg", "style");
+    styles.textContent = Array.from(document.styleSheets).flatMap((sheet) => {
+      try {
+        return Array.from(sheet.cssRules).map((rule) => rule.cssText);
+      } catch {
+        return [];
+      }
+    }).join("\n");
+    clone.prepend(styles);
+    const source = new XMLSerializer().serializeToString(clone);
+    const url = URL.createObjectURL(new Blob([source], { type: "image/svg+xml;charset=utf-8" }));
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#faf8f3";
+      context.fillRect(0, 0, width, height);
+      context.drawImage(image, 0, 0, width, height);
+      canvas.toBlob((blob) => blob && downloadBlob(blob, "planta.png"), "image/png");
+      URL.revokeObjectURL(url);
+      setNotice("Imagen PNG exportada");
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      setNotice("No se pudo exportar la imagen");
+    };
+    image.src = url;
+  };
+
+  return (
+    <div className="app-shell">
+      <Header
+        onNew={newProject}
+        onSave={saveProject}
+        onLoad={() => fileInputRef.current?.click()}
+        onExport={exportPlan}
+        onUndo={undo}
+        onRedo={redo}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        savedAt={savedAt}
+        scene={scene}
+        onScene={(value) => changeProject((current) => ({ ...current, scene: value }))}
+      />
+      <input ref={fileInputRef} className="visually-hidden" type="file" accept=".json,application/json" onChange={loadProject} />
+      <div className="workspace">
+        {leftPanel === "library" ? (
+          <Library onAdd={addObject} tool={tool} onTool={setTool} activePanel={leftPanel} onPanel={setLeftPanel} />
+        ) : (
+          <LayersPanel
+            objects={objects}
+            selectedIds={selectedIds}
+            activePanel={leftPanel}
+            onPanel={setLeftPanel}
+            onSelect={selectLayerObject}
+            onRename={(id, name) => updateObject(id, { name, label: name })}
+            onToggleVisibility={toggleObjectVisibility}
+            onToggleLock={(id) => {
+              const object = objects.find((item) => item.id === id);
+              if (object) updateObject(id, { locked: !object.locked });
+            }}
+            onReorder={reorderObject}
+            onGroup={groupSelectedObjects}
+            onUngroup={ungroupSelectedObjects}
+          />
+        )}
+        <EditorCanvas
+          canvasRef={canvasRef}
+          objects={visibleObjects}
+          selectedId={selectedId}
+          selectedIds={selectedIds}
+          tool={tool}
+          viewport={viewport}
+          showGrid={showGrid}
+          snapToGrid={snapToGrid}
+          spacePressed={spacePressed}
+          onViewport={setViewport}
+          onTool={setTool}
+          onSelectionChange={selectObjects}
+          onUpdate={updateObject}
+          onUpdateMany={updateObjects}
+          onAddObject={addObject}
+          onAddWall={addWall}
+          onSplitWall={splitWall}
+          onDuplicate={duplicateObject}
+          onDelete={removeObject}
+          onFit={fitContent}
+          onInteractionStart={beginHistoryInteraction}
+          onInteractionEnd={endHistoryInteraction}
+        />
+        <Inspector
+          object={selected}
+          selectionCount={selectedIds.length}
+          onUpdate={(patch) => selected && updateObject(selected.id, patch)}
+          onDelete={() => selected && removeObject(selected.id)}
+          onDuplicate={() => selected && duplicateObject(selected.id)}
+        />
+      </div>
+      <StatusBar
+        count={objects.length}
+        selectionCount={selectedIds.length}
+        viewport={viewport}
+        onZoom={(zoom) => setViewport({ ...viewport, zoom })}
+        tool={tool}
+        onTool={setTool}
+        showGrid={showGrid}
+        onToggleGrid={() => setShowGrid((value) => !value)}
+        snapToGrid={snapToGrid}
+        onToggleSnap={() => setSnapToGrid((value) => !value)}
+        selected={selected}
+        onDuplicate={duplicateSelectedObjects}
+        onToggleLock={toggleSelectedLock}
+        onDelete={removeSelectedObjects}
+        layersOpen={leftPanel === "layers"}
+        onToggleLayers={() => setLeftPanel((current) => current === "layers" ? "library" : "layers")}
+      />
+      {notice && <div className="toast">{notice}</div>}
+    </div>
+  );
+}
