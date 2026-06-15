@@ -104,7 +104,7 @@ test("migrates legacy projects and removes only the original demo", () => {
 
   assert.equal(normalizeProject(demo, { removeDemo: true }).objects.length, 0);
   assert.equal(normalizeProject(custom, { removeDemo: true }).objects.length, 1);
-  assert.equal(normalizeProject([]).version, 6);
+  assert.equal(normalizeProject([]).version, 7);
   assert.equal(normalizeProject(custom).objects[0].visible, true);
   assert.equal(normalizeProject(custom).objects[0].groupId, null);
 });

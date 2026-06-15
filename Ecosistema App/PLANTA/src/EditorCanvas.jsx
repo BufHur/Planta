@@ -29,48 +29,158 @@ import {
   wallPath,
 } from "./geometry";
 import { createWall, nextAutomaticName } from "./projectModel";
+import { spatialHandles } from "./timeline";
+import lightActivePng from "./assets/planta-iluminacion-foco-activo.png";
+import lightDefaultPng from "./assets/planta-iluminacion-foco-defecto.png";
+import cameraActivePng from "./assets/planta-camara-activo.png";
+import cameraDefaultPng from "./assets/planta-camara-defecto.png";
+import personActivePng from "./assets/planta-personaje-activo.png";
+import personDefaultPng from "./assets/planta-personaje-defecto.png";
+import chairPng from "./assets/atrezo-silla.png";
+import squareTablePng from "./assets/atrezo-mesa-cuadrada.png";
+import rectangularTablePng from "./assets/atrezo-mesa-rectangular.png";
+import roundTablePng from "./assets/atrezo-mesa-redonda.png";
+import ovalTablePng from "./assets/atrezo-mesa-ovalada.png";
+import sofaSvg from "./assets/prop-sofa.svg";
+import bedSvg from "./assets/prop-bed.svg";
+import wardrobeSvg from "./assets/prop-wardrobe.svg";
+import carSvg from "./assets/prop-car.svg";
+import bicycleSvg from "./assets/prop-bicycle.svg";
+import suitcaseSvg from "./assets/prop-suitcase.svg";
+import crateSvg from "./assets/prop-crate.svg";
+import laptopSvg from "./assets/prop-laptop.svg";
+import phoneSvg from "./assets/prop-phone.svg";
+import bookSvg from "./assets/prop-book.svg";
+import cupSvg from "./assets/prop-cup.svg";
+import bottleSvg from "./assets/prop-bottle.svg";
+import clapperboardSvg from "./assets/prop-clapperboard.svg";
+import radioSvg from "./assets/prop-radio.svg";
+import monitorSvg from "./assets/prop-monitor.svg";
+import floorLampSvg from "./assets/prop-floor-lamp.svg";
+import coatRackSvg from "./assets/prop-coat-rack.svg";
+import mirrorSvg from "./assets/prop-mirror.svg";
+import directorChairSvg from "./assets/prop-director-chair.svg";
+import boomMicSvg from "./assets/prop-boom-mic.svg";
+import plantSvg from "./assets/prop-plant.svg";
 
 const GRID_SIZE = 20;
 
-function CameraShape({ object }) {
+function CameraShape({ object, active = false }) {
   const distance = object.fieldOfViewDistance ?? 220;
   const width = Math.tan(((object.fieldOfViewAngle ?? 54) * Math.PI) / 360) * distance;
   return (
     <>
       {object.fieldOfViewVisible && <path className="camera-cone" d={`M -31 0 L ${-distance} ${-width} L ${-distance} ${width} Z`} />}
-      <path d="M -31 -12 L -21 -7 V7 L -31 12 Z" />
-      <path d="M -21 -9 H -14 V9 H -21" />
-      <rect x="-14" y="-17" width="37" height="34" rx="4" />
-      <path d="M -2 -17 V-22 H 11 V-17 M 23 -9 H 30 V9 H23" />
-      <path d="M -7 0 L 2 -6 V6 Z" className="direction-marker" />
+      <image className="camera-png-icon" href={active ? cameraActivePng : cameraDefaultPng} x="-34" y="-34" width="68" height="68" preserveAspectRatio="xMidYMid meet" />
     </>
   );
 }
 
-function PersonShape({ object }) {
+function PersonShape({ object, active = false }) {
+  const words = object.name.trim().split(/\s+/).filter(Boolean);
+  const fallbackNumber = object.name.match(/\d+/)?.[0];
+  const initials = words.length > 1 && !fallbackNumber
+    ? `${words[0][0]}${words[1][0]}`.toUpperCase()
+    : fallbackNumber
+      ? `P${fallbackNumber}`
+      : (words[0]?.slice(0, 2) || "P").toUpperCase();
   return (
     <>
-      <circle r="21" />
-      <circle cy="-5" r="7" className="shape-detail" />
-      <path d="M -11 12 V5 Q-11 2 -7 2 H-6 M6 2 H7 Q11 2 11 5 V12 Q11 16 0 16 Q-11 16 -11 12 Z" className="shape-line" />
-      {object.lookDirectionVisible && <path d="M 24 0 L 15 -7 V7 Z" className="direction-marker person-look-indicator" />}
+      <image className="person-png-icon" href={active ? personActivePng : personDefaultPng} x="-25" y="-25" width="50" height="50" preserveAspectRatio="xMidYMid meet" />
+      <g className="person-identity" transform="translate(-17 -17)" pointerEvents="none">
+        <circle r="8.5" fill={object.color || "#36586B"} />
+        <text textAnchor="middle" dominantBaseline="central">{initials}</text>
+      </g>
       {object.movementArrowVisible && <path d="M 0 24 V74 M 0 74 L -7 64 M 0 74 L 7 64" className="movement-guide" />}
     </>
   );
 }
 
-function LightShape({ object }) {
+function LightShape({ object, active = false }) {
   const distance = object.lightBeamDistance ?? 190;
   const width = Math.tan(((object.lightBeamAngle ?? 45) * Math.PI) / 360) * distance;
   return (
     <>
-      {object.lightBeamVisible && <path className="light-beam" d={`M 31 0 L ${distance} ${-width} L ${distance} ${width} Z`} />}
-      <circle cx="-6" r="18" />
-      <path d="M -11 -18 V-24 H-1 V-18 M -24 -5 H-29 V5 H-24" />
-      <path d="M 12 -9 L 31 -18 V18 L12 9 Z" />
-      <path d="M 4 0 L -2 -6 V6 Z" className="direction-marker" />
+      {object.lightBeamVisible && <path className="light-beam" d={`M 0 31 L ${-width} ${distance} L ${width} ${distance} Z`} />}
+      <image
+        className="light-png-icon"
+        href={active ? lightActivePng : lightDefaultPng}
+        x="-31"
+        y="-31"
+        width="62"
+        height="62"
+        preserveAspectRatio="xMidYMid meet"
+      />
     </>
   );
+}
+
+const PROP_IMAGES = {
+  chair: chairPng,
+  "table-square": squareTablePng,
+  "table-rectangular": rectangularTablePng,
+  "table-round": roundTablePng,
+  "table-oval": ovalTablePng,
+  sofa: sofaSvg,
+  bed: bedSvg,
+  wardrobe: wardrobeSvg,
+  car: carSvg,
+  bicycle: bicycleSvg,
+  suitcase: suitcaseSvg,
+  crate: crateSvg,
+  laptop: laptopSvg,
+  phone: phoneSvg,
+  book: bookSvg,
+  cup: cupSvg,
+  bottle: bottleSvg,
+  clapperboard: clapperboardSvg,
+  radio: radioSvg,
+  monitor: monitorSvg,
+  "floor-lamp": floorLampSvg,
+  "coat-rack": coatRackSvg,
+  mirror: mirrorSvg,
+  "director-chair": directorChairSvg,
+  "boom-mic": boomMicSvg,
+  plant: plantSvg,
+};
+
+function PropShape({ object }) {
+  return <image className="prop-png-icon" href={PROP_IMAGES[object.propKind] ?? chairPng} x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} preserveAspectRatio="xMidYMid meet" />;
+}
+
+function VectorShape({ object }) {
+  const common = { fill: object.fill, stroke: object.strokeColor, strokeWidth: object.strokeWidth, opacity: object.opacity, vectorEffect: "non-scaling-stroke" };
+  if (object.shapeKind === "ellipse") return <ellipse rx={object.width / 2} ry={object.height / 2} {...common} />;
+  if (object.shapeKind === "triangle") return <path d={`M 0 ${-object.height / 2} L ${object.width / 2} ${object.height / 2} L ${-object.width / 2} ${object.height / 2} Z`} {...common} />;
+  return <rect x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} {...common} />;
+}
+
+function DrawingShape({ object }) {
+  const path = (object.points ?? []).map((point, index) => `${index ? "L" : "M"} ${point.x * object.width} ${point.y * object.height}`).join(" ");
+  return (
+    <path
+      className="freehand-stroke"
+      d={path}
+      style={{
+        fill: "none",
+        stroke: object.strokeColor,
+        strokeWidth: object.strokeWidth,
+        opacity: object.opacity,
+      }}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      vectorEffect="non-scaling-stroke"
+    />
+  );
+}
+
+function TextShape({ object }) {
+  return <>
+    <rect className="text-hit-area" x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} />
+    <foreignObject x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} pointerEvents="none">
+      <div xmlns="http://www.w3.org/1999/xhtml" className="canvas-text-content" style={{ color: object.fill, fontFamily: object.fontFamily, fontSize: `${object.fontSize}px`, textAlign: object.textAlign, opacity: object.opacity }}>{object.text}</div>
+    </foreignObject>
+  </>;
 }
 
 function DoorShape({ object }) {
@@ -117,12 +227,16 @@ function WindowShape({ object }) {
   );
 }
 
-function ObjectShape({ object }) {
-  if (object.type === "camera") return <CameraShape object={object} />;
-  if (object.type === "person") return <PersonShape object={object} />;
+function ObjectShape({ object, selected = false }) {
+  if (object.type === "camera") return <CameraShape object={object} active={selected} />;
+  if (object.type === "person") return <PersonShape object={object} active={selected} />;
   if (object.type === "door") return <DoorShape object={object} />;
   if (object.type === "window") return <WindowShape object={object} />;
-  return <LightShape object={object} />;
+  if (object.type === "prop") return <PropShape object={object} />;
+  if (object.type === "shape") return <VectorShape object={object} />;
+  if (object.type === "drawing") return <DrawingShape object={object} />;
+  if (object.type === "text") return <TextShape object={object} />;
+  return <LightShape object={object} active={selected} />;
 }
 
 function WallEndCap({ point, thickness }) {
@@ -206,7 +320,7 @@ function StandardObject({ object, selected, onPointerDown }) {
       {selected && (object.type === "person"
         ? <circle className="selection-box person-selection-ring" r={Math.max(object.width, object.height) / 2 + 14} />
         : <rect className="selection-box" x={-object.width / 2 - 11} y={-object.height / 2 - 11} width={object.width + 22} height={object.height + 22} rx="9" />)}
-      <ObjectShape object={object} />
+      <ObjectShape object={object} selected={selected} />
     </g>
   );
 }
@@ -258,6 +372,7 @@ function visibilityIsActive(object) {
   if (object.type === "light") return object.lightBeamVisible;
   if (object.type === "door") return true;
   if (object.type === "window") return true;
+  if (["prop", "shape", "drawing", "text"].includes(object.type)) return object.visible !== false;
   return object.lookDirectionVisible || object.movementArrowVisible;
 }
 
@@ -298,6 +413,8 @@ function SelectionControls({ object, deleteConfirm, onDeleteConfirm, onUpdate, o
     } else if (object.type === "window") {
       const nextKind = object.windowKind === "sliding" ? "fixed" : object.windowKind === "fixed" ? "casement" : "sliding";
       onUpdate(object.id, { windowKind: nextKind });
+    } else if (["prop", "shape", "drawing", "text"].includes(object.type)) {
+      onUpdate(object.id, { visible: object.visible === false });
     } else {
       const next = !visible;
       onUpdate(object.id, { lookDirectionVisible: next, movementArrowVisible: next });
@@ -391,7 +508,7 @@ function StandardControls({ object, onHandleDown }) {
   const rotationRadius = 68;
   const rotateX = object.x + Math.cos(angle - Math.PI / 2) * rotationRadius;
   const rotateY = object.y + Math.sin(angle - Math.PI / 2) * rotationRadius;
-  const direction = object.type === "camera" ? angle + Math.PI : angle;
+  const direction = object.type === "camera" ? angle + Math.PI : angle + Math.PI / 2;
   const distance = object.type === "camera" ? object.fieldOfViewDistance : object.lightBeamDistance;
   const beamX = object.x + Math.cos(direction) * distance;
   const beamY = object.y + Math.sin(direction) * distance;
@@ -420,8 +537,43 @@ function StandardControls({ object, onHandleDown }) {
           <circle cx={angleX} cy={angleY} r="6" className="secondary-handle" onPointerDown={(event) => onHandleDown(event, object, "beam-angle")} />
         </>
       )}
+      {["shape", "drawing", "text"].includes(object.type) && (
+        <circle cx={object.x + object.width / 2 + 11} cy={object.y + object.height / 2 + 11} r="7" className="resize-handle" onPointerDown={(event) => onHandleDown(event, object, "resize")} />
+      )}
     </g>
   );
+}
+
+function AnimationPaths({ objects, timeline, selectedId, selectedKeyframe, onNodeDown, onHandleDown }) {
+  return <g className="animation-paths">{Object.entries(timeline?.tracks ?? {}).map(([objectId, frames]) => {
+    const object = objects.find((item) => item.id === objectId);
+    const points = frames.filter((frame) => Number.isFinite(frame.values?.x) && Number.isFinite(frame.values?.y));
+    if (!object || !points.length) return null;
+    const selected = objectId === selectedId;
+    const path = points.slice(1).reduce((value, frame, index) => {
+      const previous = points[index];
+      const a = spatialHandles(points, index);
+      const b = spatialHandles(points, index + 1);
+      return `${value} C ${a.outX} ${a.outY}, ${b.inX} ${b.inY}, ${frame.values.x} ${frame.values.y}`;
+    }, `M ${points[0].values.x} ${points[0].values.y}`);
+    return <g key={objectId} className={`animation-path ${selected ? "is-selected" : ""}`}>
+      {points.length > 1 && <path className="animation-curve" d={path} />}
+      {selected && points.map((frame, index) => {
+        const handles = spatialHandles(points, index);
+        const active = selectedKeyframe?.objectId === objectId && selectedKeyframe?.keyframeId === frame.id;
+        return <React.Fragment key={frame.id}>
+          {active && <g className="animation-bezier-handles">
+            <path d={`M ${handles.inX} ${handles.inY} L ${frame.values.x} ${frame.values.y} L ${handles.outX} ${handles.outY}`} />
+            <circle cx={handles.inX} cy={handles.inY} r="6" onPointerDown={(event) => onHandleDown(event, objectId, frame, "in", handles)} />
+            <circle cx={handles.outX} cy={handles.outY} r="6" onPointerDown={(event) => onHandleDown(event, objectId, frame, "out", handles)} />
+          </g>}
+          <g className={`animation-keyframe-node ${active ? "selected" : ""}`} transform={`translate(${frame.values.x} ${frame.values.y})`} onPointerDown={(event) => onNodeDown(event, objectId, frame, handles)}>
+            <circle r="8" /><text y="3">{index + 1}</text>
+          </g>
+        </React.Fragment>;
+      })}
+    </g>;
+  })}</g>;
 }
 
 export default function EditorCanvas({
@@ -447,6 +599,10 @@ export default function EditorCanvas({
   onFit,
   onInteractionStart,
   onInteractionEnd,
+  timeline,
+  selectedKeyframe,
+  onSelectTimelineKeyframe,
+  onUpdateTimelineKeyframe,
 }) {
   const containerRef = useRef(null);
   const dragRef = useRef(null);
@@ -458,9 +614,11 @@ export default function EditorCanvas({
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [linkPreview, setLinkPreview] = useState(null);
   const [marquee, setMarquee] = useState(null);
+  const [draftGraphic, setDraftGraphic] = useState(null);
   const selected = objects.find((object) => object.id === selectedId);
   const multiSelection = selectedIds.length > 1;
   const isWallDrawingTool = tool === "wall-fixed" || tool === "wall-mobile";
+  const isGraphicTool = tool.startsWith("shape-") || tool === "freehand" || tool === "text";
   const viewBox = useMemo(() => {
     const width = size.width / viewport.zoom;
     const height = size.height / viewport.zoom;
@@ -610,6 +768,25 @@ export default function EditorCanvas({
     onTool(wall.wallKind === "mobile" ? "wall-mobile" : "wall-fixed");
   };
 
+  const startTimelineNode = (event, objectId, keyframe, handles) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onSelectionChange([objectId]);
+    onSelectTimelineKeyframe(objectId, keyframe);
+    onInteractionStart();
+    dragRef.current = { kind: "timeline-keyframe", objectId, keyframeId: keyframe.id, values: keyframe.values, spatial: handles };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const startTimelineHandle = (event, objectId, keyframe, side, handles) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onSelectTimelineKeyframe(objectId, keyframe);
+    onInteractionStart();
+    dragRef.current = { kind: "timeline-bezier", objectId, keyframeId: keyframe.id, side, values: keyframe.values, spatial: handles };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
   const handlePointerDown = (event) => {
     if (event.button === 1 || tool === "pan" || (event.button === 0 && spacePressed)) {
       event.preventDefault();
@@ -658,6 +835,26 @@ export default function EditorCanvas({
 
     if (event.button !== 0) return;
     setDeleteConfirmId(null);
+    if (tool.startsWith("shape-")) {
+      const start = pointFromClient(event.clientX, event.clientY);
+      dragRef.current = { kind: "draw-shape", start, shapeKind: tool.replace("shape-", "") };
+      setDraftGraphic({ type: "shape", shapeKind: tool.replace("shape-", ""), x: start.x, y: start.y, width: 1, height: 1, fill: "#f3efe8", strokeColor: "#111111", strokeWidth: 2, opacity: 1 });
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (tool === "freehand") {
+      const start = pointFromClient(event.clientX, event.clientY);
+      dragRef.current = { kind: "freehand", points: [start] };
+      setDraftGraphic({ type: "drawing", points: [start] });
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (tool === "text") {
+      const point = pointFromClient(event.clientX, event.clientY);
+      onAddObject("text", point, { text: "Texto" });
+      onTool("select");
+      return;
+    }
     if (tool === "select") {
       const point = pointFromClient(event.clientX, event.clientY);
       dragRef.current = { kind: "marquee", start: point, additive: event.shiftKey };
@@ -702,6 +899,37 @@ export default function EditorCanvas({
     }
 
     const point = pointFromClient(event.clientX, event.clientY);
+    if (drag.kind === "draw-shape") {
+      let width = Math.max(1, Math.abs(point.x - drag.start.x));
+      let height = Math.max(1, Math.abs(point.y - drag.start.y));
+      if (event.shiftKey) width = height = Math.max(width, height);
+      setDraftGraphic({ type: "shape", shapeKind: drag.shapeKind, x: (drag.start.x + point.x) / 2, y: (drag.start.y + point.y) / 2, width, height, fill: "#f3efe8", strokeColor: "#111111", strokeWidth: 2, opacity: 1 });
+      return;
+    }
+    if (drag.kind === "freehand") {
+      drag.points.push(point);
+      setDraftGraphic({ type: "drawing", points: [...drag.points] });
+      return;
+    }
+    if (drag.kind === "timeline-keyframe") {
+      const dx = point.x - drag.values.x;
+      const dy = point.y - drag.values.y;
+      onUpdateTimelineKeyframe(drag.objectId, drag.keyframeId, {
+        values: { ...drag.values, x: point.x, y: point.y },
+        spatial: { ...drag.spatial, inX: drag.spatial.inX + dx, inY: drag.spatial.inY + dy, outX: drag.spatial.outX + dx, outY: drag.spatial.outY + dy },
+      });
+      return;
+    }
+    if (drag.kind === "timeline-bezier") {
+      const spatial = { ...drag.spatial, [`${drag.side}X`]: point.x, [`${drag.side}Y`]: point.y };
+      if (spatial.linked) {
+        const opposite = drag.side === "in" ? "out" : "in";
+        spatial[`${opposite}X`] = drag.values.x * 2 - point.x;
+        spatial[`${opposite}Y`] = drag.values.y * 2 - point.y;
+      }
+      onUpdateTimelineKeyframe(drag.objectId, drag.keyframeId, { spatial });
+      return;
+    }
     const original = drag.original;
     if (drag.kind === "marquee") {
       setMarquee({ x1: drag.start.x, y1: drag.start.y, x2: point.x, y2: point.y });
@@ -748,7 +976,7 @@ export default function EditorCanvas({
       return;
     }
 
-    const directionOffset = original.type === "camera" ? 180 : 0;
+    const directionOffset = original.type === "camera" ? 180 : 90;
     const directionAngle = (original.rotation + directionOffset) * Math.PI / 180;
     if (drag.kind === "beam-distance") {
       const distance = Math.max(40, (point.x - center.x) * Math.cos(directionAngle) + (point.y - center.y) * Math.sin(directionAngle));
@@ -761,11 +989,31 @@ export default function EditorCanvas({
       difference = Math.min(difference, 360 - difference);
       const angle = clamp(Math.round(difference * 2), 10, 140);
       onUpdate(original.id, original.type === "camera" ? { fieldOfViewAngle: angle } : { lightBeamAngle: angle });
+      return;
+    }
+    if (drag.kind === "resize") {
+      const local = rotatePoint(point, center, -(original.rotation || 0));
+      onUpdate(original.id, { width: Math.max(10, Math.abs(local.x - center.x) * 2), height: Math.max(10, Math.abs(local.y - center.y) * 2) });
     }
   };
 
   const handlePointerUp = (event) => {
     const drag = dragRef.current;
+    if (drag?.kind === "draw-shape" && draftGraphic?.width >= 5 && draftGraphic?.height >= 5) {
+      onAddObject("shape", { x: draftGraphic.x, y: draftGraphic.y }, draftGraphic);
+      setDraftGraphic(null);
+      onTool("select");
+    }
+    if (drag?.kind === "freehand" && drag.points.length > 1) {
+      const xs = drag.points.map((point) => point.x);
+      const ys = drag.points.map((point) => point.y);
+      const minX = Math.min(...xs); const maxX = Math.max(...xs); const minY = Math.min(...ys); const maxY = Math.max(...ys);
+      const width = Math.max(10, maxX - minX); const height = Math.max(10, maxY - minY);
+      const x = (minX + maxX) / 2; const y = (minY + maxY) / 2;
+      onAddObject("drawing", { x, y }, { width, height, points: drag.points.map((point) => ({ x: (point.x - x) / width, y: (point.y - y) / height })) });
+      setDraftGraphic(null);
+      onTool("select");
+    }
     if (drag?.kind === "marquee") {
       const point = pointFromClient(event.clientX, event.clientY);
       const minX = Math.min(drag.start.x, point.x);
@@ -843,23 +1091,31 @@ export default function EditorCanvas({
     }
     dragRef.current = null;
     event.currentTarget.releasePointerCapture?.(event.pointerId);
-    if (drag && !["pan", "marquee"].includes(drag.kind)) onInteractionEnd();
+    if (drag && !["pan", "marquee", "draw-shape", "freehand"].includes(drag.kind)) onInteractionEnd();
   };
 
   const handleDrop = (event) => {
     event.preventDefault();
     const payload = event.dataTransfer.getData("application/x-planta-object") || event.dataTransfer.getData("text/plain");
     const [type, variant] = payload.split(":");
-    if (!["camera", "person", "light", "door", "window"].includes(type)) return;
+    if (!["camera", "person", "light", "door", "window", "prop"].includes(type)) return;
     const point = adjustedPoint(pointFromClient(event.clientX, event.clientY));
-    onAddObject(type, point, type === "window" ? { windowKind: variant || "sliding" } : {});
+    onAddObject(type, point, type === "window"
+      ? { windowKind: variant || "sliding" }
+      : type === "prop"
+        ? {
+          propKind: variant || "chair",
+          width: variant === "table-rectangular" ? 140 : variant === "table-oval" ? 140 : variant === "chair" ? 55 : 100,
+          height: variant === "table-rectangular" ? 80 : variant === "table-oval" ? 90 : variant === "chair" ? 70 : 100,
+        }
+        : {});
   };
 
   const cursorMode = dragRef.current?.kind === "pan" || tool === "pan" || spacePressed
     ? "is-panning"
     : tool === "wall-split"
       ? "is-splitting"
-      : isWallDrawingTool
+      : isWallDrawingTool || isGraphicTool
         ? "is-drawing"
         : "";
   const renderObjects = draftWall ? [...objects, draftWall] : objects;
@@ -927,6 +1183,8 @@ export default function EditorCanvas({
             fill={showGrid ? "url(#majorGrid)" : "#faf8f3"}
           />
           <g id="export-world">
+            {draftGraphic?.type === "shape" && <g className="graphic-draft" transform={`translate(${draftGraphic.x} ${draftGraphic.y})`}><VectorShape object={draftGraphic} /></g>}
+            {draftGraphic?.type === "drawing" && <path className="graphic-draft-line" d={draftGraphic.points.map((point, index) => `${index ? "L" : "M"} ${point.x} ${point.y}`).join(" ")} />}
             {wallRuns.map((run) => (
               <WallAppearance
                 key={`run-${run.id}`}
@@ -938,6 +1196,7 @@ export default function EditorCanvas({
                 end={run.end}
               />
             ))}
+            <AnimationPaths objects={objects} timeline={timeline} selectedId={selectedId} selectedKeyframe={selectedKeyframe} onNodeDown={startTimelineNode} onHandleDown={startTimelineHandle} />
             {objects.filter((camera) => camera.type === "camera" && camera.trackingTargetId).map((camera) => {
               const target = objects.find((object) => object.id === camera.trackingTargetId && object.type === "person");
               return target ? <CameraTrackingLine key={`tracking-${camera.id}`} camera={camera} target={target} selected={camera.id === selectedId} /> : null;
@@ -959,7 +1218,7 @@ export default function EditorCanvas({
             ) : (
               <StandardObject key={object.id} object={object} selected={selectedIds.includes(object.id)} onPointerDown={startObjectInteraction} />
             ))}
-            {objects.filter((object) => object.type !== "wall").map((object) => (
+            {objects.filter((object) => object.type !== "wall" && object.type !== "text").map((object) => (
               <React.Fragment key={`name-${object.id}`}>
                 <text className="export-object-name" x={object.x} y={object.y + object.height / 2 + 27}>{object.name}</text>
                 <EditableName object={object} onUpdate={onUpdate} />

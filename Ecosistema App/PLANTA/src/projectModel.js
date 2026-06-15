@@ -1,5 +1,8 @@
-export const PROJECT_VERSION = 6;
+import { normalizeTimeline } from "./timeline.js";
+
+export const PROJECT_VERSION = 7;
 export const EMPTY_VIEWPORT = { centerX: 0, centerY: 0, zoom: 1 };
+export const PERSON_COLORS = ["#36586B", "#80643B", "#596B45", "#6D4E68", "#8B5A4A", "#3F6B67", "#665B4C", "#4F5874"];
 
 const TYPE_DEFAULTS = {
   camera: {
@@ -36,9 +39,43 @@ const TYPE_DEFAULTS = {
     height: 18,
     windowKind: "sliding",
   },
+  prop: {
+    width: 70,
+    height: 70,
+    propKind: "chair",
+  },
+  shape: {
+    width: 100,
+    height: 100,
+    shapeKind: "rectangle",
+    fill: "#f3efe8",
+    strokeColor: "#111111",
+    strokeWidth: 2,
+    opacity: 1,
+    semanticUse: "",
+  },
+  drawing: {
+    width: 100,
+    height: 100,
+    points: [],
+    strokeColor: "#111111",
+    strokeWidth: 3,
+    opacity: 1,
+  },
+  text: {
+    width: 180,
+    height: 50,
+    text: "Texto",
+    fontFamily: "Montserrat",
+    fontSize: 24,
+    textAlign: "center",
+    fill: "#111111",
+    backgroundColor: "transparent",
+    opacity: 1,
+  },
 };
 
-const SUPPORTED_TYPES = ["camera", "person", "light", "door", "window", "wall"];
+const SUPPORTED_TYPES = ["camera", "person", "light", "door", "window", "prop", "shape", "drawing", "text", "wall"];
 
 export function createObject(type, name, overrides = {}) {
   if (type === "wall") return createWall(overrides.wallKind ?? "fixed", overrides);
@@ -58,6 +95,11 @@ export function createObject(type, name, overrides = {}) {
     ...TYPE_DEFAULTS[type],
     ...overrides,
   };
+}
+
+export function nextPersonColor(objects) {
+  const count = objects.filter((object) => object.type === "person").length;
+  return PERSON_COLORS[count % PERSON_COLORS.length];
 }
 
 export function createWall(wallKind = "fixed", overrides = {}) {
@@ -94,6 +136,21 @@ export function nextAutomaticName(objects, type, wallKind) {
   if (type === "light") return `Luz ${count + 1}`;
   if (type === "door") return `Puerta ${count + 1}`;
   if (type === "window") return `Ventana ${count + 1}`;
+  if (type === "prop") {
+    const labels = {
+      chair: "Silla", "table-square": "Mesa cuadrada", "table-rectangular": "Mesa rectangular",
+      "table-round": "Mesa redonda", "table-oval": "Mesa ovalada", sofa: "Sofá", bed: "Cama",
+      wardrobe: "Armario", car: "Coche", bicycle: "Bicicleta", suitcase: "Maleta", crate: "Caja",
+      laptop: "Portátil", phone: "Móvil", book: "Libro", cup: "Taza", bottle: "Botella",
+      clapperboard: "Claqueta", radio: "Radio", monitor: "Monitor", "floor-lamp": "Lámpara",
+      "coat-rack": "Perchero", mirror: "Espejo", "director-chair": "Silla de dirección",
+      "boom-mic": "Pértiga", plant: "Planta",
+    };
+    return `${labels[wallKind] ?? "Atrezzo"} ${count + 1}`;
+  }
+  if (type === "shape") return `${wallKind === "ellipse" ? "Círculo" : wallKind === "triangle" ? "Triángulo" : "Rectángulo"} ${count + 1}`;
+  if (type === "drawing") return `Dibujo ${count + 1}`;
+  if (type === "text") return `Texto ${count + 1}`;
   return `${wallKind === "mobile" ? "Muro móvil" : "Muro fijo"} ${count + 1}`;
 }
 
@@ -144,10 +201,11 @@ export function normalizeProject(input, options = {}) {
     gridSize: 20,
     viewport: normalizeViewport(input?.viewport),
     objects,
+    timeline: normalizeTimeline(input?.timeline, objects),
   };
 }
 
-export function createProject(objects, viewport, scene = "Nueva planta") {
+export function createProject(objects, viewport, scene = "Nueva planta", timeline) {
   return {
     app: "PLANTA",
     version: PROJECT_VERSION,
@@ -157,6 +215,7 @@ export function createProject(objects, viewport, scene = "Nueva planta") {
     gridSize: 20,
     viewport: normalizeViewport(viewport),
     objects,
+    timeline: normalizeTimeline(timeline, objects),
   };
 }
 
