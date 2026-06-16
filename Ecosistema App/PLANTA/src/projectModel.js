@@ -31,6 +31,7 @@ const TYPE_DEFAULTS = {
   door: {
     width: 90,
     height: 18,
+    doorKind: "swing",
     swingDirection: "in",
     hingeSide: "left",
   },

@@ -115,6 +115,7 @@ test("normalizes architectural doors with opening defaults", () => {
 
   assert.equal(door.type, "door");
   assert.equal(door.width, 90);
+  assert.equal(door.doorKind, "swing");
   assert.equal(door.swingDirection, "in");
   assert.equal(door.hingeSide, "left");
 });

@@ -64,13 +64,15 @@ import boomMicSvg from "./assets/prop-boom-mic.svg";
 import plantSvg from "./assets/prop-plant.svg";
 
 const GRID_SIZE = 20;
+// Centro de la flecha direccional medido en el PNG y escalado a los 68 px del icono.
+const CAMERA_OPTICAL_Y = 6.6;
 
 function CameraShape({ object, active = false }) {
   const distance = object.fieldOfViewDistance ?? 220;
   const width = Math.tan(((object.fieldOfViewAngle ?? 54) * Math.PI) / 360) * distance;
   return (
     <>
-      {object.fieldOfViewVisible && <path className="camera-cone" d={`M -31 0 L ${-distance} ${-width} L ${-distance} ${width} Z`} />}
+      {object.fieldOfViewVisible && <path className="camera-cone" d={`M -31 ${CAMERA_OPTICAL_Y} L ${-distance} ${CAMERA_OPTICAL_Y - width} L ${-distance} ${CAMERA_OPTICAL_Y + width} Z`} />}
       <image className="camera-png-icon" href={active ? cameraActivePng : cameraDefaultPng} x="-34" y="-34" width="68" height="68" preserveAspectRatio="xMidYMid meet" />
     </>
   );
@@ -87,9 +89,9 @@ function PersonShape({ object, active = false }) {
   return (
     <>
       <image className="person-png-icon" href={active ? personActivePng : personDefaultPng} x="-25" y="-25" width="50" height="50" preserveAspectRatio="xMidYMid meet" />
-      <g className="person-identity" transform="translate(-17 -17)" pointerEvents="none">
-        <circle r="8.5" fill={object.color || "#36586B"} />
-        <text textAnchor="middle" dominantBaseline="central">{initials}</text>
+      <g className="person-identity" pointerEvents="none">
+        <circle r="9" fill={object.color || "#36586B"} />
+        <text x="0" y="0" dy=".34em" textAnchor="middle">{initials}</text>
       </g>
       {object.movementArrowVisible && <path d="M 0 24 V74 M 0 74 L -7 64 M 0 74 L 7 64" className="movement-guide" />}
     </>
@@ -192,10 +194,38 @@ function DoorShape({ object }) {
   const openY = swingSign * width;
   const labelY = swingSign * (width + 16);
   const openingDepth = Math.max(18, object.wallThickness ?? object.height ?? 18) + 6;
+  const frameWidth = Math.min(10, Math.max(6, openingDepth * 0.28));
+  const frames = <>
+    <rect className="door-frame" x={-halfWidth - frameWidth / 2} y={-openingDepth / 2 - 2} width={frameWidth} height={openingDepth + 4} />
+    <rect className="door-frame" x={halfWidth - frameWidth / 2} y={-openingDepth / 2 - 2} width={frameWidth} height={openingDepth + 4} />
+  </>;
+  if (object.doorKind === "sliding") {
+    const railY = openingDepth / 2 + 5;
+    return (
+      <>
+        <rect className="door-opening" x={-halfWidth - 3} y={-openingDepth / 2} width={width + 6} height={openingDepth} />
+        {frames}
+        <path className="door-leaf" d={`M ${-halfWidth} -3 H 8 M -8 3 H ${halfWidth}`} />
+        <path className="door-swing" d={`M ${-halfWidth} ${railY} H ${halfWidth} M ${halfWidth - 10} ${railY - 4} L ${halfWidth} ${railY} L ${halfWidth - 10} ${railY + 4}`} />
+      </>
+    );
+  }
+  if (object.doorKind === "double") {
+    const leaf = halfWidth;
+    return (
+      <>
+        <rect className="door-opening" x={-halfWidth - 3} y={-openingDepth / 2} width={width + 6} height={openingDepth} />
+        {frames}
+        <path className="door-swing" d={`M 0 0 Q ${-halfWidth} ${openY / 2} ${-halfWidth} ${swingSign * leaf} M 0 0 Q ${halfWidth} ${openY / 2} ${halfWidth} ${swingSign * leaf}`} />
+        <path className="door-leaf" d={`M ${-halfWidth} 0 V ${swingSign * leaf} M ${halfWidth} 0 V ${swingSign * leaf}`} />
+        <text className="door-direction-label" x="0" y={swingSign * (leaf + 16)}>{object.swingDirection === "out" ? "AFUERA" : "ADENTRO"}</text>
+      </>
+    );
+  }
   return (
     <>
       <rect className="door-opening" x={-halfWidth - 3} y={-openingDepth / 2} width={width + 6} height={openingDepth} />
-      <path className="door-jambs" d={`M ${-halfWidth} ${-openingDepth / 2} V${openingDepth / 2} M ${halfWidth} ${-openingDepth / 2} V${openingDepth / 2}`} />
+      {frames}
       <path className="door-swing" d={`M ${closedX} 0 Q ${closedX} ${openY} ${hingeX} ${openY}`} />
       <path className="door-leaf" d={`M ${hingeX} 0 L ${hingeX} ${openY}`} />
       <text className="door-direction-label" x="0" y={labelY}>
@@ -502,25 +532,34 @@ function CameraTrackingControl({ camera, target, previewPoint, onHandleDown }) {
   );
 }
 
-function StandardControls({ object, onHandleDown }) {
+function StandardControls({ object, onHandleDown, rotationOnly = false }) {
   if (object.locked) return null;
   const angle = (object.rotation || 0) * Math.PI / 180;
   const rotationRadius = 68;
   const rotateX = object.x + Math.cos(angle - Math.PI / 2) * rotationRadius;
   const rotateY = object.y + Math.sin(angle - Math.PI / 2) * rotationRadius;
   const direction = object.type === "camera" ? angle + Math.PI : angle + Math.PI / 2;
+  const beamOrigin = object.type === "camera"
+    ? rotatePoint({ x: object.x, y: object.y + CAMERA_OPTICAL_Y }, { x: object.x, y: object.y }, object.rotation || 0)
+    : { x: object.x, y: object.y };
   const distance = object.type === "camera" ? object.fieldOfViewDistance : object.lightBeamDistance;
-  const beamX = object.x + Math.cos(direction) * distance;
-  const beamY = object.y + Math.sin(direction) * distance;
+  const beamX = beamOrigin.x + Math.cos(direction) * distance;
+  const beamY = beamOrigin.y + Math.sin(direction) * distance;
   const beamAngle = object.type === "camera" ? object.fieldOfViewAngle : object.lightBeamAngle;
   const sideDirection = direction - beamAngle * Math.PI / 360;
-  const angleX = object.x + Math.cos(sideDirection) * distance;
-  const angleY = object.y + Math.sin(sideDirection) * distance;
+  const angleX = beamOrigin.x + Math.cos(sideDirection) * distance;
+  const angleY = beamOrigin.y + Math.sin(sideDirection) * distance;
   const beamVisible = object.type === "camera"
     ? object.fieldOfViewVisible
     : object.type === "light"
       ? object.lightBeamVisible
       : false;
+  const doorLeft = object.type === "door"
+    ? rotatePoint({ x: object.x - object.width / 2, y: object.y }, { x: object.x, y: object.y }, object.rotation || 0)
+    : null;
+  const doorRight = object.type === "door"
+    ? rotatePoint({ x: object.x + object.width / 2, y: object.y }, { x: object.x, y: object.y }, object.rotation || 0)
+    : null;
 
   return (
     <g className="object-handles">
@@ -531,14 +570,20 @@ function StandardControls({ object, onHandleDown }) {
           <RotateCw x={rotateX - 4} y={rotateY - 4} size={8} pointerEvents="none" />
         </>
       )}
-      {(object.type === "camera" || object.type === "light") && beamVisible && (
+      {!rotationOnly && (object.type === "camera" || object.type === "light") && beamVisible && (
         <>
           <circle cx={beamX} cy={beamY} r="7" onPointerDown={(event) => onHandleDown(event, object, "beam-distance")} />
           <circle cx={angleX} cy={angleY} r="6" className="secondary-handle" onPointerDown={(event) => onHandleDown(event, object, "beam-angle")} />
         </>
       )}
-      {["shape", "drawing", "text"].includes(object.type) && (
+      {!rotationOnly && ["shape", "drawing", "text"].includes(object.type) && (
         <circle cx={object.x + object.width / 2 + 11} cy={object.y + object.height / 2 + 11} r="7" className="resize-handle" onPointerDown={(event) => onHandleDown(event, object, "resize")} />
+      )}
+      {!rotationOnly && object.type === "door" && (
+        <>
+          <circle cx={doorLeft.x} cy={doorLeft.y} r="7" className="door-resize-handle" onPointerDown={(event) => onHandleDown(event, object, "door-resize")} />
+          <circle cx={doorRight.x} cy={doorRight.y} r="7" className="door-resize-handle" onPointerDown={(event) => onHandleDown(event, object, "door-resize")} />
+        </>
       )}
     </g>
   );
@@ -560,14 +605,19 @@ function AnimationPaths({ objects, timeline, selectedId, selectedKeyframe, onNod
       {points.length > 1 && <path className="animation-curve" d={path} />}
       {selected && points.map((frame, index) => {
         const handles = spatialHandles(points, index);
-        const active = selectedKeyframe?.objectId === objectId && selectedKeyframe?.keyframeId === frame.id;
+        const active = selectedKeyframe?.objectId === objectId
+          && selectedKeyframe?.keyframeId === frame.id
+          && (!selectedKeyframe.channel || selectedKeyframe.channel === "position");
         return <React.Fragment key={frame.id}>
           {active && <g className="animation-bezier-handles">
             <path d={`M ${handles.inX} ${handles.inY} L ${frame.values.x} ${frame.values.y} L ${handles.outX} ${handles.outY}`} />
-            <circle cx={handles.inX} cy={handles.inY} r="6" onPointerDown={(event) => onHandleDown(event, objectId, frame, "in", handles)} />
-            <circle cx={handles.outX} cy={handles.outY} r="6" onPointerDown={(event) => onHandleDown(event, objectId, frame, "out", handles)} />
+            <circle className="animation-hit-area" cx={handles.inX} cy={handles.inY} r="12" onPointerDown={(event) => onHandleDown(event, objectId, frame, "in", handles)} />
+            <circle cx={handles.inX} cy={handles.inY} r="6" pointerEvents="none" />
+            <circle className="animation-hit-area" cx={handles.outX} cy={handles.outY} r="12" onPointerDown={(event) => onHandleDown(event, objectId, frame, "out", handles)} />
+            <circle cx={handles.outX} cy={handles.outY} r="6" pointerEvents="none" />
           </g>}
           <g className={`animation-keyframe-node ${active ? "selected" : ""}`} transform={`translate(${frame.values.x} ${frame.values.y})`} onPointerDown={(event) => onNodeDown(event, objectId, frame, handles)}>
+            <circle className="animation-hit-area" r="14" />
             <circle r="8" /><text y="3">{index + 1}</text>
           </g>
         </React.Fragment>;
@@ -617,6 +667,12 @@ export default function EditorCanvas({
   const [draftGraphic, setDraftGraphic] = useState(null);
   const selected = objects.find((object) => object.id === selectedId);
   const multiSelection = selectedIds.length > 1;
+  const animationEditing = Boolean(
+    selectedKeyframe
+    && selectedKeyframe.objectId === selectedId
+    && (!selectedKeyframe.channel || selectedKeyframe.channel === "position")
+    && timeline?.tracks?.[selectedId]?.some((frame) => frame.id === selectedKeyframe.keyframeId),
+  );
   const isWallDrawingTool = tool === "wall-fixed" || tool === "wall-mobile";
   const isGraphicTool = tool.startsWith("shape-") || tool === "freehand" || tool === "text";
   const viewBox = useMemo(() => {
@@ -772,7 +828,7 @@ export default function EditorCanvas({
     event.preventDefault();
     event.stopPropagation();
     onSelectionChange([objectId]);
-    onSelectTimelineKeyframe(objectId, keyframe);
+    onSelectTimelineKeyframe(objectId, keyframe, { channel: "position" });
     onInteractionStart();
     dragRef.current = { kind: "timeline-keyframe", objectId, keyframeId: keyframe.id, values: keyframe.values, spatial: handles };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -781,7 +837,7 @@ export default function EditorCanvas({
   const startTimelineHandle = (event, objectId, keyframe, side, handles) => {
     event.preventDefault();
     event.stopPropagation();
-    onSelectTimelineKeyframe(objectId, keyframe);
+    onSelectTimelineKeyframe(objectId, keyframe, { channel: "position" });
     onInteractionStart();
     dragRef.current = { kind: "timeline-bezier", objectId, keyframeId: keyframe.id, side, values: keyframe.values, spatial: handles };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -951,7 +1007,9 @@ export default function EditorCanvas({
         }
         return {
           id: item.id,
-          patch: ["door", "window"].includes(item.type) ? { ...moved, wallId: null, wallT: null } : moved,
+          patch: ["door", "window"].includes(item.type)
+            ? { ...moved, wallId: null, wallT: null }
+            : { x: moved.x, y: moved.y },
         };
       }));
       return;
@@ -978,17 +1036,26 @@ export default function EditorCanvas({
 
     const directionOffset = original.type === "camera" ? 180 : 90;
     const directionAngle = (original.rotation + directionOffset) * Math.PI / 180;
+    const beamCenter = original.type === "camera"
+      ? rotatePoint({ x: original.x, y: original.y + CAMERA_OPTICAL_Y }, center, original.rotation || 0)
+      : center;
     if (drag.kind === "beam-distance") {
-      const distance = Math.max(40, (point.x - center.x) * Math.cos(directionAngle) + (point.y - center.y) * Math.sin(directionAngle));
+      const distance = Math.max(40, (point.x - beamCenter.x) * Math.cos(directionAngle) + (point.y - beamCenter.y) * Math.sin(directionAngle));
       onUpdate(original.id, original.type === "camera" ? { fieldOfViewDistance: Math.round(distance) } : { lightBeamDistance: Math.round(distance) });
       return;
     }
 
     if (drag.kind === "beam-angle") {
-      let difference = Math.abs(pointerAngle - (original.rotation + directionOffset));
+      const beamPointerAngle = Math.atan2(point.y - beamCenter.y, point.x - beamCenter.x) * 180 / Math.PI;
+      let difference = Math.abs(beamPointerAngle - (original.rotation + directionOffset));
       difference = Math.min(difference, 360 - difference);
       const angle = clamp(Math.round(difference * 2), 10, 140);
       onUpdate(original.id, original.type === "camera" ? { fieldOfViewAngle: angle } : { lightBeamAngle: angle });
+      return;
+    }
+    if (drag.kind === "door-resize") {
+      const local = rotatePoint(point, center, -(original.rotation || 0));
+      onUpdate(original.id, { width: Math.max(40, Math.round(Math.abs(local.x - center.x) * 2)) });
       return;
     }
     if (drag.kind === "resize") {
@@ -1102,6 +1169,8 @@ export default function EditorCanvas({
     const point = adjustedPoint(pointFromClient(event.clientX, event.clientY));
     onAddObject(type, point, type === "window"
       ? { windowKind: variant || "sliding" }
+      : type === "door"
+        ? { doorKind: variant || "swing", width: variant === "double" ? 160 : variant === "sliding" ? 120 : 90 }
       : type === "prop"
         ? {
           propKind: variant || "chair",
@@ -1196,7 +1265,6 @@ export default function EditorCanvas({
                 end={run.end}
               />
             ))}
-            <AnimationPaths objects={objects} timeline={timeline} selectedId={selectedId} selectedKeyframe={selectedKeyframe} onNodeDown={startTimelineNode} onHandleDown={startTimelineHandle} />
             {objects.filter((camera) => camera.type === "camera" && camera.trackingTargetId).map((camera) => {
               const target = objects.find((object) => object.id === camera.trackingTargetId && object.type === "person");
               return target ? <CameraTrackingLine key={`tracking-${camera.id}`} camera={camera} target={target} selected={camera.id === selectedId} /> : null;
@@ -1216,18 +1284,24 @@ export default function EditorCanvas({
                 onContinue={continueWallFromEndpoint}
               />
             ) : (
-              <StandardObject key={object.id} object={object} selected={selectedIds.includes(object.id)} onPointerDown={startObjectInteraction} />
+              <StandardObject
+                key={object.id}
+                object={object}
+                selected={selectedIds.includes(object.id) && !(animationEditing && object.id === selectedId)}
+                onPointerDown={startObjectInteraction}
+              />
             ))}
             {objects.filter((object) => object.type !== "wall" && object.type !== "text").map((object) => (
               <React.Fragment key={`name-${object.id}`}>
                 <text className="export-object-name" x={object.x} y={object.y + object.height / 2 + 27}>{object.name}</text>
-                <EditableName object={object} onUpdate={onUpdate} />
+                {!(animationEditing && object.id === selectedId) && <EditableName object={object} onUpdate={onUpdate} />}
               </React.Fragment>
             ))}
+            <AnimationPaths objects={objects} timeline={timeline} selectedId={selectedId} selectedKeyframe={selectedKeyframe} onNodeDown={startTimelineNode} onHandleDown={startTimelineHandle} />
             {selected && !multiSelection && selected.type !== "wall" && (
               <>
-                <StandardControls object={selected} onHandleDown={startHandleInteraction} />
-                {selected.type === "camera" && (
+                <StandardControls object={selected} onHandleDown={startHandleInteraction} rotationOnly={animationEditing} />
+                {!animationEditing && selected.type === "camera" && (
                   <CameraTrackingControl
                     camera={selected}
                     target={objects.find((object) => object.id === selected.trackingTargetId && object.type === "person")}
@@ -1235,17 +1309,19 @@ export default function EditorCanvas({
                     onHandleDown={startHandleInteraction}
                   />
                 )}
-                <SelectionControls
-                  object={selected}
-                  deleteConfirm={deleteConfirmId === selected.id}
-                  onDeleteConfirm={setDeleteConfirmId}
-                  onUpdate={onUpdate}
-                  onDuplicate={onDuplicate}
-                  onDelete={(id) => {
-                    setDeleteConfirmId(null);
-                    onDelete(id);
-                  }}
-                />
+                {!animationEditing && (
+                  <SelectionControls
+                    object={selected}
+                    deleteConfirm={deleteConfirmId === selected.id}
+                    onDeleteConfirm={setDeleteConfirmId}
+                    onUpdate={onUpdate}
+                    onDuplicate={onDuplicate}
+                    onDelete={(id) => {
+                      setDeleteConfirmId(null);
+                      onDelete(id);
+                    }}
+                  />
+                )}
               </>
             )}
             {marquee && (

@@ -57,7 +57,7 @@ import {
   reorderObjects,
   selectionWithGroups,
 } from "./projectModel";
-import { interpolateTimelineObjects, removeKeyframe, updateKeyframe, upsertKeyframe } from "./timeline";
+import { interpolateTimelineObjects, moveKeyframeChannel, removeKeyframes, updateKeyframe, updateKeyframeValues, upsertKeyframe, upsertKeyframeValues } from "./timeline";
 
 const STORAGE_KEY = "planta:project:v7";
 const PREVIOUS_STORAGE_KEYS = ["planta:project:v6", "planta:project:v5", "planta:project:v4", "planta:project:v3", "planta:project:v2"];
@@ -71,6 +71,20 @@ const ANIMATED_FIELDS = new Set([
   "width", "height", "fill", "strokeColor", "strokeWidth", "opacity", "fontSize",
 ]);
 const containsAnimatedField = (patch) => Object.keys(patch).some((key) => ANIMATED_FIELDS.has(key));
+const animationChannelForKey = (key) => ["x", "y"].includes(key) ? "position" : key === "rotation" ? "rotation" : "properties";
+const splitAnimatedPatch = (patch) => Object.entries(patch).reduce(
+  (parts, [key, value]) => {
+    parts[ANIMATED_FIELDS.has(key) ? "animated" : "base"][key] = value;
+    return parts;
+  },
+  { animated: {}, base: {} },
+);
+const animatedValuesByChannel = (patch) => Object.entries(patch).reduce((channels, [key, value]) => {
+  if (!ANIMATED_FIELDS.has(key)) return channels;
+  const channel = animationChannelForKey(key);
+  channels[channel] = { ...(channels[channel] ?? {}), [key]: value };
+  return channels;
+}, {});
 const removeTimelineTracks = (timeline, ids) => {
   const tracks = { ...timeline.tracks };
   ids.forEach((id) => delete tracks[id]);
@@ -160,7 +174,7 @@ function SidebarTabs({ activePanel, onPanel }) {
 
 function Library({ onAdd, tool, onTool, activePanel, onPanel }) {
   const [query, setQuery] = useState("");
-  const [openFamilies, setOpenFamilies] = useState({ architecture: false, windows: false, walls: false, props: false, people: false, drawing: false, shapes: false });
+  const [openFamilies, setOpenFamilies] = useState({ architecture: false, windows: false, walls: false, doors: false, props: false, people: false, drawing: false, shapes: false });
   const beginDrag = (event, type) => {
     event.dataTransfer.setData("application/x-planta-object", type);
     event.dataTransfer.setData("text/plain", type);
@@ -202,18 +216,22 @@ function Library({ onAdd, tool, onTool, activePanel, onPanel }) {
         ))}
         <section className="catalog-group catalog-group-direct scene-architecture">
           <div className="tool-list">
-            <Family id="architecture" icon={<BrickWall size={19} />} title="Arquitectura" summary="Ventanas, puertas y muros" labels={["Arquitectura", "Ventanas", "Puertas", "Muros", "Ventana corredera", "Ventana fija", "Ventana abatible", "Muro fijo", "Muro móvil", "Dividir muro"]}>
+            <Family id="architecture" icon={<BrickWall size={19} />} title="Arquitectura" summary="Muros, ventanas y puertas" labels={["Arquitectura", "Ventanas", "Puertas", "Puerta normal", "Puerta doble", "Puerta corredera", "Muros", "Ventana corredera", "Ventana fija", "Ventana abatible", "Muro fijo", "Muro móvil", "Dividir muro"]}>
               <div className="library-nested-families">
+                <Family id="walls" icon={<BrickWall size={18} />} title="Muros" summary="Fijo, móvil o dividir" labels={["Muros", "Paredes", "Muro fijo", "Muro móvil", "Dividir muro"]}>
+                  {matches("Muro fijo") && <button className={tool === "wall-fixed" ? "active" : ""} onClick={() => onTool("wall-fixed")}><span>Muro fijo</span><b>↗</b></button>}
+                  {matches("Muro móvil") && <button className={tool === "wall-mobile" ? "active" : ""} onClick={() => onTool("wall-mobile")}><span>Muro móvil</span><b>↗</b></button>}
+                  {matches("Dividir muro") && <button className={tool === "wall-split" ? "active" : ""} onClick={() => onTool("wall-split")}><span>Dividir muro</span><b>⌁</b></button>}
+                </Family>
                 <Family id="windows" icon={<PanelsTopLeft size={18} />} title="Ventanas" summary="Corredera, fija o abatible" labels={["Ventanas", "Ventana corredera", "Ventana fija", "Ventana abatible"]}>
                   {matches("Ventana corredera") && <button draggable onDragStart={(event) => beginDrag(event, "window:sliding")} onClick={() => onAdd("window", undefined, { windowKind: "sliding" })}><span>Corredera</span><b>+</b></button>}
                   {matches("Ventana fija") && <button draggable onDragStart={(event) => beginDrag(event, "window:fixed")} onClick={() => onAdd("window", undefined, { windowKind: "fixed" })}><span>Paño fijo</span><b>+</b></button>}
                   {matches("Ventana abatible") && <button draggable onDragStart={(event) => beginDrag(event, "window:casement")} onClick={() => onAdd("window", undefined, { windowKind: "casement" })}><span>Abatible</span><b>+</b></button>}
                 </Family>
-                {matches("Puerta") && <button className="library-nested-item" draggable onDragStart={(event) => beginDrag(event, "door")} onClick={() => onAdd("door")}><span className="tool-icon"><DoorOpen size={18} /></span><span>Puertas</span><b>+</b></button>}
-                <Family id="walls" icon={<BrickWall size={18} />} title="Muros" summary="Fijo, móvil o dividir" labels={["Muros", "Paredes", "Muro fijo", "Muro móvil", "Dividir muro"]}>
-                  {matches("Muro fijo") && <button className={tool === "wall-fixed" ? "active" : ""} onClick={() => onTool("wall-fixed")}><span>Muro fijo</span><b>↗</b></button>}
-                  {matches("Muro móvil") && <button className={tool === "wall-mobile" ? "active" : ""} onClick={() => onTool("wall-mobile")}><span>Muro móvil</span><b>↗</b></button>}
-                  {matches("Dividir muro") && <button className={tool === "wall-split" ? "active" : ""} onClick={() => onTool("wall-split")}><span>Dividir muro</span><b>⌁</b></button>}
+                <Family id="doors" icon={<DoorOpen size={18} />} title="Puertas" summary="Normal, doble o corredera" labels={["Puertas", "Puerta normal", "Puerta doble", "Puerta corredera"]}>
+                  {matches("Puerta normal") && <button draggable onDragStart={(event) => beginDrag(event, "door:swing")} onClick={() => onAdd("door", undefined, { doorKind: "swing", width: 90 })}><span>Normal</span><b>+</b></button>}
+                  {matches("Puerta doble") && <button draggable onDragStart={(event) => beginDrag(event, "door:double")} onClick={() => onAdd("door", undefined, { doorKind: "double", width: 160 })}><span>Doble</span><b>+</b></button>}
+                  {matches("Puerta corredera") && <button draggable onDragStart={(event) => beginDrag(event, "door:sliding")} onClick={() => onAdd("door", undefined, { doorKind: "sliding", width: 120 })}><span>Corredera</span><b>+</b></button>}
                 </Family>
               </div>
             </Family>
@@ -529,18 +547,28 @@ function Inspector({ object, selectionCount, onUpdate, onDelete, onDuplicate }) 
           {object.type === "door" && (
             <section className="property-section">
               <h3>Apertura de puerta</h3>
+              <span className="property-label">Tipo de puerta</span>
+              <div className="window-kind-control">
+                <button className={object.doorKind === "swing" ? "active" : ""} onClick={() => onUpdate({ doorKind: "swing" })}>Normal</button>
+                <button className={object.doorKind === "double" ? "active" : ""} onClick={() => onUpdate({ doorKind: "double" })}>Doble</button>
+                <button className={object.doorKind === "sliding" ? "active" : ""} onClick={() => onUpdate({ doorKind: "sliding" })}>Corredera</button>
+              </div>
               <div className="metric-readout"><span>Anchura de paso</span><strong>{Math.round(object.width)} cm</strong></div>
               <NumberField label="Anchura" value={Math.round(object.width)} suffix="cm" min={40} max={300} onChange={(width) => onUpdate({ width: Math.max(40, width) })} />
-              <span className="property-label">Sentido de apertura</span>
-              <div className="segmented-control property-segment">
-                <button className={object.swingDirection === "in" ? "active" : ""} onClick={() => onUpdate({ swingDirection: "in" })}>Adentro</button>
-                <button className={object.swingDirection === "out" ? "active" : ""} onClick={() => onUpdate({ swingDirection: "out" })}>Afuera</button>
-              </div>
-              <span className="property-label">Lado de bisagra</span>
-              <div className="segmented-control property-segment">
-                <button className={object.hingeSide === "left" ? "active" : ""} onClick={() => onUpdate({ hingeSide: "left" })}>Izquierda</button>
-                <button className={object.hingeSide === "right" ? "active" : ""} onClick={() => onUpdate({ hingeSide: "right" })}>Derecha</button>
-              </div>
+              {object.doorKind !== "sliding" && <>
+                <span className="property-label">Sentido de apertura</span>
+                <div className="segmented-control property-segment">
+                  <button className={object.swingDirection === "in" ? "active" : ""} onClick={() => onUpdate({ swingDirection: "in" })}>Adentro</button>
+                  <button className={object.swingDirection === "out" ? "active" : ""} onClick={() => onUpdate({ swingDirection: "out" })}>Afuera</button>
+                </div>
+              </>}
+              {object.doorKind === "swing" && <>
+                <span className="property-label">Lado de bisagra</span>
+                <div className="segmented-control property-segment">
+                  <button className={object.hingeSide === "left" ? "active" : ""} onClick={() => onUpdate({ hingeSide: "left" })}>Izquierda</button>
+                  <button className={object.hingeSide === "right" ? "active" : ""} onClick={() => onUpdate({ hingeSide: "right" })}>Derecha</button>
+                </div>
+              </>}
             </section>
           )}
           {object.type === "window" && (
@@ -631,15 +659,39 @@ function StatusBar({ count, selectionCount, viewport, onZoom, tool, onTool, show
   );
 }
 
-function TimelinePanel({ open, onToggle, objects, selected, timeline, currentTime, playing, selectedKeyframe, onTime, onPlay, onStop, onAdd, onSelect, onDelete, onPatch, onMove, onTimeline, onInteractionStart, onInteractionEnd }) {
+function TimelineKeyframeGlyph({ easing }) {
+  if (easing === "linear") {
+    return <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" fill="currentColor" /></svg>;
+  }
+  if (easing === "ease-in") {
+    return <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M 2 1 L 11 6 L 2 11 Z" fill="currentColor" /></svg>;
+  }
+  if (easing === "ease-out") {
+    return <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M 10 1 L 1 6 L 10 11 Z" fill="currentColor" /></svg>;
+  }
+  return <Diamond size={11} fill="currentColor" aria-hidden="true" />;
+}
+
+function TimelinePanel({ open, onToggle, objects, selected, timeline, currentTime, playing, selectedKeyframe, selectedKeyframes, onTime, onPlay, onStop, onAdd, onSelect, onSelectMany, onDelete, onPatch, onMove, onTimeline, onInteractionStart, onInteractionEnd }) {
   const drag = useRef(null);
   const playheadDrag = useRef(null);
-  const tracks = Object.entries(timeline.tracks).map(([id, keyframes]) => ({ object: objects.find((item) => item.id === id), keyframes })).filter((item) => item.object);
-  const active = selectedKeyframe && timeline.tracks[selectedKeyframe.objectId]?.find((item) => item.id === selectedKeyframe.keyframeId);
+  const marqueeDrag = useRef(null);
+  const [timelineMarquee, setTimelineMarquee] = useState(null);
+  const tracks = Object.entries(timeline.tracks).flatMap(([id, keyframes]) => {
+    const object = objects.find((item) => item.id === id);
+    if (!object) return [];
+    if (object.type !== "person") return [{ object, keyframes, channel: null, label: object.name, rowKey: id }];
+    return [
+      { object, keyframes: keyframes.filter((frame) => Number.isFinite(frame.values?.x) && Number.isFinite(frame.values?.y)), channel: "position", label: "Posición", rowKey: `${id}-position` },
+      { object, keyframes: keyframes.filter((frame) => Number.isFinite(frame.values?.rotation)), channel: "rotation", label: "Rotación", rowKey: `${id}-rotation` },
+    ];
+  });
+  const active = selectedKeyframes.length === 1 && selectedKeyframe && timeline.tracks[selectedKeyframe.objectId]?.find((item) => item.id === selectedKeyframe.keyframeId);
+  const isSelected = (objectId, keyframeId, channel) => selectedKeyframes.some((item) => item.objectId === objectId && item.keyframeId === keyframeId && item.channel === channel);
   const move = (event) => {
     if (drag.current?.pointerId !== event.pointerId) return;
     const time = Math.max(0, Math.min(timeline.duration, (event.clientX - drag.current.left) / drag.current.width * timeline.duration));
-    onMove(drag.current.objectId, drag.current.keyframeId, Math.round(time * 20) / 20);
+    onMove(drag.current.objectId, drag.current.keyframeId, drag.current.channel, Math.round(time * 20) / 20);
   };
   const finish = (event) => {
     if (drag.current?.pointerId !== event.pointerId) return;
@@ -650,6 +702,43 @@ function TimelinePanel({ open, onToggle, objects, selected, timeline, currentTim
   const scrub = (event, bounds) => {
     const time = Math.max(0, Math.min(timeline.duration, (event.clientX - bounds.left) / bounds.width * timeline.duration));
     onTime(time);
+    const tolerance = timeline.duration * 6 / Math.max(1, bounds.width);
+    const hits = tracks.flatMap(({ object, keyframes, channel }) => keyframes
+      .filter((keyframe) => Math.abs(keyframe.time - time) <= tolerance)
+      .map((keyframe) => ({ objectId: object.id, keyframeId: keyframe.id, channel })));
+    onSelectMany(hits, { moveTime: false });
+  };
+  const marqueePoint = (event, bounds) => ({
+    x: Math.max(0, Math.min(bounds.width, event.clientX - bounds.left)),
+    y: Math.max(0, Math.min(bounds.height, event.clientY - bounds.top)),
+  });
+  const moveMarquee = (event) => {
+    if (marqueeDrag.current?.pointerId !== event.pointerId) return;
+    const point = marqueePoint(event, marqueeDrag.current.bounds);
+    setTimelineMarquee({ ...marqueeDrag.current.start, x2: point.x, y2: point.y });
+  };
+  const finishMarquee = (event) => {
+    if (marqueeDrag.current?.pointerId !== event.pointerId) return;
+    const container = event.currentTarget;
+    const point = marqueePoint(event, marqueeDrag.current.bounds);
+    const area = {
+      left: Math.min(marqueeDrag.current.start.x1, point.x),
+      right: Math.max(marqueeDrag.current.start.x1, point.x),
+      top: Math.min(marqueeDrag.current.start.y1, point.y),
+      bottom: Math.max(marqueeDrag.current.start.y1, point.y),
+    };
+    const bounds = marqueeDrag.current.bounds;
+    const selections = Array.from(container.querySelectorAll("[data-keyframe-id]")).flatMap((element) => {
+      const rect = element.getBoundingClientRect();
+      const x = rect.left + rect.width / 2 - bounds.left;
+      const y = rect.top + rect.height / 2 - bounds.top;
+      return x >= area.left && x <= area.right && y >= area.top && y <= area.bottom
+        ? [{ objectId: element.dataset.objectId, keyframeId: element.dataset.keyframeId, channel: element.dataset.channel || null }]
+        : [];
+    });
+    onSelectMany(selections, { additive: marqueeDrag.current.additive, moveTime: false });
+    marqueeDrag.current = null;
+    setTimelineMarquee(null);
   };
   return (
     <section className={`timeline-panel ${open ? "open" : "closed"}`} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}>
@@ -677,13 +766,29 @@ function TimelinePanel({ open, onToggle, objects, selected, timeline, currentTim
             </select></label>
             <button className="timeline-delete-keyframe" onClick={onDelete}><Trash2 size={12} /> Eliminar fotograma</button>
           </>}
+          {selectedKeyframes.length > 1 && <button className="timeline-delete-keyframe" onClick={onDelete}><Trash2 size={12} /> Eliminar {selectedKeyframes.length} fotogramas</button>}
         </div>
         <div className="timeline-editor">
           <div
             className="timeline-ruler"
             onPointerDown={(event) => {
               if (event.button !== 0) return;
-              scrub(event, event.currentTarget.getBoundingClientRect());
+              event.preventDefault();
+              const bounds = event.currentTarget.getBoundingClientRect();
+              playheadDrag.current = { pointerId: event.pointerId, bounds };
+              event.currentTarget.setPointerCapture(event.pointerId);
+              scrub(event, bounds);
+            }}
+            onPointerMove={(event) => {
+              if (playheadDrag.current?.pointerId === event.pointerId) scrub(event, playheadDrag.current.bounds);
+            }}
+            onPointerUp={(event) => {
+              if (playheadDrag.current?.pointerId !== event.pointerId) return;
+              scrub(event, playheadDrag.current.bounds);
+              playheadDrag.current = null;
+            }}
+            onPointerCancel={() => {
+              playheadDrag.current = null;
             }}
           >
             {Array.from({ length: 11 }, (_, index) => <span key={index} style={{ left: `${index * 10}%` }}>{Math.round(timeline.duration * index / 10)}s</span>)}
@@ -691,36 +796,62 @@ function TimelinePanel({ open, onToggle, objects, selected, timeline, currentTim
               <button
                 aria-label="Mover cabezal temporal"
                 className="timeline-playhead-handle"
-                onPointerDown={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  playheadDrag.current = { pointerId: event.pointerId, bounds: event.currentTarget.closest(".timeline-ruler").getBoundingClientRect() };
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                }}
-                onPointerMove={(event) => {
-                  if (playheadDrag.current?.pointerId === event.pointerId) scrub(event, playheadDrag.current.bounds);
-                }}
-                onPointerUp={(event) => {
-                  if (playheadDrag.current?.pointerId !== event.pointerId) return;
-                  scrub(event, playheadDrag.current.bounds);
-                  playheadDrag.current = null;
-                }}
-                onPointerCancel={() => { playheadDrag.current = null; }}
               />
             </i>
           </div>
-          <div className="timeline-tracks">
+          <div
+            className="timeline-tracks"
+            onPointerDown={(event) => {
+              if (event.button !== 0 || event.target.closest("button")) return;
+              event.preventDefault();
+              const bounds = event.currentTarget.getBoundingClientRect();
+              const point = marqueePoint(event, bounds);
+              marqueeDrag.current = {
+                pointerId: event.pointerId,
+                bounds,
+                start: { x1: point.x, y1: point.y },
+                additive: event.ctrlKey || event.metaKey || event.shiftKey,
+              };
+              setTimelineMarquee({ x1: point.x, y1: point.y, x2: point.x, y2: point.y });
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={moveMarquee}
+            onPointerUp={finishMarquee}
+            onPointerCancel={() => {
+              marqueeDrag.current = null;
+              setTimelineMarquee(null);
+            }}
+          >
             {!tracks.length && <div className="timeline-empty">Añade un primer fotograma al elemento seleccionado.</div>}
-            {tracks.map(({ object, keyframes }) => <div className={`timeline-track ${selected?.id === object.id ? "active" : ""}`} key={object.id}>
-              <div className="timeline-track-name">{object.name}</div><div className="timeline-track-line">
-                {keyframes.map((keyframe) => <button key={keyframe.id} className={selectedKeyframe?.keyframeId === keyframe.id ? "selected" : ""} style={{ left: `${keyframe.time / timeline.duration * 100}%` }} onPointerDown={(event) => {
+            {tracks.map(({ object, keyframes, channel, label, rowKey }) => <div className={`timeline-track ${selected?.id === object.id ? "active" : ""}`} key={rowKey}>
+              <div className={`timeline-track-name ${channel ? "is-channel" : ""}`}>{channel ? <><span>{object.name}</span>{label}</> : label}</div><div className="timeline-track-line">
+                {keyframes.map((keyframe) => <button
+                  key={`${keyframe.id}-${channel ?? "all"}`}
+                  data-object-id={object.id}
+                  data-keyframe-id={keyframe.id}
+                  data-channel={channel ?? ""}
+                  aria-label={`${object.name}, ${keyframe.time.toFixed(1)} segundos, ${keyframe.easing}`}
+                  className={`timeline-keyframe easing-${keyframe.easing} ${isSelected(object.id, keyframe.id, channel) ? "selected" : ""}`}
+                  style={{ left: `${keyframe.time / timeline.duration * 100}%` }}
+                  onPointerDown={(event) => {
                   event.preventDefault(); event.stopPropagation();
                   const bounds = event.currentTarget.parentElement.getBoundingClientRect();
-                  drag.current = { pointerId: event.pointerId, objectId: object.id, keyframeId: keyframe.id, left: bounds.left, width: bounds.width };
-                  event.currentTarget.setPointerCapture(event.pointerId); onSelect(object.id, keyframe); onInteractionStart();
-                }}><Diamond size={11} fill="currentColor" /></button>)}
+                  drag.current = { pointerId: event.pointerId, objectId: object.id, keyframeId: keyframe.id, channel, left: bounds.left, width: bounds.width };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  onSelect(object.id, keyframe, { additive: event.ctrlKey || event.metaKey || event.shiftKey, channel });
+                  onInteractionStart();
+                }}><TimelineKeyframeGlyph easing={keyframe.easing} /></button>)}
               </div>
             </div>)}
+            {timelineMarquee && <div
+              className="timeline-marquee"
+              style={{
+                left: Math.min(timelineMarquee.x1, timelineMarquee.x2),
+                top: Math.min(timelineMarquee.y1, timelineMarquee.y2),
+                width: Math.abs(timelineMarquee.x2 - timelineMarquee.x1),
+                height: Math.abs(timelineMarquee.y2 - timelineMarquee.y1),
+              }}
+            />}
           </div>
         </div>
       </div>}
@@ -761,6 +892,7 @@ export default function App() {
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [selectedKeyframe, setSelectedKeyframe] = useState(null);
+  const [selectedKeyframes, setSelectedKeyframes] = useState([]);
   const historyPastRef = useRef([]);
   const historyFutureRef = useRef([]);
   const historyTransactionRef = useRef(null);
@@ -856,10 +988,14 @@ export default function App() {
     notifyHistory();
   }, [cloneProject, notifyHistory]);
 
-  const selectObjects = useCallback((ids) => {
+  const selectObjects = useCallback((ids, { preserveTimelineSelection = false } = {}) => {
     const unique = selectionWithGroups(projectRef.current.objects, ids);
     setSelectedIds(unique);
     setSelectedId(unique.at(-1) ?? null);
+    if (!preserveTimelineSelection) {
+      setSelectedKeyframe(null);
+      setSelectedKeyframes([]);
+    }
   }, []);
 
   useEffect(() => {
@@ -900,6 +1036,13 @@ export default function App() {
         return;
       }
       if ((event.key === "Delete" || event.key === "Backspace") && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) {
+        if (selectedKeyframes.length) {
+          event.preventDefault();
+          changeProject((current) => ({ ...current, timeline: removeKeyframes(current.timeline, selectedKeyframes) }));
+          setSelectedKeyframe(null);
+          setSelectedKeyframes([]);
+          return;
+        }
         const removableIds = selectedIds.filter((id) => !objects.find((item) => item.id === id)?.locked);
         if (removableIds.length) {
           changeProject((current) => ({
@@ -920,7 +1063,7 @@ export default function App() {
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("keyup", keyUp);
     };
-  }, [changeProject, objects, redo, selectObjects, selectedIds, undo, visibleObjects]);
+  }, [changeProject, objects, redo, selectObjects, selectedIds, selectedKeyframes, undo, visibleObjects]);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -936,25 +1079,48 @@ export default function App() {
     changeProject((current) => {
       const baseObject = current.objects.find((object) => object.id === id);
       if (current.timeline.tracks[id] && baseObject?.type !== "wall" && containsAnimatedField(patch)) {
-        const animated = interpolateTimelineObjects(current.objects, current.timeline, currentTime).find((object) => object.id === id);
-        return { ...current, timeline: upsertKeyframe(current.timeline, { ...animated, ...patch }, currentTime) };
+        const parts = splitAnimatedPatch(patch);
+        const channels = animatedValuesByChannel(parts.animated);
+        let nextTimeline = current.timeline;
+        Object.entries(channels).forEach(([channel, values]) => {
+          const editsSelectedChannel = selectedKeyframe?.objectId === id
+            && selectedKeyframe.channel === channel
+            && nextTimeline.tracks[id].some((frame) => frame.id === selectedKeyframe.keyframeId);
+          nextTimeline = editsSelectedChannel
+            ? updateKeyframeValues(nextTimeline, id, selectedKeyframe.keyframeId, values)
+            : upsertKeyframeValues(nextTimeline, id, currentTime, values);
+        });
+        if (Object.keys(channels).length) {
+          const objects = Object.keys(parts.base).length
+            ? constrainObjects(current.objects.map((object) => object.id === id ? { ...object, ...parts.base } : object))
+            : current.objects;
+          return { ...current, objects, timeline: nextTimeline };
+        }
       }
       const objects = constrainObjects(current.objects.map((object) => object.id === id ? { ...object, ...patch } : object));
       return { ...current, objects };
     });
-  }, [changeProject, currentTime]);
+  }, [changeProject, currentTime, selectedKeyframe]);
 
   const updateObjects = useCallback((updates) => {
     const patches = new Map(updates.map(({ id, patch }) => [id, patch]));
     changeProject((current) => {
-      const animatedAtTime = interpolateTimelineObjects(current.objects, current.timeline, currentTime);
       let timeline = current.timeline;
       const baseUpdates = new Map();
       updates.forEach(({ id, patch }) => {
         const baseObject = current.objects.find((object) => object.id === id);
         if (timeline.tracks[id] && baseObject?.type !== "wall" && containsAnimatedField(patch)) {
-          const animated = animatedAtTime.find((object) => object.id === id);
-          timeline = upsertKeyframe(timeline, { ...animated, ...patch }, currentTime);
+          const parts = splitAnimatedPatch(patch);
+          const channels = animatedValuesByChannel(parts.animated);
+          Object.entries(channels).forEach(([channel, values]) => {
+            const editsSelectedChannel = selectedKeyframe?.objectId === id
+              && selectedKeyframe.channel === channel
+              && timeline.tracks[id].some((frame) => frame.id === selectedKeyframe.keyframeId);
+            timeline = editsSelectedChannel
+              ? updateKeyframeValues(timeline, id, selectedKeyframe.keyframeId, values)
+              : upsertKeyframeValues(timeline, id, currentTime, values);
+          });
+          if (Object.keys(parts.base).length) baseUpdates.set(id, parts.base);
         } else {
           baseUpdates.set(id, patch);
         }
@@ -962,7 +1128,7 @@ export default function App() {
       const objects = constrainObjects(current.objects.map((object) => baseUpdates.has(object.id) ? { ...object, ...baseUpdates.get(object.id) } : object));
       return { ...current, objects, timeline };
     });
-  }, [changeProject, currentTime]);
+  }, [changeProject, currentTime, selectedKeyframe]);
 
   const addObject = useCallback((type, position, overrides = {}) => {
     changeProject((current) => {
@@ -1165,6 +1331,16 @@ export default function App() {
     if (!selected || selected.type === "wall") return;
     changeProject((current) => {
       const animated = interpolateTimelineObjects(current.objects, current.timeline, currentTime).find((object) => object.id === selected.id) ?? selected;
+      if (selected.type === "person") {
+        let nextTimeline = current.timeline;
+        if (!nextTimeline.tracks[selected.id]?.length && currentTime > 0.01) {
+          nextTimeline = upsertKeyframeValues(nextTimeline, selected.id, 0, { x: selected.x, y: selected.y });
+          nextTimeline = upsertKeyframeValues(nextTimeline, selected.id, 0, { rotation: selected.rotation });
+        }
+        nextTimeline = upsertKeyframeValues(nextTimeline, selected.id, currentTime, { x: animated.x, y: animated.y });
+        nextTimeline = upsertKeyframeValues(nextTimeline, selected.id, currentTime, { rotation: animated.rotation });
+        return { ...current, timeline: nextTimeline };
+      }
       let nextTimeline = current.timeline;
       if (!nextTimeline.tracks[selected.id]?.length && currentTime > 0.01) {
         nextTimeline = upsertKeyframe(nextTimeline, selected, 0);
@@ -1174,34 +1350,77 @@ export default function App() {
     setNotice(`Fotograma añadido a ${selected.name}`);
   }, [changeProject, currentTime, selected]);
 
-  const selectTimelineKeyframe = useCallback((objectId, keyframe) => {
-    selectObjects([objectId]);
-    setSelectedKeyframe({ objectId, keyframeId: keyframe.id });
+  const selectTimelineKeyframe = useCallback((objectId, keyframe, { additive = false, channel = null } = {}) => {
+    const selection = { objectId, keyframeId: keyframe.id, channel };
+    selectObjects([objectId], { preserveTimelineSelection: true });
+    setSelectedKeyframes((current) => {
+      if (!additive) return [selection];
+      const exists = current.some((item) => item.objectId === objectId && item.keyframeId === keyframe.id && item.channel === channel);
+      return exists ? current : [...current, selection];
+    });
+    setSelectedKeyframe(selection);
     setCurrentTime(keyframe.time);
     setIsPlaying(false);
   }, [selectObjects]);
 
+  const selectTimelineKeyframes = useCallback((selections, { additive = false, moveTime = true } = {}) => {
+    const unique = selections.filter((selection, index, all) => (
+      all.findIndex((item) => item.objectId === selection.objectId && item.keyframeId === selection.keyframeId && item.channel === selection.channel) === index
+      && timeline.tracks[selection.objectId]?.some((keyframe) => keyframe.id === selection.keyframeId)
+    ));
+    if (!unique.length) {
+      if (!additive) {
+        setSelectedKeyframes([]);
+        setSelectedKeyframe(null);
+      }
+      return;
+    }
+    setSelectedKeyframes((current) => {
+      if (!additive) return unique;
+      return [...current, ...unique.filter((selection) => !current.some((item) => (
+        item.objectId === selection.objectId && item.keyframeId === selection.keyframeId && item.channel === selection.channel
+      )))];
+    });
+    const primary = unique.at(-1);
+    setSelectedKeyframe(primary);
+    selectObjects([...new Set(unique.map((selection) => selection.objectId))], { preserveTimelineSelection: true });
+    if (moveTime) {
+      const keyframe = timeline.tracks[primary.objectId]?.find((item) => item.id === primary.keyframeId);
+      if (keyframe) setCurrentTime(keyframe.time);
+    }
+    setIsPlaying(false);
+  }, [selectObjects, timeline.tracks]);
+
   const patchSelectedKeyframe = useCallback((patch) => {
     if (!selectedKeyframe) return;
-    changeProject((current) => ({ ...current, timeline: updateKeyframe(current.timeline, selectedKeyframe.objectId, selectedKeyframe.keyframeId, patch) }));
+    changeProject((current) => ({
+      ...current,
+      timeline: patch.time === undefined
+        ? updateKeyframe(current.timeline, selectedKeyframe.objectId, selectedKeyframe.keyframeId, patch)
+        : moveKeyframeChannel(current.timeline, selectedKeyframe.objectId, selectedKeyframe.keyframeId, selectedKeyframe.channel, patch.time),
+    }));
     if (patch.time !== undefined) setCurrentTime(Math.max(0, Math.min(timeline.duration, Number(patch.time) || 0)));
   }, [changeProject, selectedKeyframe, timeline.duration]);
 
   const removeSelectedKeyframe = useCallback(() => {
-    if (!selectedKeyframe) return;
-    changeProject((current) => ({ ...current, timeline: removeKeyframe(current.timeline, selectedKeyframe.objectId, selectedKeyframe.keyframeId) }));
+    if (!selectedKeyframes.length) return;
+    changeProject((current) => ({ ...current, timeline: removeKeyframes(current.timeline, selectedKeyframes) }));
     setSelectedKeyframe(null);
-  }, [changeProject, selectedKeyframe]);
+    setSelectedKeyframes([]);
+  }, [changeProject, selectedKeyframes]);
 
   const updateTimelineKeyframe = useCallback((objectId, keyframeId, patch) => {
     changeProject((current) => ({ ...current, timeline: updateKeyframe(current.timeline, objectId, keyframeId, patch) }), { record: false });
   }, [changeProject]);
 
-  const moveTimelineKeyframe = useCallback((objectId, keyframeId, time) => {
-    updateTimelineKeyframe(objectId, keyframeId, { time });
-    setSelectedKeyframe({ objectId, keyframeId });
+  const moveTimelineKeyframe = useCallback((objectId, keyframeId, channel, time) => {
+    changeProject((current) => ({ ...current, timeline: moveKeyframeChannel(current.timeline, objectId, keyframeId, channel, time) }), { record: false });
+    setSelectedKeyframe({ objectId, keyframeId, channel });
+    setSelectedKeyframes((current) => current.some((item) => item.objectId === objectId && item.keyframeId === keyframeId && item.channel === channel)
+      ? current
+      : [{ objectId, keyframeId, channel }]);
     setCurrentTime(time);
-  }, [updateTimelineKeyframe]);
+  }, [changeProject]);
 
   const fitContent = useCallback(() => {
     const bounds = canvasRef.current?.getBoundingClientRect();
@@ -1383,11 +1602,13 @@ export default function App() {
         currentTime={currentTime}
         playing={isPlaying}
         selectedKeyframe={selectedKeyframe}
+        selectedKeyframes={selectedKeyframes}
         onTime={(time) => { setCurrentTime(time); setIsPlaying(false); }}
         onPlay={() => { if (currentTime >= timeline.duration) setCurrentTime(0); setIsPlaying((value) => !value); }}
         onStop={() => { setIsPlaying(false); setCurrentTime(0); }}
         onAdd={addTimelineKeyframe}
         onSelect={selectTimelineKeyframe}
+        onSelectMany={selectTimelineKeyframes}
         onDelete={removeSelectedKeyframe}
         onPatch={patchSelectedKeyframe}
         onMove={moveTimelineKeyframe}

@@ -123,16 +123,26 @@ button { border: 0; cursor: pointer; }
 .library-family-copy strong { font-size: 10px; font-weight: 500; }
 .library-family-copy small { overflow: hidden; color: var(--piedra); font-size: 7px; text-overflow: ellipsis; white-space: nowrap; }
 .library-family-toggle > svg { justify-self: center; color: var(--piedra); }
-.library-family-options { padding: 3px 0 5px 32px; border-top: 1px solid var(--linea-fina); background: rgba(17, 17, 17, 0.018); }
+.library-family-options { margin: 0 5px; padding: 3px 0 5px 27px; border-top: 1px solid var(--linea-fina); background: rgba(17, 17, 17, 0.018); }
 .library-family-options > button {
   display: grid; grid-template-columns: minmax(0, 1fr) 15px; align-items: center; width: 100%; min-height: 30px;
-  padding: 0 8px; color: var(--piedra); background: transparent; border-left: 1px solid var(--linea); text-align: left; font-size: 8px;
+  padding: 0 8px; color: var(--piedra); background: transparent; border-left: 0; text-align: left; font-size: 8px;
 }
-.library-family-options > button:hover, .library-family-options > button.active { color: var(--mordisco); border-left-color: var(--mordisco); }
+.library-family-options > button:hover, .library-family-options > button.active { color: var(--mordisco); }
 .library-family-options > button b { justify-self: end; font-weight: 400; }
-.library-nested-families { margin-left: -32px; }
-.library-nested-families .library-family-toggle { padding-left: 10px; }
-.library-nested-families .library-family-options { padding-left: 42px; }
+.library-nested-families {
+  margin-left: -11px;
+  padding-left: 11px;
+}
+.library-nested-families .library-family-toggle {
+  grid-template-columns: 28px minmax(0, 1fr) 20px;
+  padding-left: 4px;
+}
+.library-nested-families .library-family-options {
+  margin-right: 7px;
+  margin-left: 7px;
+  padding-left: 31px;
+}
 .library-nested-item {
   display: grid; grid-template-columns: 32px minmax(0, 1fr) 15px; align-items: center;
   width: 100%; min-height: 42px; padding: 0 8px 0 10px; color: var(--tinta);
@@ -260,13 +270,13 @@ button { border: 0; cursor: pointer; }
 .canvas-object .direction-marker { fill: currentColor; stroke: currentColor; }
 .canvas-object .camera-cone { fill: rgba(139, 46, 35, 0.045); stroke: rgba(139, 46, 35, 0.48); stroke-dasharray: 5 5; pointer-events: none; }
 .canvas-object .light-beam { fill: rgba(139, 46, 35, 0.045); stroke: rgba(139, 46, 35, 0.42); stroke-dasharray: 5 5; pointer-events: none; }
-.person-identity circle { stroke: var(--papel-claro); stroke-width: 2; }
+.person-identity circle { stroke: var(--papel-claro); stroke-width: 1.5; }
 .person-identity text {
   fill: var(--papel-claro);
   font-family: Montserrat, sans-serif;
   font-size: 6.5px;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: 0;
 }
 
 .timeline-panel { border-top: 1px solid var(--linea); background: var(--papel); }
@@ -290,8 +300,8 @@ button { border: 0; cursor: pointer; }
 .timeline-sidebar label { display: grid; grid-template-columns: 65px 1fr; align-items: center; color: var(--piedra); font-size: 8px; }
 .timeline-sidebar input, .timeline-sidebar select { width: 100%; height: 24px; border: 1px solid var(--linea); background: var(--papel-claro); font-size: 8px; }
 .timeline-delete-keyframe { display: flex; align-items: center; gap: 5px; padding: 5px 0; color: var(--mordisco); background: transparent; font-size: 8px; }
-.timeline-editor { position: relative; min-width: 0; overflow: hidden; background: var(--papel-claro); }
-.timeline-ruler { position: relative; height: 27px; margin-left: 116px; border-bottom: 1px solid var(--linea); cursor: ew-resize; }
+.timeline-editor { position: relative; min-width: 0; overflow: hidden; background: var(--papel-claro); user-select: none; }
+.timeline-ruler { position: relative; height: 27px; margin-left: 116px; border-bottom: 1px solid var(--linea); cursor: ew-resize; touch-action: none; }
 .timeline-ruler > span { position: absolute; top: 8px; color: var(--piedra); font-size: 7px; transform: translateX(-50%); }
 .timeline-playhead { position: absolute; z-index: 3; top: 0; bottom: -123px; width: 1px; background: var(--mordisco); pointer-events: none; }
 .timeline-playhead::before { content: ""; position: absolute; top: 0; left: -4px; border-top: 6px solid var(--mordisco); border-right: 4px solid transparent; border-left: 4px solid transparent; }
@@ -299,14 +309,18 @@ button { border: 0; cursor: pointer; }
   position: absolute; top: 0; bottom: 0; left: -7px; width: 15px; padding: 0;
   background: transparent; cursor: ew-resize; pointer-events: auto; touch-action: none;
 }
-.timeline-tracks { height: 123px; overflow-y: auto; }
+.timeline-tracks { position: relative; height: 123px; overflow-y: auto; touch-action: none; cursor: crosshair; }
 .timeline-track { display: grid; grid-template-columns: 116px minmax(0, 1fr); min-height: 30px; border-bottom: 1px solid var(--linea-fina); }
 .timeline-track.active { background: rgba(139,46,35,.035); }
 .timeline-track-name { padding: 9px 10px; border-right: 1px solid var(--linea); font-size: 8px; overflow: hidden; text-overflow: ellipsis; }
+.timeline-track-name.is-channel { padding: 5px 10px 4px 22px; color: var(--piedra); }
+.timeline-track-name.is-channel span { display: block; overflow: hidden; color: var(--tinta); font-size: 7px; text-overflow: ellipsis; white-space: nowrap; }
 .timeline-track-line { position: relative; }
 .timeline-track-line::before { content: ""; position: absolute; top: 50%; right: 0; left: 0; border-top: 1px solid var(--linea-fina); }
-.timeline-track-line button { position: absolute; top: 50%; padding: 0; color: var(--piedra); background: transparent; transform: translate(-50%,-50%); }
-.timeline-track-line button.selected { color: var(--mordisco); }
+.timeline-track-line button { position: absolute; z-index: 2; top: 50%; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; color: var(--piedra); background: transparent; cursor: ew-resize; transform: translate(-50%,-50%); }
+.timeline-track-line button svg { width: 11px; height: 11px; overflow: visible; }
+.timeline-track-line button.selected { color: var(--mordisco); filter: drop-shadow(0 0 2px rgba(139,46,35,.28)); }
+.timeline-marquee { position: absolute; z-index: 4; border: 1px solid var(--mordisco); background: rgba(139,46,35,.07); pointer-events: none; }
 .timeline-empty { padding: 28px; color: var(--piedra); font: italic 400 9px "Lora", serif; text-align: center; }
 
 .animation-curve { fill: none; stroke: rgba(139,46,35,.45); stroke-width: 1.2; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; pointer-events: none; }
@@ -318,10 +332,17 @@ button { border: 0; cursor: pointer; }
 .animation-keyframe-node.selected text { fill: var(--papel-claro); }
 .animation-bezier-handles path { fill: none; stroke: var(--mordisco); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
 .animation-bezier-handles circle { fill: var(--papel-claro); stroke: var(--mordisco); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.animation-paths .animation-hit-area { fill: transparent; stroke: none; pointer-events: all; }
 .canvas-object .direction-guide,
 .canvas-object .movement-guide { fill: none; stroke: currentColor; stroke-width: 1.2; stroke-dasharray: 5 4; }
 .canvas-object .door-opening {
   fill: var(--papel-claro); stroke: none;
+}
+.canvas-object .door-frame {
+  fill: currentColor;
+  stroke: var(--papel-claro);
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
 }
 .canvas-object .door-jambs,
 .canvas-object .door-leaf,
@@ -352,6 +373,7 @@ button { border: 0; cursor: pointer; }
 .graphic-draft { pointer-events: none; opacity: .55; }
 .graphic-draft-line { fill: none; stroke: var(--mordisco); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; opacity: .55; }
 .resize-handle { fill: var(--papel-claro); stroke: var(--mordisco); cursor: nwse-resize; }
+.door-resize-handle { fill: var(--papel-claro); stroke: var(--mordisco); cursor: ew-resize; }
 .marquee-selection {
   fill: rgba(139, 46, 35, 0.055); stroke: var(--mordisco); stroke-width: 1;
   stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none;
