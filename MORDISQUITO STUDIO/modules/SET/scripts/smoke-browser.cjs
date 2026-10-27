@@ -1,0 +1,124 @@
+/* Run against a local preview. Uses a fresh browser context, never user data. */
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const { chromium } = require(process.env.SET_PLAYWRIGHT_MODULE || "playwright");
+
+(async () => {
+  const browser = await chromium.launch({ headless: true, ...(process.env.SET_BROWSER_PATH ? { executablePath: process.env.SET_BROWSER_PATH } : {}) });
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(process.env.SET_TEST_URL || "http://127.0.0.1:4186/");
+    await page.getByRole("button", { name: "Animar", exact: true }).waitFor();
+    assert.match(await page.title(), /SET/);
+    assert.equal(await page.locator(".timeline-panel").count(), 0);
+    await page.getByRole("button", { name: "Cámara +", exact: true }).click();
+    assert.equal(await page.locator(".type-camera").count(), 1);
+    await page.getByRole("button", { name: "Deshacer", exact: true }).click();
+    assert.equal(await page.locator(".type-camera").count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Deshacer", exact: true }).isEnabled(), false);
+    await page.getByRole("button", { name: "Rehacer", exact: true }).click();
+    assert.equal(await page.locator(".type-camera").count(), 1);
+    await page.locator(".camera-png-icon").click();
+    await page.getByRole("button", { name: "Animar", exact: true }).click();
+    assert.equal(await page.locator(".timeline-panel").count(), 1);
+    await page.getByTitle("Añadir fotograma de Posición", { exact: true }).click();
+    await page.locator(".timeline-ruler").click({ position: { x: 400, y: 12 } });
+    await page.getByLabel("Posición X", { exact: false }).fill("180");
+    await page.getByTitle("Añadir fotograma de Rotación", { exact: true }).click();
+    await page.getByLabel("Rotación", { exact: false }).fill("360");
+    assert.equal(await page.locator(".timeline-keyframe").count(), 3);
+    await page.getByRole("button", { name: "Cerrar animación", exact: true }).click();
+    assert.equal(await page.locator(".timeline-panel").count(), 0);
+    await page.getByRole("button", { name: "Texto", exact: true }).click();
+    await page.locator(".drawing-canvas").click({ position: { x: 550, y: 300 } });
+    assert.equal(await page.locator(".type-text").count(), 1);
+    const pngPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Exportar PNG", exact: true }).click();
+    const png = await pngPromise;
+    assert.ok((await fs.stat(await png.path())).size > 1000);
+    const buffer = await fs.readFile(await png.path());
+    await page.locator('input[type=file][accept*="image"]').last().setInputFiles({ name: "test.png", mimeType: "image/png", buffer });
+    await page.locator(".type-image").waitFor();
+    await page.getByRole("button", { name: "Transformación libre", exact: true }).click();
+    const resize = async (delta) => {
+      const box = await page.locator(".resize-transform-handle").nth(3).boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + delta, y, { steps: 8 });
+      await page.mouse.up();
+    };
+    const before = Number(await page.locator(".type-image image").getAttribute("width"));
+    await resize(60);
+    const after = Number(await page.locator(".type-image image").getAttribute("width"));
+    assert.ok(after > before);
+    await page.getByRole("button", { name: "Recortar imagen", exact: true }).click();
+    await resize(-40);
+    assert.equal(Number(await page.locator(".type-image image").getAttribute("width")), after);
+    assert.ok(Number(await page.locator(".type-image clipPath rect").getAttribute("width")) < after);
+    await page.keyboard.press("Enter");
+    const exportJson = async () => {
+      await page.getByRole("button", { name: "Abrir menú Archivo", exact: true }).click();
+      const promise = page.waitForEvent("download");
+      await page.getByRole("menuitem", { name: "Exportar proyecto JSON...", exact: true }).click();
+      return JSON.parse(await fs.readFile(await (await promise).path(), "utf8"));
+    };
+    const snapshot = await exportJson();
+    await page.waitForTimeout(400);
+    await page.reload();
+    await page.getByRole("button", { name: "Animar", exact: true }).waitFor();
+    const restored = await exportJson();
+    assert.deepEqual(restored.objects, snapshot.objects);
+    assert.deepEqual(restored.timeline, snapshot.timeline);
+    const input = page.locator('input[type=file][accept=".json,application/json"]');
+    await input.setInputFiles({ name: "invalid.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+    assert.deepEqual((await exportJson()).objects, snapshot.objects);
+    await input.setInputFiles({ name: "test.set.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(snapshot)) });
+    const imported = await exportJson();
+    assert.deepEqual(imported.objects, snapshot.objects);
+    assert.deepEqual(imported.timeline, snapshot.timeline);
+    const imageObject = snapshot.objects.find((object) => object.type === "image");
+    const stressScene = { ...snapshot, objects: [...snapshot.objects, ...Array.from({ length: 39 }, (_, index) => ({
+      ...imageObject, id: `stress-image-${index}`, name: `Imagen de prueba ${index}`, label: `Imagen de prueba ${index}`, x: index * 20, y: index * 10,
+    }))] };
+    await input.setInputFiles({ name: "stress.set.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(stressScene)) });
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await page.getByRole("button", { name: "Animar", exact: true }).waitFor();
+    assert.equal(await page.locator(".type-image").count(), 40);
+    assert.deepEqual((await exportJson()).objects, stressScene.objects);
+    await page.waitForTimeout(500);
+    const otherTab = await context.newPage();
+    otherTab.on("pageerror", (error) => errors.push(error.message));
+    await otherTab.goto(page.url());
+    await otherTab.getByRole("button", { name: "Animar", exact: true }).waitFor();
+    await otherTab.getByRole("button", { name: "Cámara +", exact: true }).click();
+    await otherTab.waitForTimeout(600);
+    await page.getByRole("button", { name: "Luz +", exact: true }).click();
+    await page.getByText(/Otra pestaña ha guardado cambios/).waitFor();
+    const unsavedCopy = await exportJson();
+    assert.ok(unsavedCopy.objects.some((object) => object.type === "light"));
+    await otherTab.reload();
+    await otherTab.getByRole("button", { name: "Animar", exact: true }).waitFor();
+    assert.equal(await otherTab.locator(".type-camera").count(), 2);
+    assert.equal(await otherTab.locator(".type-light").count(), 0);
+    await otherTab.waitForTimeout(400);
+    await otherTab.evaluate(() => {
+      const original = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (stores, mode, ...args) {
+        if (mode === "readwrite") throw new DOMException("Cuota de prueba agotada", "QuotaExceededError");
+        return original.call(this, stores, mode, ...args);
+      };
+    });
+    await otherTab.getByRole("button", { name: "Luz +", exact: true }).click();
+    await otherTab.getByText(/No se ha podido guardar el proyecto en este navegador/).waitFor();
+    assert.equal(await otherTab.locator(".type-light").count(), 1);
+    assert.deepEqual(errors, []);
+    console.log("PASS: startup, undo/redo, animation channels, text PNG, image transform/crop, persistence, JSON round trip, invalid import, 40 images, concurrent tabs, unsaved export, quota warning, console");
+    await context.close();
+  } finally { await browser.close(); }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

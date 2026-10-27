@@ -1,0 +1,170 @@
+import { axesReport, axisJumpLabel, charactersInFrame, framingLabel } from "./framing.js";
+
+// Catálogo de equipo audiovisual y datos ópticos compartidos por la biblioteca,
+// el lienzo, el inspector y la lista de planos.
+
+// Variantes de cámara recuperadas de la rama PLANTA-desarrollo. `null` es la cámara
+// por defecto de SET (icono PNG); `front` es la distancia del objetivo al centro.
+export const CAMERA_VARIANTS = [
+  { id: null, label: "Cámara de cine", front: 31 },
+  { id: "cine-compacta", label: "Cine compacta", front: 36, width: 72 },
+  { id: "cine-modular", label: "Cine modular", front: 46, width: 92 },
+  { id: "cine-analogica", label: "Cine analógica", front: 44, width: 88 },
+  { id: "eng", label: "Vídeo ENG", front: 31, width: 62 },
+  { id: "broadcast", label: "Broadcast", front: 42, width: 84 },
+  { id: "videocamara", label: "Videocámara compacta", front: 32, width: 68 },
+  { id: "dslr", label: "DSLR / mirrorless", front: 29, width: 58 },
+  { id: "ptz", label: "PTZ robotizada", front: 22, width: 48 },
+  { id: "smartphone", label: "Smartphone", front: 35, width: 70 },
+];
+
+// Tipos de luz. "Foco" conserva el icono PNG original de SET. El resto se dibuja en
+// SVG con el haz hacia +Y, igual que el foco por defecto.
+export const LIGHT_VARIANTS = [
+  { id: "Foco", label: "Foco", front: 31, width: 62, height: 46 },
+  { id: "Fresnel", label: "Fresnel", front: 29, span: 0, width: 50, height: 62, beamAngle: 40 },
+  { id: "PAR", label: "PAR", front: 19, span: 0, width: 48, height: 40, beamAngle: 30 },
+  { id: "Panel LED", label: "Panel LED", front: 8, span: 56, width: 64, height: 30, beamAngle: 70 },
+  { id: "Softbox", label: "Softbox", front: 6, span: 76, width: 84, height: 36, beamAngle: 90 },
+  { id: "Tubo LED", label: "Tubo LED", front: 3, span: 116, width: 124, height: 12, beamAngle: 110 },
+  { id: "Reflector", label: "Reflector / rebote", front: 4, span: 76, width: 84, height: 30, beamAngle: 70 },
+];
+
+export const PROP_CATALOG = [
+  { group: "Mobiliario", items: [
+    ["chair", "Silla", 55, 70], ["table-square", "Mesa cuadrada", 100, 100], ["table-rectangular", "Mesa rectangular", 140, 80],
+    ["table-round", "Mesa redonda", 100, 100], ["table-oval", "Mesa ovalada", 140, 90], ["sofa", "Sofá", 200, 90],
+    ["bed", "Cama", 150, 200], ["wardrobe", "Armario", 120, 60], ["coat-rack", "Perchero", 50, 50], ["mirror", "Espejo", 80, 20],
+    ["floor-lamp", "Lámpara de pie", 45, 45], ["plant", "Planta", 60, 60],
+  ] },
+  { group: "Objetos", items: [
+    ["laptop", "Portátil", 35, 25], ["phone", "Móvil", 10, 16], ["book", "Libro", 20, 26], ["cup", "Taza", 10, 10],
+    ["bottle", "Botella", 10, 10], ["radio", "Radio", 30, 18], ["suitcase", "Maleta", 70, 45], ["crate", "Caja", 60, 60],
+  ] },
+  { group: "Vehículos", items: [["car", "Coche", 180, 440], ["bicycle", "Bicicleta", 60, 170]] },
+  { group: "Rodaje", items: [
+    ["clapperboard", "Claqueta", 30, 25], ["monitor", "Monitor", 60, 30], ["director-chair", "Silla de dirección", 60, 60],
+    ["boom-mic", "Pértiga", 200, 30],
+  ] },
+];
+
+// Anchura del sensor en mm.
+export const SENSOR_FORMATS = [
+  { width: 36, label: "Full Frame (36 mm)" },
+  { width: 54.12, label: "ARRI 65 (54,1 mm)" },
+  { width: 44, label: "Medio formato (44 mm)" },
+  { width: 27.99, label: "Super 35 · 4K (28 mm)" },
+  { width: 24.89, label: "Super 35 (24,9 mm)" },
+  { width: 23.5, label: "APS-C (23,5 mm)" },
+  { width: 17.3, label: "Micro 4/3 (17,3 mm)" },
+  { width: 12.52, label: "Super 16 (12,5 mm)" },
+  { width: 6.17, label: 'Móvil 1/2,3" (6,2 mm)' },
+];
+
+export const SHOT_SIZES = [
+  "Gran plano general", "Plano general", "Plano de conjunto", "Plano entero", "Plano americano", "Plano medio",
+  "Plano medio corto", "Primer plano", "Primerísimo primer plano", "Plano detalle", "Plano escorzo", "Plano subjetivo",
+  "Inserto", "Plano secuencia",
+];
+export const SHOT_ANGLES = ["Normal", "Picado", "Contrapicado", "Cenital", "Nadir", "Holandés"];
+export const SHOT_MOVEMENTS = [
+  "Fijo", "Panorámica", "Tilt", "Travelling", "Dolly in", "Dolly out", "Grúa", "Steadicam", "Gimbal",
+  "Cámara en mano", "Zoom in", "Zoom out", "Dron",
+];
+
+export const DEFAULT_FOCAL_LENGTH = 35;
+export const DEFAULT_SENSOR_WIDTH = 36;
+const MIN_ANGLE = 1;
+const MAX_ANGLE = 170;
+
+export function cameraVariant(id) {
+  return CAMERA_VARIANTS.find((variant) => variant.id === (id || null)) ?? CAMERA_VARIANTS[0];
+}
+
+export function lightVariant(type) {
+  return LIGHT_VARIANTS.find((variant) => variant.id === type) ?? null;
+}
+
+// Ángulo de visión horizontal (grados) a partir de la focal y la anchura del sensor.
+export function fieldOfViewFromFocal(focalLength, sensorWidth = DEFAULT_SENSOR_WIDTH) {
+  const focal = Math.max(1, Number(focalLength) || DEFAULT_FOCAL_LENGTH);
+  const sensor = Math.max(1, Number(sensorWidth) || DEFAULT_SENSOR_WIDTH);
+  const angle = 2 * Math.atan(sensor / (2 * focal)) * 180 / Math.PI;
+  return Math.round(Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, angle)) * 10) / 10;
+}
+
+// Focal equivalente al ángulo actual: el ángulo sigue siendo la fuente de verdad
+// porque también se edita arrastrando el cono y se anima en la línea de tiempo.
+export function focalFromFieldOfView(angle, sensorWidth = DEFAULT_SENSOR_WIDTH) {
+  const clamped = Math.min(MAX_ANGLE, Math.max(MIN_ANGLE, Number(angle) || 54));
+  const sensor = Math.max(1, Number(sensorWidth) || DEFAULT_SENSOR_WIDTH);
+  return sensor / (2 * Math.tan(clamped * Math.PI / 360));
+}
+
+export function fullFrameEquivalent(focalLength, sensorWidth = DEFAULT_SENSOR_WIDTH) {
+  return focalLength * DEFAULT_SENSOR_WIDTH / Math.max(1, Number(sensorWidth) || DEFAULT_SENSOR_WIDTH);
+}
+
+export function sensorLabel(width) {
+  const match = SENSOR_FORMATS.find((format) => Math.abs(format.width - width) < 0.01);
+  return match?.label ?? `${String(Math.round(width * 10) / 10).replace(".", ",")} mm`;
+}
+
+// Valores iniciales al colocar un equipo desde la biblioteca o arrastrándolo.
+export function variantOverrides(type, variant) {
+  if (type === "camera") {
+    const found = cameraVariant(variant);
+    return {
+      cameraSubtype: found.id,
+      cameraSensorWidth: DEFAULT_SENSOR_WIDTH,
+      fieldOfViewAngle: fieldOfViewFromFocal(DEFAULT_FOCAL_LENGTH, DEFAULT_SENSOR_WIDTH),
+    };
+  }
+  if (type === "light") {
+    const found = lightVariant(variant) ?? LIGHT_VARIANTS[0];
+    return {
+      lightType: found.id,
+      width: found.width,
+      height: found.height,
+      ...(found.beamAngle ? { lightBeamAngle: found.beamAngle } : {}),
+    };
+  }
+  if (type === "prop") {
+    const item = PROP_CATALOG.flatMap((group) => group.items).find(([kind]) => kind === variant);
+    const [kind, , width, height] = item ?? ["chair", "Silla", 55, 70];
+    return { propKind: kind, width, height };
+  }
+  return {};
+}
+
+// Filas de la lista de planos: una por cámara, ordenadas por número de plano y nombre.
+export function shotListRows(objects, actionAxes = []) {
+  const axes = axesReport(actionAxes, objects);
+  return objects
+    .filter((object) => object.type === "camera")
+    .map((camera) => {
+      const sensor = camera.cameraSensorWidth ?? DEFAULT_SENSOR_WIDTH;
+      return {
+        id: camera.id,
+        number: camera.shotNumber ?? "",
+        name: camera.name,
+        equipment: cameraVariant(camera.cameraSubtype).label,
+        focal: Math.round(focalFromFieldOfView(camera.fieldOfViewAngle, sensor)),
+        angle: Math.round(camera.fieldOfViewAngle ?? 54),
+        sensor: sensorLabel(sensor),
+        size: camera.shotSize ?? "",
+        cameraAngle: camera.shotAngle ?? "",
+        movement: camera.shotMovement ?? "",
+        description: camera.shotDescription ?? "",
+        inFrame: framingLabel(charactersInFrame(camera, objects)),
+        axisWarning: axisJumpLabel(axes.cameras.get(camera.id)),
+      };
+    })
+    .sort((left, right) => {
+      const byNumber = String(left.number).localeCompare(String(right.number), "es", { numeric: true });
+      if (left.number && right.number && byNumber) return byNumber;
+      if (left.number && !right.number) return -1;
+      if (!left.number && right.number) return 1;
+      return left.name.localeCompare(right.name, "es", { numeric: true });
+    });
+}

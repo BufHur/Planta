@@ -1,0 +1,57 @@
+# SET
+
+SET es el editor web de plantas de cámara de El Mordisquito Films. Esta versión beta pública permite preparar una escena, organizar arquitectura y elementos audiovisuales, dibujar, animar movimientos y exportar la planta.
+
+## Novedades de 0.2.0-beta.1
+
+Esta copia parte de SET 0.1.0-beta.3 e incorpora material de las ramas PLANTA-desarrollo y PLANTA-experimentos:
+
+- **Cámaras**: nueve tipos además de la cámara por defecto (cine compacta, modular y analógica, ENG, broadcast, videocámara, DSLR/mirrorless, PTZ y smartphone).
+- **Iluminación**: Fresnel, PAR, panel LED, softbox, tubo LED y reflector, además del foco original. Las fuentes amplias proyectan un haz con la anchura del emisor.
+- **Atrezzo**: los 26 objetos que ya incluía el código (mobiliario, objetos, vehículos y material de rodaje) aparecen ahora en la biblioteca.
+- **Óptica**: sensor y focal en el inspector. El ángulo del cono se calcula a partir de ellos, se muestra el equivalente Full Frame y cambiar de sensor conserva la focal.
+- **Lista de planos**: número, tamaño, angulación, movimiento y descripción de cada cámara, editables en el inspector o en la ventana «Lista de planos». La exportación PDF la añade bajo la planta (se puede desactivar en Configurar exportación).
+- **En cuadro**: cada cámara indica qué personajes caen dentro de su ángulo de visión, o solo por el borde. Aparece en el inspector, en la lista de planos y en el PDF.
+- **Ejes de acción (180°)**: uno o varios ejes entre parejas de personajes (biblioteca › Personajes › «Eje de acción» con dos personajes seleccionados, o desde el inspector de un personaje). El primero es el principal y los demás secundarios; se puede cambiar el principal, ocultar o quitar cada eje. Cada cámara se compara con los ejes de los personajes que tiene en cuadro, o con el eje que se le asigne a mano (o con ninguno). El lado de cámara de cada eje es el de la mayoría de sus cámaras o se fija a mano. Las cámaras que saltan un eje lo indican en la planta, el inspector, la lista de planos y el PDF.
+- **PDF real**: «Documento PDF» descarga directamente un A4 apaisado con cajetín (escena, producción, fecha de rodaje, autor), la planta y la lista de planos paginada con notas; ya no depende del diálogo de impresión.
+- **Ajustes de la auditoría**: la rueda del ratón solo hace zoom en el lienzo; una cámara vinculada conserva el vínculo aunque su objetivo se oculte; un eje en automático con empate de cámaras lo avisa para que se elija el lado.
+- **Legibilidad y peso**: la letra mínima de la interfaz pasa de 6–8 px a 10–11,5 px (los textos del propio plano no cambian). Las fuentes se limitan al alfabeto latino en woff2 y los iconos PNG se han reducido a 512–768 px; los originales siguen en `design/`. El archivo publicado baja de 3,4 MB a menos de 1 MB.
+
+Los proyectos anteriores se abren sin cambios: sus cámaras conservan el ángulo y reciben sensor Full Frame por defecto.
+
+## Estado de la beta
+
+- Aplicación web optimizada para ordenador de escritorio y portátil.
+- Los proyectos se guardan localmente mediante IndexedDB; no se envían a ningún servidor.
+- Los proyectos antiguos guardados en el navegador se migran automáticamente al abrir esta versión.
+- Guardado y apertura mediante archivos JSON de SET.
+- Exportación a PNG, JPG y PDF.
+- Importación de imágenes PNG, JPG, WEBP y GIF de hasta 4 MB y 30 megapíxeles, optimizadas antes de guardarse.
+- Formulario de comentarios que prepara un correo para `elmordisquitofilms@gmail.com`.
+- Sin cuentas de usuario ni sincronización remota en esta versión.
+
+## Desarrollo
+
+Requiere Node.js 20 o posterior.
+
+```powershell
+npm.cmd install
+npm.cmd run dev
+```
+
+## Pruebas y compilación
+
+```powershell
+npm.cmd test
+npm.cmd run build
+```
+
+La compilación genera `dist/index.html`, un único archivo autónomo con el código, las fuentes y los recursos de la aplicación.
+
+## Publicación
+
+Consulta [DEPLOY.md](./DEPLOY.md). Para una publicación sencilla basta con subir `dist/index.html` a la carpeta de destino del servidor web.
+
+## Privacidad
+
+SET funciona en el navegador. La escena y las imágenes añadidas permanecen en el dispositivo del usuario. El formulario de comentarios no transmite información automáticamente: abre el correo del usuario y solo prepara capturas o proyectos cuando este lo autoriza expresamente.

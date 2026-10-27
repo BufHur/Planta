@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildPlanPdf, encodeWinAnsi, wrapText } from "./pdfExport.js";
+
+// Aproximación de Helvetica: medio cuerpo por carácter (algo más en negrita).
+const measure = (text, size, bold) => String(text).length * size * (bold ? 0.58 : 0.52);
+const asText = (bytes) => Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+
+const row = (index, description = "") => ({
+  id: `c${index}`, number: `${index}A`, name: `Cámara ${index}`, equipment: "Cine compacta", focal: 35, angle: 54,
+  sensor: "Full Frame (36 mm)", size: "Plano medio", cameraAngle: "Normal", movement: "Fijo",
+  description, inFrame: "Ana, Luis (borde)", axisWarning: index === 2 ? "Salta el eje 1" : "",
+});
+
+test("codifica el español en WinAnsi y sustituye lo que no cabe", () => {
+  assert.equal(encodeWinAnsi("Cámara ñ ¿¡ 54° — …"), "C\xe1mara \xf1 \xbf\xa1 54\xb0 \x97 \x85");
+  assert.equal(encodeWinAnsi("日本"), "??");
+});
+
+test("parte el texto respetando saltos de línea y palabras largas", () => {
+  const lines = wrapText("uno dos tres cuatro\ncinco", 10 * 0.52 * 9, 10, false, measure);
+  assert.deepEqual(lines, ["uno dos", "tres", "cuatro", "cinco"]);
+  assert.deepEqual(wrapText("abcdefghij", 10 * 0.52 * 4, 10, false, measure), ["abcd", "efgh", "ij"]);
+  assert.deepEqual(wrapText("", 100, 10, false, measure), [""]);
+});
+
+test("genera un PDF válido con cajetín, imagen y tabla paginada", () => {
+  const jpeg = "\xff\xd8\xff\xe0FAKEJPEG\xff\xd9";
+  const rows = Array.from({ length: 40 }, (_, index) => row(index + 1, index === 0 ? "Ana entra (por la puerta) y se sienta.\nLuis la mira." : ""));
+  const bytes = buildPlanPdf({
+    title: "Esc. 12 · Cocina",
+    details: "Mi cortometraje · 27 oct 2026",
+    exportedLabel: "Exportado el 27/10/2026",
+    plan: { jpeg, pixelWidth: 1200, pixelHeight: 800, width: 1200, height: 800 },
+    rows,
+    notes: "Rodar primero el máster.",
+    measure,
+  });
+  const pdf = asText(bytes);
+  assert.ok(pdf.startsWith("%PDF-1.4"));
+  assert.ok(pdf.trimEnd().endsWith("%%EOF"));
+  const pageCount = Number(pdf.match(/\/Type \/Pages \/Kids \[[^\]]*\] \/Count (\d+)/)[1]);
+  assert.ok(pageCount >= 3, `se esperaban varias páginas y hay ${pageCount}`);
+  assert.equal((pdf.match(/\/Type \/Page /g) ?? []).length, pageCount);
+  assert.ok(pdf.includes(`Página ${pageCount} de ${pageCount}`.replace("á", "\xe1")));
+  // Los paréntesis van escapados dentro de las cadenas PDF.
+  assert.ok(pdf.includes("Lista de planos \\(continuaci\xf3n\\)"));
+  assert.ok(pdf.includes("(Ana entra \\(por la puerta\\)"));
+  assert.ok(pdf.includes(jpeg));
+  // Cada entrada de la tabla xref apunta al inicio de su objeto.
+  const xrefStart = Number(pdf.match(/startxref\n(\d+)/)[1]);
+  const offsets = [...pdf.slice(xrefStart).matchAll(/(\d{10}) 00000 n /g)].map((match) => Number(match[1]));
+  offsets.forEach((offset, index) => assert.ok(pdf.startsWith(`${index + 1} 0 obj`, offset), `objeto ${index + 1}`));
+});
+
+test("sin cámaras genera solo la página de la planta", () => {
+  const pdf = asText(buildPlanPdf({ title: "Vacía", plan: null, rows: [], measure }));
+  assert.equal(Number(pdf.match(/\/Count (\d+)/)[1]), 1);
+  assert.ok(!pdf.includes("/Im1 Do"));
+});
