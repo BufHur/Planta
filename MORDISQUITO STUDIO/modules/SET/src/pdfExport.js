@@ -85,7 +85,12 @@ function shotCells(row) {
 }
 
 // Construye el PDF de la planta. Devuelve un Uint8Array.
-export function buildPlanPdf({ title, details = "", exportedLabel = "", plan = null, rows = [], notes = "", measure }) {
+//
+// Hoja fija: la planta ocupa todo lo posible a la izquierda y una columna a la derecha lleva
+// siempre en el mismo orden la obra, la escena (secuencia, ESC., escenario, INT./EXT. y
+// momento), los créditos y la leyenda, que nunca se superpone al dibujo. Las hojas de la
+// lista de planos repiten arriba la línea que identifica la escena.
+export function buildPlanPdf({ sheet = {}, plan = null, rows = [], notes = "", legend = [], measure }) {
   const { width: W, height: H, margin: M } = PAGE;
   const pages = [];
   let page;
@@ -98,26 +103,82 @@ export function buildPlanPdf({ title, details = "", exportedLabel = "", plan = n
     page.push({ type: "text", x: x - offset, y, value, size, bold, fill });
   };
   const line = (x1, y1, x2, y2, { width = 0.6, stroke = RULE } = {}) => page.push({ type: "line", x1, y1, x2, y2, width, stroke });
-
-  // Página 1: cajetín y planta.
-  newPage();
-  text(M, H - M - 16, title || "Planta de cámara", { size: 20, bold: true });
-  if (details) text(M, H - M - 32, details, { size: 9.5, fill: STONE });
-  text(W - M, H - M - 12, "PLANTA DE CÁMARA", { size: 9, bold: true, fill: BITE, align: "right" });
-  if (exportedLabel) text(W - M, H - M - 26, exportedLabel, { size: 8, fill: STONE, align: "right" });
-  const headerBottom = H - M - 42;
-  line(M, headerBottom, W - M, headerBottom, { width: 1.2, stroke: INK });
   const footerTop = M + 16;
+  const title = sheet.workTitle || sheet.fileTitle || "Planta de cámara";
+
+  // Página 1: planta y columna.
+  newPage();
+  const columnWidth = 188;
+  const columnX = W - M - columnWidth;
+  const top = H - M;
   if (plan) {
-    const boxTop = headerBottom - 10;
-    const boxBottom = footerTop + 6;
-    const boxWidth = W - M * 2;
-    const boxHeight = boxTop - boxBottom;
+    const boxRight = columnX - 16;
+    const boxWidth = boxRight - M;
+    const boxHeight = top - (footerTop + 6);
     const scale = Math.min(boxWidth / plan.width, boxHeight / plan.height);
     const drawWidth = plan.width * scale;
     const drawHeight = plan.height * scale;
-    page.push({ type: "image", x: M + (boxWidth - drawWidth) / 2, y: boxBottom + (boxHeight - drawHeight) / 2, width: drawWidth, height: drawHeight });
+    page.push({ type: "image", x: M + (boxWidth - drawWidth) / 2, y: footerTop + 6 + (boxHeight - drawHeight) / 2, width: drawWidth, height: drawHeight });
   }
+  line(columnX - 8, top, columnX - 8, footerTop + 6, { width: 0.8, stroke: RULE });
+
+  let y = top - 6;
+  const label = (value) => {
+    text(columnX, y, value.toUpperCase(), { size: 6.5, bold: true, fill: STONE });
+    y -= 12;
+  };
+  const block = (value, { size = 9, bold = false, fill = INK, gap = 1.25, maxLines = 3 } = {}) => {
+    wrapText(value, columnWidth, size, bold, measure).slice(0, maxLines).forEach((lineValue) => {
+      y -= size * 0.25;
+      text(columnX, y, lineValue, { size, bold, fill });
+      y -= size * gap;
+    });
+  };
+  const rule = () => {
+    y -= 2;
+    line(columnX, y, W - M, y, { width: 0.6, stroke: RULE });
+    y -= 12;
+  };
+
+  label("Obra");
+  block(title, { size: 14, bold: true, gap: 1.2 });
+  rule();
+  if (sheet.sequence) block(sheet.sequence, { size: 8.5, fill: STONE, maxLines: 2 });
+  if (sheet.sceneCode) {
+    y -= 18;
+    text(columnX, y, sheet.sceneCode, { size: 24, bold: true, fill: BITE });
+    y -= 16;
+  }
+  if (sheet.setName) block(sheet.setName, { size: 12, bold: true, maxLines: 2 });
+  if (sheet.timeLabel) block(sheet.timeLabel, { size: 9.5 });
+  if (!sheet.sceneCode && !sheet.setName && sheet.fileTitle && sheet.fileTitle !== title) block(sheet.fileTitle, { size: 11, bold: true });
+  rule();
+  (sheet.credits ?? []).filter(([, value]) => value).forEach(([name, value]) => {
+    label(name);
+    block(value, { size: 9, maxLines: 2 });
+    y -= 3;
+  });
+  if ((sheet.credits ?? []).some(([, value]) => value)) rule();
+
+  // Leyenda: cada fila con su muestra (formas de legend.js) a escala y su rótulo.
+  if (legend.length) {
+    label("Leyenda");
+    const scale = 0.72;
+    const rowHeight = 17;
+    const limit = footerTop + 22;
+    for (let index = 0; index < legend.length; index += 1) {
+      if (y - rowHeight < limit) {
+        text(columnX, y - 4, `… y ${legend.length - index} más en la lista de planos`, { size: 7, fill: STONE });
+        break;
+      }
+      const centerY = y - 4;
+      legend[index].shapes.forEach((shape) => drawShape(page, shape, columnX, centerY, scale, measure));
+      const labelLines = wrapText(legend[index].label, columnWidth - 34, 8.5, false, measure);
+      text(columnX + 34, centerY - 3, labelLines[0] + (labelLines.length > 1 ? "…" : ""), { size: 8.5 });
+      y -= rowHeight;
+    }
+  }
+  text(W - M, footerTop + 4, "PLANTA DE CÁMARA", { size: 7.5, bold: true, fill: BITE, align: "right" });
 
   // Lista de planos: tabla paginada con la cabecera repetida.
   if (rows.length) {
@@ -130,7 +191,7 @@ export function buildPlanPdf({ title, details = "", exportedLabel = "", plan = n
     const tableHeader = (continued) => {
       newPage();
       text(M, H - M - 14, `Lista de planos${continued ? " (continuación)" : ""}`, { size: 14, bold: true });
-      text(W - M, H - M - 12, title || "", { size: 8.5, fill: STONE, align: "right" });
+      text(W - M, H - M - 12, sheet.heading || title, { size: 8.5, fill: STONE, align: "right" });
       let x = M;
       const headerY = H - M - 40;
       columns.forEach((column) => {
@@ -186,16 +247,51 @@ export function buildPlanPdf({ title, details = "", exportedLabel = "", plan = n
   pages.forEach((items, index) => {
     page = items;
     line(M, M + 10, W - M, M + 10);
-    text(M, M, "SET · El Mordisquito Films", { size: 7.5, fill: STONE });
+    text(M, M, ["SET · El Mordisquito Films", sheet.exportedLabel].filter(Boolean).join(" · "), { size: 7.5, fill: STONE });
     text(W - M, M, `Página ${index + 1} de ${pages.length}`, { size: 7.5, fill: STONE, align: "right" });
   });
 
-  return serializePdf(pages, { title, plan });
+  return serializePdf(pages, { title: [title, sheet.sceneCode].filter(Boolean).join(" · "), plan });
+}
+
+const hexColor = (hex) => {
+  const value = String(hex ?? "").replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(value)) return INK;
+  return [0, 2, 4].map((offset) => parseInt(value.slice(offset, offset + 2), 16) / 255);
+};
+
+// Dibuja una forma de la leyenda (coordenadas con y hacia abajo) en la página, con el origen
+// de la muestra en (x, y) del PDF y a la escala indicada.
+function drawShape(page, shape, x, y, scale, measure) {
+  const at = ([px, py]) => [x + px * scale, y - py * scale];
+  if (shape.type === "text") {
+    const size = shape.size * scale;
+    const offset = shape.align === "center" ? measure(shape.value, size, shape.bold) / 2 : 0;
+    page.push({ type: "text", x: x + shape.x * scale - offset, y: y - shape.y * scale, value: shape.value, size, bold: Boolean(shape.bold), fill: hexColor(shape.color) });
+    return;
+  }
+  const points = shape.type === "circle"
+    ? Array.from({ length: 20 }, (_, index) => [shape.cx + Math.cos(index * Math.PI / 10) * shape.r, shape.cy + Math.sin(index * Math.PI / 10) * shape.r])
+    : shape.points;
+  page.push({
+    type: "path",
+    points: points.map(at),
+    closed: shape.type === "circle" || Boolean(shape.closed),
+    fill: shape.fill ? hexColor(shape.fill) : null,
+    stroke: shape.stroke ? hexColor(shape.stroke) : null,
+    width: (shape.width ?? 1) * scale,
+    dash: shape.dash ? String(shape.dash).split(/[\s,]+/).map((value) => Number(value) * scale) : null,
+  });
 }
 
 function contentStream(items) {
   return items.map((item) => {
     if (item.type === "text") return `BT /${item.bold ? "F2" : "F1"} ${num(item.size)} Tf ${color(item.fill)} rg ${num(item.x)} ${num(item.y)} Td ${pdfString(item.value)} Tj ET`;
+    if (item.type === "path") {
+      const outline = item.points.map(([px, py], index) => `${num(px)} ${num(py)} ${index ? "l" : "m"}`).join(" ") + (item.closed ? " h" : "");
+      const paint = item.fill && item.stroke ? "B" : item.fill ? "f" : "S";
+      return `q ${item.dash ? `[${item.dash.map(num).join(" ")}] 0 d ` : ""}${num(item.width)} w ${item.fill ? `${color(item.fill)} rg ` : ""}${item.stroke ? `${color(item.stroke)} RG ` : ""}1 J 1 j ${outline} ${paint} Q`;
+    }
     if (item.type === "line") return `${num(item.width)} w ${color(item.stroke)} RG ${num(item.x1)} ${num(item.y1)} m ${num(item.x2)} ${num(item.y2)} l S`;
     return `q ${num(item.width)} 0 0 ${num(item.height)} ${num(item.x)} ${num(item.y)} cm /Im1 Do Q`;
   }).join("\n");

@@ -1,3 +1,4 @@
+import { normalizeSceneInfo } from "./sceneInfo.js";
 import { normalizeTimeline } from "./timeline.js";
 import { normalizeActionAxes } from "./framing.js";
 
@@ -44,6 +45,8 @@ const TYPE_DEFAULTS = {
     positionPath: null,
   },
   light: {
+    // Función en el esquema de iluminación (Principal, Relleno…); vacía si no se indica.
+    lightRole: "",
     width: 62,
     height: 46,
     lightBeamVisible: true,
@@ -342,6 +345,8 @@ export function normalizeProject(input, options = {}) {
       author: input?.metadata?.author ?? "",
       shootingDate: input?.metadata?.shootingDate ?? "",
       notes: input?.metadata?.notes ?? "",
+      // Obra y escena (título, secuencia, ESC., escenario, INT./EXT., momento del día).
+      ...normalizeSceneInfo(input?.metadata),
     },
     units: "cm",
     gridSize: 20,
@@ -365,6 +370,7 @@ export function createProject(objects, viewport, scene = "Nueva planta", timelin
       author: metadata.author ?? "",
       shootingDate: metadata.shootingDate ?? "",
       notes: metadata.notes ?? "",
+      ...normalizeSceneInfo(metadata),
     },
     units: "cm",
     gridSize: 20,

@@ -20,6 +20,13 @@ Esta copia parte de SET 0.1.0-beta.3 e incorpora material de las ramas PLANTA-de
 - **Posiciones numeradas**: personajes y cámaras tienen «Añadir posición». Cada posición aparece como una figura atenuada que se arrastra a su sitio; los personajes se numeran (1, 2, 3…) y su trayectoria discontinua pasa en curva suave por las posiciones, con el personaje mirando según la curva. Doble clic en una figura atenuada (o «Curva / Esquina» en el inspector) hace que el recorrido gire en seco en ese punto; «Trayectoria recta», en Más detalles, la dibuja en tramos rectos. En una cámara, la línea continua marca el travelling y la lista de planos lo anota. Animar recorre las posiciones sin necesidad de fotogramas.
 - **Inspector más sencillo**: arriba solo lo esencial (nombre, número y tamaño de plano, focal, descripción, posiciones); óptica, cono, altura y angulación, ejes, vínculos, coordenadas y notas quedan en «Más detalles».
 - **Barra de herramientas sin duplicados**: Seleccionar y Mover lienzo solo están en la caja de herramientas, y Recortar aparece únicamente con una imagen seleccionada.
+- **Objetivo**: en el plano se elige Angular, Normal o Tele (la focal exacta sigue en Más detalles).
+- **Movimientos dibujados**: panorámica a la derecha o a la izquierda (arco con flecha delante del objetivo), travelling in/out (flecha hueca), tilt y grúa (icono junto al número de plano) y etiquetas para steadicam, gimbal, zoom, dron o cámara en mano. La cámara en mano y el dron tienen su propia línea de trayectoria.
+- **Función de las luces**: Principal, Relleno, Contra, Fondo, Ambiente, Efecto o Práctica, rotulada encima de cada luz.
+- **Nombres de estancias**: «Nombre de estancia» en Arquitectura añade un rótulo (Dormitorio, Balcón, Plató…).
+- **Obra y escena**: Archivo › Obra y escena recoge el título de la obra, la producción, la dirección y los datos de la escena: secuencia (número y título), escena (letra), escenario, INT./EXT., momento del día y fecha de rodaje. La escena se numera como ESC. 3B y la cabecera del editor la muestra («ESC. 3B · Comisaría · INT. DÍA»).
+- **Hoja fija del PDF**: la planta ocupa todo lo posible y una columna a la derecha lleva siempre en el mismo orden la obra, la escena, los créditos y la leyenda, que ya no va sobre el dibujo. Las hojas de la lista de planos repiten la línea que identifica la escena.
+- **Leyenda automática**: explica solo lo que aparece en la planta (personajes y sus líneas, cámara y número de plano, travellings, movimientos, símbolo «I» y muros). En el PDF va en la columna; en PNG y JPG se puede añadir como franja aparte desde Configurar exportación.
 
 Los proyectos anteriores se abren sin cambios: sus cámaras conservan el ángulo y reciben sensor Full Frame por defecto.
 

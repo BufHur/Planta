@@ -206,7 +206,10 @@ test("migrates legacy projects and removes only the original demo", () => {
   assert.equal(normalizeProject(demo, { removeDemo: true }).objects.length, 0);
   assert.equal(normalizeProject(custom, { removeDemo: true }).objects.length, 1);
   assert.equal(normalizeProject([]).version, PROJECT_VERSION);
-  assert.deepEqual(normalizeProject([]).metadata, { production: "", author: "", shootingDate: "", notes: "" });
+  assert.deepEqual(normalizeProject([]).metadata, {
+    production: "", author: "", shootingDate: "", notes: "",
+    workTitle: "", sequenceNumber: "", sequenceTitle: "", sceneLetter: "", setName: "", intExt: "", timeOfDay: "",
+  });
   assert.equal(normalizeProject(custom).objects[0].visible, true);
   assert.equal(normalizeProject(custom).objects[0].groupId, null);
 });

@@ -94,10 +94,46 @@ export function heightAngleStrokes(height, angle) {
   if (angle === "Holandés") strokes.push([x + 0.5, eyeY - 0.12, x + 0.62, eyeY + 0.12]);
   return strokes.map((segment) => segment.map(round));
 }
+// Los movimientos llevan su sentido, porque la planta lo dibuja (convención de los apuntes).
 export const SHOT_MOVEMENTS = [
-  "Fijo", "Panorámica", "Tilt", "Travelling", "Dolly in", "Dolly out", "Grúa", "Steadicam", "Gimbal",
-  "Cámara en mano", "Zoom in", "Zoom out", "Dron",
+  "Fijo", "Panorámica a la derecha", "Panorámica a la izquierda", "Tilt hacia arriba", "Tilt hacia abajo",
+  "Travelling", "Travelling in", "Travelling out", "Travelling circular", "Grúa sube", "Grúa baja",
+  "Steadicam", "Gimbal", "Cámara en mano", "Zoom in", "Zoom out", "Dron",
 ];
+
+// Movimientos de versiones anteriores, sin sentido o con otro nombre.
+const LEGACY_MOVEMENTS = { "Dolly in": "Travelling in", "Dolly out": "Travelling out" };
+
+// Cómo se dibuja cada movimiento junto a la cámara: «pan» y «dolly» van en la dirección de
+// la cámara, «tilt» y «crane» son un icono junto al número y el resto una etiqueta corta.
+export function movementMark(movement) {
+  const value = LEGACY_MOVEMENTS[movement] ?? movement ?? "";
+  if (value === "Panorámica a la derecha") return { kind: "pan", direction: 1 };
+  if (value === "Panorámica a la izquierda") return { kind: "pan", direction: -1 };
+  if (value === "Tilt hacia arriba") return { kind: "tilt", direction: -1 };
+  if (value === "Tilt hacia abajo") return { kind: "tilt", direction: 1 };
+  if (value === "Travelling in") return { kind: "dolly", direction: 1 };
+  if (value === "Travelling out") return { kind: "dolly", direction: -1 };
+  if (value === "Grúa sube") return { kind: "crane", direction: -1 };
+  if (value === "Grúa baja") return { kind: "crane", direction: 1 };
+  const tags = {
+    "Panorámica": "PANORÁMICA", "Tilt": "TILT", "Grúa": "GRÚA", "Travelling circular": "TRAV. CIRCULAR",
+    "Steadicam": "STEADICAM", "Gimbal": "GIMBAL", "Cámara en mano": "EN MANO", "Zoom in": "ZOOM IN",
+    "Zoom out": "ZOOM OUT", "Dron": "DRON",
+  };
+  return tags[value] ? { kind: "tag", label: tags[value] } : null;
+}
+
+// Tipo de objetivo de la convención (normal, angular o teleobjetivo) a partir de la focal
+// equivalente en Full Frame. Elegir uno aplica una focal típica conservando el sensor.
+export const LENS_TYPES = [
+  { id: "wide", label: "Angular", focal: 24, below: 32 },
+  { id: "normal", label: "Normal", focal: 50, below: 70 },
+  { id: "tele", label: "Tele", focal: 100, below: Infinity },
+];
+
+// Función de cada luz en el esquema, como en los diagramas de iluminación.
+export const LIGHT_ROLES = ["Principal", "Relleno", "Contra", "Fondo", "Ambiente", "Efecto", "Práctica"];
 
 export const DEFAULT_FOCAL_LENGTH = 35;
 export const DEFAULT_SENSOR_WIDTH = 36;
@@ -130,6 +166,18 @@ export function focalFromFieldOfView(angle, sensorWidth = DEFAULT_SENSOR_WIDTH) 
 
 export function fullFrameEquivalent(focalLength, sensorWidth = DEFAULT_SENSOR_WIDTH) {
   return focalLength * DEFAULT_SENSOR_WIDTH / Math.max(1, Number(sensorWidth) || DEFAULT_SENSOR_WIDTH);
+}
+
+export function lensTypeOf(camera) {
+  const sensor = camera?.cameraSensorWidth ?? DEFAULT_SENSOR_WIDTH;
+  const equivalent = fullFrameEquivalent(focalFromFieldOfView(camera?.fieldOfViewAngle ?? 54, sensor), sensor);
+  return LENS_TYPES.find((lens) => equivalent < lens.below);
+}
+
+export function lensFieldOfView(lensId, sensorWidth = DEFAULT_SENSOR_WIDTH) {
+  const lens = LENS_TYPES.find((item) => item.id === lensId) ?? LENS_TYPES[1];
+  const sensor = Number(sensorWidth) || DEFAULT_SENSOR_WIDTH;
+  return fieldOfViewFromFocal(lens.focal * sensor / DEFAULT_SENSOR_WIDTH, sensor);
 }
 
 export function sensorLabel(width) {

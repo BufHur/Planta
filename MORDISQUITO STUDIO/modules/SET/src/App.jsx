@@ -79,6 +79,8 @@ import { interpolateTimelineObjects, moveKeyframeChannel, removeKeyframes, rever
 import { prepareImportedImage, isImportableImageFile } from "./imageImport";
 import { prepareSvgForExport } from "./exportSvg";
 import { buildPlanPdf } from "./pdfExport";
+import { buildLegend, legendRows } from "./legend";
+import { INT_EXT_OPTIONS, TIME_OF_DAY_OPTIONS, sceneCode, sceneHeading, sceneTimeLabel, sequenceLabel } from "./sceneInfo";
 import { isCurvedTrajectory, nextPositionPoint, positionChain } from "./positions";
 import { axesReport, charactersInFrame, framingLabel, normalizeActionAxes } from "./framing";
 import {
@@ -88,8 +90,12 @@ import {
   SENSOR_FORMATS,
   SHOT_ANGLES,
   SHOT_HEIGHTS,
+  LENS_TYPES,
+  LIGHT_ROLES,
   SHOT_MOVEMENTS,
   SHOT_SIZES,
+  lensFieldOfView,
+  lensTypeOf,
   fieldOfViewFromFocal,
   focalFromFieldOfView,
   fullFrameEquivalent,
@@ -275,7 +281,7 @@ function BrandMark() {
 function Header({
   onNew, onSave, onSaveAs, onLoad, onImport, onImportImage, onExportJson, onExport, onExportJpg, onExportPdf,
   onRename, onDuplicateProject, onCloseProject, onRecover, canRecover, onProjectInfo, onExportSettings,
-  onUndo, onRedo, canUndo, canRedo, savedAt, scene, onScene,
+  onUndo, onRedo, canUndo, canRedo, savedAt, scene, onScene, sceneTitle,
   onFeedback, onShotList, animationOpen, onToggleAnimation,
   recentProjects, onOpenRecent, onDeleteRecent, onClearRecents,
 }) {
@@ -344,7 +350,7 @@ function Header({
               <button role="menuitem" disabled={!canRecover} onClick={() => runMenuAction(onRecover)}><RotateCcw size={15} /><span>Recuperar versión anterior</span><kbd>+5 min</kbd></button>
             </div>
             <div className="file-menu-group">
-              <button role="menuitem" onClick={() => runMenuAction(onProjectInfo)}><Info size={15} /><span>Información del proyecto...</span></button>
+              <button role="menuitem" onClick={() => runMenuAction(onProjectInfo)}><Info size={15} /><span>Obra y escena...</span></button>
               <button role="menuitem" onClick={() => runMenuAction(onExportSettings)}><Settings2 size={15} /><span>Configurar exportación...</span></button>
             </div>
             <div className="file-menu-group">
@@ -369,7 +375,10 @@ function Header({
         </div>
       </div>
       <div className="project-meta">
-        <input className="project-name" value={scene} onChange={(event) => onScene(event.target.value)} aria-label="Nombre de la planta" />
+        {/* Con datos de escena, la cabecera identifica la escena (ESC. 3B · Comisaría · INT. DÍA). */}
+        {sceneTitle
+          ? <button className="scene-heading" title="Editar obra y escena" onClick={onProjectInfo}>{sceneTitle}</button>
+          : <input className="project-name" value={scene} onChange={(event) => onScene(event.target.value)} aria-label="Nombre de la planta" />}
         <span className="save-state"><Save size={13} /> Guardado local · {savedAt}</span>
       </div>
       <div className="header-actions">
@@ -389,22 +398,35 @@ function Header({
 }
 
 function ProjectInfoDialog({ scene, metadata, onScene, onMetadata, onClose }) {
+  const field = (key) => ({ value: metadata[key] ?? "", onChange: (event) => onMetadata({ [key]: event.target.value }) });
+  const heading = sceneHeading(metadata);
   return (
     <div className="sheet-dialog-backdrop" role="presentation" onPointerDown={onClose}>
       <section className="sheet-dialog" role="dialog" aria-modal="true" aria-labelledby="project-info-title" onPointerDown={(event) => event.stopPropagation()}>
         <header>
-          <div><small>Archivo</small><h2 id="project-info-title">Información del proyecto</h2></div>
+          <div><small>Archivo</small><h2 id="project-info-title">Obra y escena</h2></div>
           <button className="sheet-dialog-close" aria-label="Cerrar" onClick={onClose}><X size={17} /></button>
         </header>
-        <p className="sheet-dialog-intro">Datos editoriales que acompañarán al proyecto y podrán utilizarse en futuras hojas de rodaje.</p>
+        <p className="sheet-dialog-intro">Estos datos encabezan la planta exportada y cada hoja de la lista de planos, siempre en el mismo sitio.</p>
         <div className="sheet-form-grid">
-          <label className="sheet-field sheet-field-wide"><span>Nombre del proyecto</span><input value={scene} onChange={(event) => onScene(event.target.value)} /></label>
-          <label className="sheet-field"><span>Producción</span><input value={metadata.production} onChange={(event) => onMetadata({ production: event.target.value })} placeholder="Nombre de la producción" /></label>
-          <label className="sheet-field"><span>Autor</span><input value={metadata.author} onChange={(event) => onMetadata({ author: event.target.value })} placeholder="Nombre del autor" /></label>
-          <label className="sheet-field"><span>Fecha de rodaje</span><input type="date" value={metadata.shootingDate} onChange={(event) => onMetadata({ shootingDate: event.target.value })} /></label>
-          <label className="sheet-field sheet-field-wide"><span>Notas del proyecto</span><textarea rows="5" value={metadata.notes} onChange={(event) => onMetadata({ notes: event.target.value })} placeholder="Indicaciones generales, localización o versión del plan..." /></label>
+          <h3 className="sheet-form-heading">Obra</h3>
+          <label className="sheet-field sheet-field-wide"><span>Título de la obra</span><input {...field("workTitle")} placeholder="La noche del robo" /></label>
+          <label className="sheet-field"><span>Producción</span><input {...field("production")} placeholder="Nombre de la producción" /></label>
+          <label className="sheet-field"><span>Dirección</span><input {...field("author")} placeholder="Nombre de quien dirige" /></label>
+
+          <h3 className="sheet-form-heading">Escena</h3>
+          <label className="sheet-field sheet-field-narrow"><span>Secuencia n.º</span><input {...field("sequenceNumber")} placeholder="3" /></label>
+          <label className="sheet-field"><span>Título de la secuencia</span><input {...field("sequenceTitle")} placeholder="El robo" /></label>
+          <label className="sheet-field sheet-field-narrow"><span>Escena</span><input {...field("sceneLetter")} placeholder="B" maxLength={3} /></label>
+          <div className="sheet-field scene-code-preview" aria-live="polite"><span>Código</span><strong>{sceneCode(metadata) || "ESC. —"}</strong></div>
+          <label className="sheet-field sheet-field-wide"><span>Escenario</span><input {...field("setName")} placeholder="Comisaría" /></label>
+          <label className="sheet-field"><span>Interior / exterior</span><select {...field("intExt")}><option value="">—</option>{INT_EXT_OPTIONS.map((option) => <option key={option}>{option}</option>)}</select></label>
+          <label className="sheet-field"><span>Momento</span><select {...field("timeOfDay")}><option value="">—</option>{TIME_OF_DAY_OPTIONS.map((option) => <option key={option}>{option}</option>)}</select></label>
+          <label className="sheet-field"><span>Fecha de rodaje</span><input type="date" {...field("shootingDate")} /></label>
+          <label className="sheet-field"><span>Nombre del archivo</span><input value={scene} onChange={(event) => onScene(event.target.value)} /></label>
+          <label className="sheet-field sheet-field-wide"><span>Notas</span><textarea rows="4" {...field("notes")} placeholder="Indicaciones generales, versión del plan…" /></label>
         </div>
-        <footer><span>Los cambios se guardan automáticamente.</span><button onClick={onClose}>Cerrar</button></footer>
+        <footer><span>{heading || "Los cambios se guardan automáticamente."}</span><button onClick={onClose}>Cerrar</button></footer>
       </section>
     </div>
   );
@@ -437,6 +459,7 @@ function ExportSettingsDialog({ settings, onSettings, onClose }) {
           <label><input type="checkbox" checked={settings.showNames} onChange={(event) => choice("showNames", event.target.checked)} /><span>Mostrar nombres de los elementos</span></label>
           <label><input type="checkbox" checked={settings.showGrid} onChange={(event) => choice("showGrid", event.target.checked)} /><span>Mostrar cuadrícula</span></label>
           <label><input type="checkbox" checked={settings.includeShotList} onChange={(event) => choice("includeShotList", event.target.checked)} /><span>Incluir lista de planos en el PDF</span></label>
+          <label><input type="checkbox" checked={settings.includeLegend} onChange={(event) => choice("includeLegend", event.target.checked)} /><span>Añadir leyenda a PNG y JPG como franja aparte (el PDF la lleva siempre en su columna)</span></label>
           <label><input type="checkbox" checked={settings.showHeightSymbols} onChange={(event) => choice("showHeightSymbols", event.target.checked)} /><span>Mostrar altura y angulación junto a las cámaras (símbolo «I»)</span></label>
         </div>
         <footer><span>La transparencia solo se conserva en PNG.</span><button onClick={onClose}>Aplicar</button></footer>
@@ -470,7 +493,7 @@ function ShotListDialog({ objects, actionAxes, onUpdate, onSelect, onExportPdf, 
                     <td><div className="shot-framing"><span>{row.inFrame}</span>{row.axisWarning && <small className="shot-warning">{row.axisWarning}</small>}</div></td>
                     <td><select value={row.size} aria-label={`Tamaño de plano de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotSize: event.target.value })}><option value="">—</option>{SHOT_SIZES.map((size) => <option key={size}>{size}</option>)}</select></td>
                     <td><div className="shot-angle-cell"><select value={row.cameraAngle} aria-label={`Angulación de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotAngle: event.target.value })}><option value="">—</option>{SHOT_ANGLES.map((angle) => <option key={angle}>{angle}</option>)}</select><select value={row.height} aria-label={`Altura de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotHeight: event.target.value })}><option value="">Altura —</option>{SHOT_HEIGHTS.map((height) => <option key={height} value={height}>Altura {height.toLowerCase()}</option>)}</select><HeightAngleIcon height={row.height} angle={row.cameraAngle} /></div></td>
-                    <td><select value={row.movement} aria-label={`Movimiento de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotMovement: event.target.value })}><option value="">—</option>{SHOT_MOVEMENTS.map((movement) => <option key={movement}>{movement}</option>)}</select></td>
+                    <td><select value={row.movement} aria-label={`Movimiento de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotMovement: event.target.value })}>{movementOptions(row.movement).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td>
                     <td><textarea rows="2" value={row.description} placeholder="Acción, diálogo, intención…" aria-label={`Descripción de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotDescription: event.target.value })} /></td>
                   </tr>
                 ))}
@@ -846,7 +869,7 @@ function Library({ onAdd, onCreateAxis, onImportImage, tool, onTool, activePanel
         ))}
         <section className="catalog-group catalog-group-direct scene-architecture">
           <div className="tool-list">
-            <Family id="architecture" icon={<BrickWall size={19} />} title="Arquitectura" summary="Muros, ventanas y puertas" labels={["Arquitectura", "Ventanas", "Puertas", "Puerta normal", "Puerta doble", "Puerta corredera", "Muros", "Ventana corredera", "Ventana fija", "Ventana abatible", "Muro fijo", "Muro móvil", "Dividir muro"]}>
+            <Family id="architecture" icon={<BrickWall size={19} />} title="Arquitectura" summary="Muros, ventanas y puertas" labels={["Arquitectura", "Ventanas", "Puertas", "Puerta normal", "Puerta doble", "Puerta corredera", "Muros", "Ventana corredera", "Ventana fija", "Ventana abatible", "Muro fijo", "Muro móvil", "Dividir muro", "Nombre de estancia", "Estancia"]}>
               <div className="library-nested-families">
                 <Family id="walls" icon={<BrickWall size={18} />} title="Muros" summary="Fijo, móvil o dividir" labels={["Muros", "Paredes", "Muro fijo", "Muro móvil", "Dividir muro"]}>
                   {matches("Muro fijo") && <button className={tool === "wall-fixed" ? "active" : ""} onClick={() => onTool("wall-fixed")}><span>Muro fijo</span><b>↗</b></button>}
@@ -863,6 +886,9 @@ function Library({ onAdd, onCreateAxis, onImportImage, tool, onTool, activePanel
                   {matches("Puerta doble") && <button draggable onDragStart={(event) => beginDrag(event, "door:double")} onClick={() => onAdd("door", undefined, { doorKind: "double", width: 160 })}><span>Doble</span><b>+</b></button>}
                   {matches("Puerta corredera") && <button draggable onDragStart={(event) => beginDrag(event, "door:sliding")} onClick={() => onAdd("door", undefined, { doorKind: "sliding", width: 120 })}><span>Corredera</span><b>+</b></button>}
                 </Family>
+                {(matches("Nombre de estancia") || matches("Estancia")) && (
+                  <button className="library-direct-item" title="Rótulo para nombrar una estancia: Dormitorio, Balcón, Plató…" onClick={() => onAdd("text", undefined, ROOM_NAME_DEFAULTS)}><span>Nombre de estancia</span><b>+</b></button>
+                )}
               </div>
             </Family>
           </div>
@@ -1186,6 +1212,14 @@ function HeightAngleIcon({ height, angle, size = 22 }) {
   );
 }
 
+// Rótulo de estancia (Dormitorio, Balcón…): un texto con estilo propio, como en las plantas a mano.
+const ROOM_NAME_DEFAULTS = { name: "Estancia", text: "Estancia", textRole: "room", fontFamily: "Cormorant Garamond", fontSize: 30, fill: "#6f6f6f", width: 280, height: 50 };
+
+// Movimientos de cámara para un desplegable; conserva un valor antiguo que ya no esté en la lista.
+function movementOptions(current) {
+  return [["", "—"], ...SHOT_MOVEMENTS.map((movement) => [movement, movement]), ...(current && !SHOT_MOVEMENTS.includes(current) ? [[current, current]] : [])];
+}
+
 function SelectField({ label, value, options, onChange }) {
   return (
     <label className="field full">
@@ -1301,12 +1335,14 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
               <h3>Plano</h3>
                 <label className="field full"><span>Número de plano</span><div><input value={object.shotNumber ?? ""} placeholder="p. ej. 12A" onChange={(event) => onUpdate({ shotNumber: event.target.value })} /></div></label>
                 <SelectField label="Tamaño de plano" value={object.shotSize ?? ""} options={[["", "Sin definir"], ...SHOT_SIZES.map((size) => [size, size])]} onChange={(shotSize) => onUpdate({ shotSize })} />
-              <div className="field-grid">
-                  <FocalField
-                    value={focalFromFieldOfView(object.fieldOfViewAngle, object.cameraSensorWidth)}
-                    onChange={(focal) => onUpdate({ fieldOfViewAngle: fieldOfViewFromFocal(focal, object.cameraSensorWidth) })}
-                  />
+              <span className="property-label">Objetivo</span>
+              <div className="segmented-control property-segment lens-control">
+                {LENS_TYPES.map((lens) => (
+                  <button key={lens.id} type="button" className={lensTypeOf(object)?.id === lens.id ? "active" : ""} onClick={() => onUpdate({ fieldOfViewAngle: lensFieldOfView(lens.id, object.cameraSensorWidth) })}>{lens.label}</button>
+                ))}
               </div>
+              <p className="property-hint">{Math.round(focalFromFieldOfView(object.fieldOfViewAngle, object.cameraSensorWidth))} mm · la focal exacta se ajusta en Más detalles.</p>
+              <SelectField label="Movimiento" value={object.shotMovement ?? ""} options={movementOptions(object.shotMovement)} onChange={(shotMovement) => onUpdate({ shotMovement })} />
                 <label className="field full"><span>Descripción</span><div><textarea rows="3" value={object.shotDescription ?? ""} placeholder="Qué se ve, acción, diálogo…" onChange={(event) => onUpdate({ shotDescription: event.target.value })} /></div></label>
                 <div className="framing-readout"><span>En cuadro</span><strong>{framingLabel(framed)}</strong></div>
               {cameraChecks.filter((check) => check.jumps).map((check) => (
@@ -1368,6 +1404,7 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
                   onUpdate({ lightType, width, height }, { baseOnly: true });
                 }}
               />
+              <SelectField label="Función" value={object.lightRole ?? ""} options={[["", "Sin indicar"], ...LIGHT_ROLES.map((role) => [role, role]), ...(object.lightRole && !LIGHT_ROLES.includes(object.lightRole) ? [[object.lightRole, object.lightRole]] : [])]} onChange={(lightRole) => onUpdate({ lightRole }, { baseOnly: true })} />
             </section>
           )}
           {object.type === "door" && (
@@ -1520,6 +1557,10 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
                   }}
                 />
                   <div className="field-grid">
+                  <FocalField
+                    value={focalFromFieldOfView(object.fieldOfViewAngle, object.cameraSensorWidth)}
+                    onChange={(focal) => onUpdate({ fieldOfViewAngle: fieldOfViewFromFocal(focal, object.cameraSensorWidth) })}
+                  />
                   <NumberField label="Ángulo" value={Math.round((object.fieldOfViewAngle ?? 54) * 10) / 10} suffix="°" step={0.1} min={1} max={170} onChange={(fieldOfViewAngle) => onUpdate({ fieldOfViewAngle: Math.min(170, Math.max(1, fieldOfViewAngle)) })} />
                   </div>
                 <div className="metric-readout">
@@ -1533,12 +1574,11 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
                 <NumberField label="Distancia" value={object.fieldOfViewDistance} suffix="cm" min={40} onChange={(fieldOfViewDistance) => onUpdate({ fieldOfViewDistance })} />
               </section>
                 <section className="property-section">
-                  <h3>Altura, angulación y movimiento</h3>
+                  <h3>Altura y angulación</h3>
                 <div className="field-grid">
                   <SelectField label="Angulación" value={object.shotAngle ?? ""} options={[["", "—"], ...SHOT_ANGLES.map((angle) => [angle, angle])]} onChange={(shotAngle) => onUpdate({ shotAngle })} />
                   <SelectField label="Altura" value={object.shotHeight ?? ""} options={[["", "—"], ...SHOT_HEIGHTS.map((height) => [height, height])]} onChange={(shotHeight) => onUpdate({ shotHeight })} />
                 </div>
-                <SelectField label="Movimiento" value={object.shotMovement ?? ""} options={[["", "—"], ...SHOT_MOVEMENTS.map((movement) => [movement, movement])]} onChange={(shotMovement) => onUpdate({ shotMovement })} />
                 {(object.shotHeight || object.shotAngle) && <div className="height-angle-readout"><HeightAngleIcon height={object.shotHeight} angle={object.shotAngle} size={30} /><span>Símbolo de altura y angulación. Aparece en la lista de planos y el PDF; en la planta, si lo activas en Configurar exportación.</span></div>}
                 </section>
                 {!!axes.axes.length && (
@@ -2005,6 +2045,7 @@ const DEFAULT_EXPORT_SETTINGS = {
   showGrid: false,
   includeShotList: true,
   showHeightSymbols: false,
+  includeLegend: false,
 };
 
 function loadExportSettings() {
@@ -3346,10 +3387,24 @@ export default function App() {
     });
   }, []);
 
-  const buildExportSvg = useCallback(() => {
+  // withLegend: la leyenda como franja aparte a la derecha (solo PNG/JPG; en el PDF va en su columna).
+  const buildExportSvg = useCallback(({ withLegend = false } = {}) => {
     const svg = canvasRef.current;
     if (!svg) return null;
-    const bounds = contentBounds(animatedVisibleObjects, exportSettings.margin, trajectoryPoints(animatedVisibleObjects, timeline));
+    const planBounds = contentBounds(animatedVisibleObjects, exportSettings.margin, trajectoryPoints(animatedVisibleObjects, timeline));
+    // La leyenda va a la derecha de la planta, separada por una línea; el encuadre se amplía para que quepa.
+    const legend = withLegend
+      ? buildLegend(animatedVisibleObjects, { x: planBounds.maxX, y: planBounds.minY + exportSettings.margin, showHeightSymbols: exportSettings.showHeightSymbols })
+      : null;
+    const bounds = legend
+      ? {
+        ...planBounds,
+        maxX: planBounds.maxX + legend.width + exportSettings.margin,
+        width: planBounds.width + legend.width + exportSettings.margin,
+        maxY: Math.max(planBounds.maxY, planBounds.minY + exportSettings.margin * 2 + legend.height),
+        height: Math.max(planBounds.height, exportSettings.margin * 2 + legend.height),
+      }
+      : planBounds;
     const width = Math.max(400, Math.min(6000, Math.round(bounds.width * exportSettings.scale)));
     const height = Math.max(300, Math.min(6000, Math.round(bounds.height * exportSettings.scale)));
     const backgroundColor = exportSettings.background === "white" ? "#ffffff" : exportSettings.background === "transparent" ? "none" : "#faf8f3";
@@ -3363,6 +3418,12 @@ export default function App() {
       else element.remove();
     });
     clone.querySelectorAll(".is-selected").forEach((element) => element.classList.remove("is-selected"));
+    if (legend) {
+      const separatorX = planBounds.maxX - exportSettings.margin / 2;
+      const separator = `<path d="M ${separatorX} ${planBounds.minY + exportSettings.margin} V ${bounds.maxY - exportSettings.margin}" stroke="#cccccc" stroke-width="1"/>`;
+      const parsed = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg"><g>${separator}${legend.markup}</g></svg>`, "image/svg+xml");
+      clone.appendChild(clone.ownerDocument.importNode(parsed.documentElement.firstChild, true));
+    }
     prepareSvgForExport(clone);
     const background = clone.querySelector(".canvas-background");
     if (background) {
@@ -3397,7 +3458,7 @@ export default function App() {
   }, [animatedVisibleObjects, exportSettings, timeline]);
 
   const exportPlan = useCallback((format = "png") => {
-    const prepared = buildExportSvg();
+    const prepared = buildExportSvg({ withLegend: exportSettings.includeLegend });
     if (!prepared) return;
     const { source, width, height, backgroundColor } = prepared;
     const url = URL.createObjectURL(new Blob([source], { type: "image/svg+xml;charset=utf-8" }));
@@ -3431,7 +3492,7 @@ export default function App() {
       setNotice("No se pudo exportar la imagen");
     };
     image.src = url;
-  }, [buildExportSvg]);
+  }, [buildExportSvg, exportSettings.includeLegend]);
 
   // PDF generado directamente (sin el diálogo de impresión): cajetín, planta y lista de planos.
   const exportPdf = useCallback(() => {
@@ -3458,15 +3519,23 @@ export default function App() {
           return measureContext.measureText(String(value ?? "")).width;
         };
         const shootingDate = metadata?.shootingDate ? new Date(`${metadata.shootingDate}T12:00:00`) : null;
-        const details = [
-          metadata?.production,
-          shootingDate && !Number.isNaN(shootingDate.getTime()) ? `Rodaje: ${shootingDate.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}` : "",
-          metadata?.author ? `Autor: ${metadata.author}` : "",
-        ].filter(Boolean).join(" · ");
         const bytes = buildPlanPdf({
-          title: scene,
-          details,
-          exportedLabel: `Exportado el ${new Date().toLocaleDateString("es-ES")}`,
+          sheet: {
+            workTitle: metadata?.workTitle,
+            fileTitle: scene,
+            sequence: sequenceLabel(metadata),
+            sceneCode: sceneCode(metadata),
+            setName: metadata?.setName,
+            timeLabel: sceneTimeLabel(metadata),
+            heading: [metadata?.workTitle, sequenceLabel(metadata), sceneHeading(metadata)].filter(Boolean).join(" · "),
+            credits: [
+              ["Producción", metadata?.production],
+              ["Dirección", metadata?.author],
+              ["Rodaje", shootingDate && !Number.isNaN(shootingDate.getTime()) ? shootingDate.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }) : ""],
+            ],
+            exportedLabel: `Exportado el ${new Date().toLocaleDateString("es-ES")}`,
+          },
+          legend: legendRows(animatedVisibleObjects, { showHeightSymbols: exportSettings.showHeightSymbols }),
           plan: { jpeg, pixelWidth: canvas.width, pixelHeight: canvas.height, width: canvas.width, height: canvas.height },
           rows: exportSettings.includeShotList ? shotListRows(objects, actionAxes) : [],
           notes: exportSettings.includeShotList ? metadata?.notes ?? "" : "",
@@ -3486,7 +3555,7 @@ export default function App() {
       setNotice("No se pudo generar el PDF");
     };
     image.src = url;
-  }, [actionAxes, buildExportSvg, exportSettings.includeShotList, metadata, objects, scene]);
+  }, [actionAxes, animatedVisibleObjects, buildExportSvg, exportSettings.includeShotList, exportSettings.showHeightSymbols, metadata, objects, scene]);
 
   const expandInspectorSection = useCallback((sectionName) => {
     setPanelLayout((current) => ({ ...current, rightCollapsed: false }));
@@ -3530,6 +3599,7 @@ export default function App() {
         onRecover={recoverLastVersion}
         canRecover={hasRecovery}
         onProjectInfo={() => setActiveSheet("project-info")}
+        sceneTitle={sceneHeading(metadata)}
         onExportSettings={() => setActiveSheet("export-settings")}
         onImport={() => fileInputRef.current?.click()}
         onImportImage={() => requestImageImport()}

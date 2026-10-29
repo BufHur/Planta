@@ -129,3 +129,14 @@ export function positionAlong(object, progress) {
     rotation: heading === null ? from.rotation + (to.rotation - from.rotation) * t : heading,
   };
 }
+
+// Cada personaje tiene su propia línea discontinua y cada forma de llevar la cámara la suya
+// (apuntes: steadicam en recta, cámara en mano con una línea propia). Planta y leyenda las comparten.
+export const PERSON_DASHES = ["9 6", "2 5", "12 5 2 5", "16 5 3 5 3 5", "5 4", "1 4"];
+export const CAMERA_DASHES = { "Cámara en mano": "2 5", "Dron": "12 4 2 4" };
+
+export function trajectoryDash(object, objects) {
+  if (object.type === "camera") return CAMERA_DASHES[object.shotMovement];
+  const people = objects.filter((item) => item.type === "person");
+  return PERSON_DASHES[Math.max(0, people.indexOf(object)) % PERSON_DASHES.length];
+}

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildPlanPdf, encodeWinAnsi, wrapText } from "./pdfExport.js";
+import { legendRows } from "./legend.js";
+import { createObject } from "./projectModel.js";
 
 // Aproximación de Helvetica: medio cuerpo por carácter (algo más en negrita).
 const measure = (text, size, bold) => String(text).length * size * (bold ? 0.58 : 0.52);
@@ -24,13 +26,21 @@ test("parte el texto respetando saltos de línea y palabras largas", () => {
   assert.deepEqual(wrapText("", 100, 10, false, measure), [""]);
 });
 
-test("genera un PDF válido con cajetín, imagen y tabla paginada", () => {
+test("genera un PDF válido con hoja fija, imagen y tabla paginada", () => {
   const jpeg = "\xff\xd8\xff\xe0FAKEJPEG\xff\xd9";
   const rows = Array.from({ length: 40 }, (_, index) => row(index + 1, index === 0 ? "Ana entra (por la puerta) y se sienta.\nLuis la mira." : ""));
   const bytes = buildPlanPdf({
-    title: "Esc. 12 · Cocina",
-    details: "Mi cortometraje · 27 oct 2026",
-    exportedLabel: "Exportado el 27/10/2026",
+    sheet: {
+      workTitle: "La noche del robo",
+      sequence: "Secuencia 3 · El robo",
+      sceneCode: "ESC. 3B",
+      setName: "Comisaría",
+      timeLabel: "INT. DÍA",
+      heading: "La noche del robo · Secuencia 3 · El robo · ESC. 3B · Comisaría · INT. DÍA",
+      credits: [["Producción", "Mordisquito"], ["Dirección", ""], ["Rodaje", "12 de noviembre de 2026"]],
+      exportedLabel: "Exportado el 27/10/2026",
+    },
+    legend: legendRows([createObject("person", "Lucía", { positions: [{ x: 100, y: 0 }] }), createObject("camera", "CAM 1")]),
     plan: { jpeg, pixelWidth: 1200, pixelHeight: 800, width: 1200, height: 800 },
     rows,
     notes: "Rodar primero el máster.",
@@ -48,6 +58,16 @@ test("genera un PDF válido con cajetín, imagen y tabla paginada", () => {
   assert.ok(pdf.includes("(Ana entra \\(por la puerta\\)"));
   assert.ok(pdf.includes(jpeg));
   assert.ok(pdf.includes("(Altura alta)"));
+  // Columna de la hoja: escena, escenario, créditos rellenos (no los vacíos) y leyenda vectorial.
+  assert.ok(pdf.includes("(ESC. 3B)"));
+  assert.ok(pdf.includes("(Comisaría)"));
+  assert.ok(pdf.includes("(PRODUCCIÓN)"));
+  assert.ok(!pdf.includes("(DIRECCIÓN)"));
+  assert.ok(pdf.includes("(LEYENDA)"));
+  assert.ok(pdf.includes("(Lucía)"));
+  assert.ok(/\[[\d. ]+\] 0 d /.test(pdf), "la trayectoria del personaje va discontinua");
+  // Las hojas de la lista repiten la línea que identifica la escena.
+  assert.equal((pdf.match(/ESC. 3B · Comisaría · INT. DÍA/g) ?? []).length, pageCount - 1);
   // Cada entrada de la tabla xref apunta al inicio de su objeto.
   const xrefStart = Number(pdf.match(/startxref\n(\d+)/)[1]);
   const offsets = [...pdf.slice(xrefStart).matchAll(/(\d{10}) 00000 n /g)].map((match) => Number(match[1]));
@@ -55,7 +75,7 @@ test("genera un PDF válido con cajetín, imagen y tabla paginada", () => {
 });
 
 test("sin cámaras genera solo la página de la planta", () => {
-  const pdf = asText(buildPlanPdf({ title: "Vacía", plan: null, rows: [], measure }));
+  const pdf = asText(buildPlanPdf({ sheet: { fileTitle: "Vacía" }, plan: null, rows: [], measure }));
   assert.equal(Number(pdf.match(/\/Count (\d+)/)[1]), 1);
   assert.ok(!pdf.includes("/Im1 Do"));
 });

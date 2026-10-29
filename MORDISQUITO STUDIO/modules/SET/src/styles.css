@@ -110,13 +110,13 @@ button { border: 0; cursor: pointer; }
 .sheet-field { display: grid; gap: 6px; }
 .sheet-field-wide { grid-column: 1 / -1; }
 .sheet-field > span, .export-setting-block > span { color: var(--piedra); font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
-.sheet-field input, .sheet-field textarea {
+.sheet-field input, .sheet-field textarea, .sheet-field select {
   width: 100%; min-height: 34px; padding: 8px 10px; outline: 0; color: var(--tinta);
   background: var(--control); border: 0; border-bottom: 1px solid var(--linea);
   font-size: 13px;
 }
 .sheet-field textarea { resize: vertical; font: 400 14px/1.5 "Cormorant Garamond", serif; }
-.sheet-field input:focus, .sheet-field textarea:focus { border-bottom-color: var(--mordisco); }
+.sheet-field input:focus, .sheet-field textarea:focus, .sheet-field select:focus { border-bottom-color: var(--mordisco); }
 .sheet-dialog > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 22px; border-top: 1px solid var(--linea); }
 .sheet-dialog > footer span { color: var(--piedra); font: italic 400 12.5px "Cormorant Garamond", serif; }
 .sheet-dialog > footer button { min-height: 31px; padding: 0 16px; color: var(--papel-claro); background: var(--mordisco); font-size: 12px; font-weight: 600; }
@@ -1218,3 +1218,19 @@ button { border: 0; cursor: pointer; }
 .more-details > .property-section:last-child { border-bottom: 0; }
 .position-list li .position-corner-toggle { text-decoration: none; padding: 2px 7px; border: 1px solid var(--linea); border-radius: 10px; }
 .position-list li .position-corner-toggle.active { border-color: var(--mordisco); color: var(--mordisco); }
+
+/* Símbolos de movimiento de cámara y función de las luces */
+.camera-movement-symbol path { fill: none; stroke: var(--tinta); stroke-width: 1.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.camera-movement-symbol path.is-filled { fill: var(--tinta); }
+.camera-movement-tag { fill: var(--tinta); font: 700 8.5px "Manrope", sans-serif; letter-spacing: 0.08em; dominant-baseline: middle; }
+.light-role-label { fill: var(--piedra); font: 700 9px "Manrope", sans-serif; letter-spacing: 0.12em; text-anchor: middle; }
+.lens-control button { flex: 1; }
+.canvas-text-content.is-room-name { text-transform: uppercase; letter-spacing: 0.18em; font-weight: 600; }
+.library-nested-families > .library-direct-item { display: grid; grid-template-columns: minmax(0, 1fr) 15px; align-items: center; width: 100%; min-height: 34px; padding: 0 8px 0 12px; color: var(--piedra); background: transparent; text-align: left; font-size: 12px; border-bottom: 1px solid var(--linea-fina); }
+.library-nested-families > .library-direct-item:hover { color: var(--mordisco); }
+
+/* Obra y escena */
+.scene-heading { max-width: 100%; padding: 3px 8px; overflow: hidden; border: 0; border-bottom: 1px solid transparent; background: transparent; color: var(--tinta); font-size: 14px; font-weight: 600; letter-spacing: 0.02em; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.scene-heading:hover { border-bottom-color: var(--mordisco); }
+.sheet-form-heading { grid-column: 1 / -1; margin: 6px 0 -4px; color: var(--piedra); font-size: 11.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+.scene-code-preview strong { align-self: center; color: var(--mordisco); font-size: 20px; font-weight: 600; letter-spacing: 0.04em; }

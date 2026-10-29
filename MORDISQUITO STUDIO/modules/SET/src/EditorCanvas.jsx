@@ -45,9 +45,9 @@ import {
   wallSegmentMoveUpdates,
   wallStructureSelectionIds,
 } from "./geometry";
-import { hasPositions, isCurvedTrajectory, positionChain, positionSamples } from "./positions";
+import { hasPositions, isCurvedTrajectory, positionChain, positionSamples, trajectoryDash } from "./positions";
 import { createWall, nextAutomaticName } from "./projectModel";
-import { cameraVariant, heightAngleStrokes, lightVariant, variantOverrides } from "./equipment";
+import { cameraVariant, heightAngleStrokes, lightVariant, movementMark, variantOverrides } from "./equipment";
 import { CAMERA_OPTICAL_Y, axesReport, axisJumpLabel } from "./framing";
 import { spatialHandles } from "./timeline";
 import lightActivePng from "./assets/planta-iluminacion-foco-activo.png";
@@ -565,7 +565,7 @@ function TextShape({ object }) {
   return <>
     <rect className="text-hit-area" x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} />
     <foreignObject x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} pointerEvents="none">
-      <div xmlns="http://www.w3.org/1999/xhtml" className="canvas-text-content" style={{ color: object.fill, fontFamily: object.fontFamily, fontSize: `${object.fontSize}px`, textAlign: object.textAlign, opacity: object.opacity }}>{object.text}</div>
+      <div xmlns="http://www.w3.org/1999/xhtml" className={`canvas-text-content ${object.textRole === "room" ? "is-room-name" : ""}`} style={{ color: object.fill, fontFamily: object.fontFamily, fontSize: `${object.fontSize}px`, textAlign: object.textAlign, opacity: object.opacity }}>{object.text}</div>
     </foreignObject>
   </>;
 }
@@ -1128,7 +1128,7 @@ function StandardControls({ object, onHandleDown, rotationOnly = false, cropActi
 // Trayectorias de la planta según la convención: cada personaje con su propia línea
 // discontinua (en su color) y las cámaras con línea continua, con flecha final y las
 // posiciones numeradas. Se dibujan fuera del modo Animar y salen en la exportación.
-const PERSON_DASHES = ["9 6", "2 5", "12 5 2 5", "16 5 3 5 3 5", "5 4", "1 4"];
+
 
 function trajectoryGeometry(object, frames) {
   if (hasPositions(object)) {
@@ -1165,14 +1165,12 @@ function trajectoryGeometry(object, frames) {
 }
 
 function TrajectoryLayer({ objects, timeline }) {
-  const people = objects.filter((object) => object.type === "person");
   return <g className="trajectory-layer" pointerEvents="none">{objects.map((object) => {
     if (!["person", "camera"].includes(object.type) || object.showTrajectory === false) return null;
     const geometry = trajectoryGeometry(object, timeline?.tracks?.[object.id]);
     if (!geometry) return null;
     const color = object.color || "#111111";
-    const isPerson = object.type === "person";
-    const dash = isPerson ? PERSON_DASHES[Math.max(0, people.indexOf(object)) % PERSON_DASHES.length] : undefined;
+    const dash = trajectoryDash(object, objects);
     const angle = Math.atan2(geometry.end.y - geometry.from.y, geometry.end.x - geometry.from.x);
     const tip = geometry.end;
     const wing = (side) => ({ x: tip.x - Math.cos(angle) * 16 + Math.cos(angle + side * Math.PI / 2) * 7, y: tip.y - Math.sin(angle) * 16 + Math.sin(angle + side * Math.PI / 2) * 7 });
@@ -1229,6 +1227,69 @@ function PositionNumbers({ objects }) {
 
 // Número de plano en un círculo detrás de cada cámara y, a su lado, el símbolo de
 // altura y angulación. Van sin rotar para leerse siempre en horizontal.
+// Símbolos de movimiento de la convención. La panorámica (arco con flecha delante del objetivo)
+// y el travelling in/out (flecha hueca sobre el eje óptico) giran con la cámara; el tilt, la
+// grúa y las etiquetas van junto al número de plano, siempre en horizontal.
+function CameraMovementMarks({ objects, showHeightSymbols = false }) {
+  return <g className="camera-movement-marks" pointerEvents="none">{objects.filter((object) => object.type === "camera").map((camera) => {
+    const mark = movementMark(camera.shotMovement);
+    if (!mark || (mark.kind === "dolly" && hasPositions(camera))) return null;
+    const front = cameraVariant(camera.cameraSubtype).front ?? 31;
+    const oy = CAMERA_OPTICAL_Y;
+    if (mark.kind === "pan") {
+      const radius = front + 20;
+      const [startAngle, endAngle] = mark.direction > 0 ? [150, 210] : [210, 150];
+      const at = (degrees) => ({ x: radius * Math.cos(degrees * Math.PI / 180), y: oy + radius * Math.sin(degrees * Math.PI / 180) });
+      const start = at(startAngle);
+      const end = at(endAngle);
+      const tangent = (endAngle * Math.PI / 180);
+      const tx = -Math.sin(tangent) * mark.direction;
+      const ty = Math.cos(tangent) * mark.direction;
+      const head = (side) => `${end.x - tx * 8 + ty * 4 * side} ${end.y - ty * 8 - tx * 4 * side}`;
+      return (
+        <g key={`move-${camera.id}`} className="camera-movement-symbol" transform={`translate(${camera.x} ${camera.y}) rotate(${camera.rotation || 0})`}>
+          <path d={`M ${start.x} ${start.y} A ${radius} ${radius} 0 0 ${mark.direction > 0 ? 1 : 0} ${end.x} ${end.y}`} />
+          <path className="is-filled" d={`M ${end.x} ${end.y} L ${head(1)} L ${head(-1)} Z`} />
+        </g>
+      );
+    }
+    if (mark.kind === "dolly") {
+      // Flecha hueca: hacia delante (in) desde el objetivo, o hacia atrás (out) desde la cámara.
+      const [from, to] = mark.direction > 0 ? [-front - 8, -front - 72] : [28, 92];
+      const sign = Math.sign(to - from);
+      const neck = to - sign * 14;
+      return (
+        <g key={`move-${camera.id}`} className="camera-movement-symbol" transform={`translate(${camera.x} ${camera.y}) rotate(${camera.rotation || 0})`}>
+          <path d={`M ${from} ${oy - 4} L ${neck} ${oy - 4} L ${neck} ${oy - 9} L ${to} ${oy} L ${neck} ${oy + 9} L ${neck} ${oy + 4} L ${from} ${oy + 4} Z`} />
+        </g>
+      );
+    }
+    const number = String(camera.shotNumber ?? "").trim();
+    const badgeWidth = Math.max(22, number.length * 7.5 + 10);
+    const hasHeightSymbol = showHeightSymbols && heightAngleStrokes(camera.shotHeight, camera.shotAngle).length > 0;
+    const x = camera.x + 26 + (number ? badgeWidth + 5 : 0) + (hasHeightSymbol ? 24 : 0);
+    const y = camera.y - 30;
+    if (mark.kind === "tag") {
+      return <text key={`move-${camera.id}`} className="camera-movement-tag" x={x} y={y + 0.5}>{mark.label}</text>;
+    }
+    const d = mark.direction;
+    return (
+      <g key={`move-${camera.id}`} className="camera-movement-symbol" transform={`translate(${x} ${y})`}>
+        {mark.kind === "crane" && <path d="M 0 10 L 6 -1 L 12 10 Z" />}
+        <path d={`M ${mark.kind === "crane" ? 19 : 4} ${-10 * d} V ${10 * d}`} />
+        <path className="is-filled" d={`M ${mark.kind === "crane" ? 19 : 4} ${10 * d} l -4 ${-7 * d} h 8 Z`} />
+      </g>
+    );
+  })}</g>;
+}
+
+// Función de cada luz (Principal, Relleno…) rotulada encima, como en los esquemas de iluminación.
+function LightRoleLabels({ objects }) {
+  return <g className="light-role-labels" pointerEvents="none">{objects.filter((object) => object.type === "light" && object.lightRole).map((light) => (
+    <text key={`role-${light.id}`} className="light-role-label" x={light.x} y={light.y - Math.max(light.width, light.height) / 2 - 10}>{light.lightRole.toUpperCase()}</text>
+  ))}</g>;
+}
+
 function CameraShotMarks({ objects, showHeightSymbols = false }) {
   return <g className="camera-shot-marks" pointerEvents="none">{objects.filter((object) => object.type === "camera").map((camera) => {
     const number = String(camera.shotNumber ?? "").trim();
@@ -2793,6 +2854,8 @@ export default function EditorCanvas({
               </React.Fragment>
             ))}
             <CameraShotMarks objects={objects} showHeightSymbols={showHeightSymbols} />
+            <CameraMovementMarks objects={objects} showHeightSymbols={showHeightSymbols} />
+            <LightRoleLabels objects={objects} />
             {!animationMode && <PositionNumbers objects={objects} />}
             {objects.filter((object) => object.type === "camera").map((camera) => {
               const warning = axisJumpLabel(axes.cameras.get(camera.id)?.filter((check) => visibleAxisIds.has(check.axisId)));

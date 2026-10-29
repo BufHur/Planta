@@ -18,9 +18,11 @@ export function prepareSvgForExport(svg) {
     const y = Number(foreign.getAttribute("y"));
     const fontSize = parseFloat(content.style.fontSize) || 24;
     const font = content.style.fontFamily || "Manrope";
-    context.font = `${fontSize}px ${font}`;
+    // Los nombres de estancia van en mayúsculas espaciadas, como en el lienzo.
+    const roomName = content.classList.contains("is-room-name");
+    context.font = `${roomName ? "600 " : ""}${fontSize}px ${font}`;
     const lines = [];
-    (content.textContent || "").split("\n").forEach((paragraph) => {
+    (roomName ? (content.textContent || "").toUpperCase() : content.textContent || "").split("\n").forEach((paragraph) => {
       let line = "";
       paragraph.split(/(\s+)/).forEach((word) => {
         if (line && context.measureText(line + word).width > width) {
@@ -41,7 +43,7 @@ export function prepareSvgForExport(svg) {
     const align = content.style.textAlign;
     const textX = align === "left" ? x : align === "right" ? x + width : x + width / 2;
     text.setAttribute("clip-path", `url(#${clip.id})`);
-    text.style.cssText = `fill:${content.style.color || "#111111"};stroke:none;font-family:${font};font-size:${fontSize}px;letter-spacing:normal;opacity:${content.style.opacity || 1}`;
+    text.style.cssText = `fill:${content.style.color || "#111111"};stroke:none;font-family:${font};font-size:${fontSize}px;letter-spacing:${roomName ? "0.18em" : "normal"};font-weight:${roomName ? 600 : "normal"};opacity:${content.style.opacity || 1}`;
     text.setAttribute("text-anchor", align === "left" ? "start" : align === "right" ? "end" : "middle");
     const lineHeight = fontSize * 1.15;
     lines.forEach((line, lineIndex) => {
