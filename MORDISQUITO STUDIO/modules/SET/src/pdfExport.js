@@ -90,7 +90,11 @@ function shotCells(row) {
 // siempre en el mismo orden la obra, la escena (secuencia, ESC., escenario, INT./EXT. y
 // momento), los créditos y la leyenda, que nunca se superpone al dibujo. Las hojas de la
 // lista de planos repiten arriba la línea que identifica la escena.
-export function buildPlanPdf({ sheet = {}, plan = null, rows = [], notes = "", legend = [], measure }) {
+//
+// Con `sheets` se encadenan varias escenas (un escenario o una secuencia completos): cada
+// una con su hoja de planta y su lista de planos, y la numeración de páginas es común.
+export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: singlePlan = null, rows: singleRows = [], notes: singleNotes = "", legend: singleLegend = [], documentTitle = "", measure }) {
+  const entries = sheets ?? [{ sheet: singleSheet, plan: singlePlan, rows: singleRows, notes: singleNotes, legend: singleLegend }];
   const { width: W, height: H, margin: M } = PAGE;
   const pages = [];
   let page;
@@ -104,6 +108,7 @@ export function buildPlanPdf({ sheet = {}, plan = null, rows = [], notes = "", l
   };
   const line = (x1, y1, x2, y2, { width = 0.6, stroke = RULE } = {}) => page.push({ type: "line", x1, y1, x2, y2, width, stroke });
   const footerTop = M + 16;
+  entries.forEach(({ sheet = {}, plan = null, rows = [], notes = "", legend = [] }, entryIndex) => {
   const title = sheet.workTitle || sheet.fileTitle || "Planta de cámara";
 
   // Página 1: planta y columna.
@@ -118,7 +123,7 @@ export function buildPlanPdf({ sheet = {}, plan = null, rows = [], notes = "", l
     const scale = Math.min(boxWidth / plan.width, boxHeight / plan.height);
     const drawWidth = plan.width * scale;
     const drawHeight = plan.height * scale;
-    page.push({ type: "image", x: M + (boxWidth - drawWidth) / 2, y: footerTop + 6 + (boxHeight - drawHeight) / 2, width: drawWidth, height: drawHeight });
+    page.push({ type: "image", image: entryIndex, x: M + (boxWidth - drawWidth) / 2, y: footerTop + 6 + (boxHeight - drawHeight) / 2, width: drawWidth, height: drawHeight });
   }
   line(columnX - 8, top, columnX - 8, footerTop + 6, { width: 0.8, stroke: RULE });
 
@@ -243,15 +248,19 @@ export function buildPlanPdf({ sheet = {}, plan = null, rows = [], notes = "", l
     }
   }
 
+  });
+
   // Pie con numeración, ya conocido el total de páginas.
+  const first = entries[0]?.sheet ?? {};
   pages.forEach((items, index) => {
     page = items;
     line(M, M + 10, W - M, M + 10);
-    text(M, M, ["SET · El Mordisquito Films", sheet.exportedLabel].filter(Boolean).join(" · "), { size: 7.5, fill: STONE });
+    text(M, M, ["SET · El Mordisquito Films", first.exportedLabel].filter(Boolean).join(" · "), { size: 7.5, fill: STONE });
     text(W - M, M, `Página ${index + 1} de ${pages.length}`, { size: 7.5, fill: STONE, align: "right" });
   });
 
-  return serializePdf(pages, { title: [title, sheet.sceneCode].filter(Boolean).join(" · "), plan });
+  const title = documentTitle || [first.workTitle || first.fileTitle || "Planta de cámara", entries.length === 1 ? first.sceneCode : ""].filter(Boolean).join(" · ");
+  return serializePdf(pages, { title, images: entries.map((entry) => entry.plan) });
 }
 
 const hexColor = (hex) => {
@@ -293,11 +302,11 @@ function contentStream(items) {
       return `q ${item.dash ? `[${item.dash.map(num).join(" ")}] 0 d ` : ""}${num(item.width)} w ${item.fill ? `${color(item.fill)} rg ` : ""}${item.stroke ? `${color(item.stroke)} RG ` : ""}1 J 1 j ${outline} ${paint} Q`;
     }
     if (item.type === "line") return `${num(item.width)} w ${color(item.stroke)} RG ${num(item.x1)} ${num(item.y1)} m ${num(item.x2)} ${num(item.y2)} l S`;
-    return `q ${num(item.width)} 0 0 ${num(item.height)} ${num(item.x)} ${num(item.y)} cm /Im1 Do Q`;
+    return `q ${num(item.width)} 0 0 ${num(item.height)} ${num(item.x)} ${num(item.y)} cm /Im${(item.image ?? 0) + 1} Do Q`;
   }).join("\n");
 }
 
-function serializePdf(pages, { title, plan }) {
+function serializePdf(pages, { title, images = [] }) {
   // Cada objeto es una cadena binaria (un carácter por byte).
   const objects = [];
   const add = (body) => objects.push(body) && objects.length;
@@ -305,10 +314,12 @@ function serializePdf(pages, { title, plan }) {
   const pagesId = add("");
   const regular = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
   const bold = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
-  const image = plan
+  // Una imagen por escena; cada hoja de planta dibuja la suya (/Im1, /Im2…).
+  const imageIds = images.map((plan) => (plan
     ? add(`<< /Type /XObject /Subtype /Image /Width ${plan.pixelWidth} /Height ${plan.pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${plan.jpeg.length} >>\nstream\n${plan.jpeg}\nendstream`)
-    : null;
-  const resources = `<< /Font << /F1 ${regular} 0 R /F2 ${bold} 0 R >>${image ? ` /XObject << /Im1 ${image} 0 R >>` : ""} >>`;
+    : null));
+  const xObjects = imageIds.map((id, index) => (id ? `/Im${index + 1} ${id} 0 R` : "")).filter(Boolean).join(" ");
+  const resources = `<< /Font << /F1 ${regular} 0 R /F2 ${bold} 0 R >>${xObjects ? ` /XObject << ${xObjects} >>` : ""} >>`;
   const pageIds = pages.map((items) => {
     const stream = contentStream(items);
     const content = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);

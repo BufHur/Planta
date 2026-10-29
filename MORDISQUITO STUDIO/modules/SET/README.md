@@ -27,8 +27,10 @@ Esta copia parte de SET 0.1.0-beta.3 e incorpora material de las ramas PLANTA-de
 - **Obra y escena**: Archivo › Obra y escena recoge el título de la obra, la producción, la dirección y los datos de la escena: secuencia (número y título), escena (letra), escenario, INT./EXT., momento del día y fecha de rodaje. La escena se numera como ESC. 3B y la cabecera del editor la muestra («ESC. 3B · Comisaría · INT. DÍA»).
 - **Hoja fija del PDF**: la planta ocupa todo lo posible y una columna a la derecha lleva siempre en el mismo orden la obra, la escena, los créditos y la leyenda, que ya no va sobre el dibujo. Las hojas de la lista de planos repiten la línea que identifica la escena.
 - **Leyenda automática**: explica solo lo que aparece en la planta (personajes y sus líneas, cámara y número de plano, travellings, movimientos, símbolo «I» y muros). En el PDF va en la columna; en PNG y JPG se puede añadir como franja aparte desde Configurar exportación.
+- **Varias escenas por escenario**: la pestaña «Escenas» lista las escenas agrupadas por escenario (para rodar seguido en cada sitio) o por secuencia. Cada escena tiene su planta; muros, puertas, ventanas, rótulos de estancia y muebles son del escenario y los comparten todas sus escenas (un mueble puede marcarse «Solo en esta escena»). Se puede añadir una escena en el mismo escenario, crear un escenario nuevo, duplicar o quitar escenas, y exportar en un solo PDF un escenario o una secuencia completos.
+- **Contrato común v2**: obra, secuencias, escenas y escenarios se guardan con el formato común de MORDISQUITO STUDIO (`core/shared-data`), con ids estables. Lo que SET crea sin guion queda como provisional y TRAMA lo adoptará sin perder las plantas.
 
-Los proyectos anteriores se abren sin cambios: sus cámaras conservan el ángulo y reciben sensor Full Frame por defecto.
+Los proyectos anteriores se abren sin cambios (cada uno se convierte en un escenario con una escena): sus cámaras conservan el ángulo y reciben sensor Full Frame por defecto.
 
 ## Estado de la beta
 

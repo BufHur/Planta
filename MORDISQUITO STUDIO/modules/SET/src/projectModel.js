@@ -1,8 +1,10 @@
 import { normalizeSceneInfo } from "./sceneInfo.js";
 import { normalizeTimeline } from "./timeline.js";
 import { normalizeActionAxes } from "./framing.js";
+import { activatePlan, commitWorkspace, createWorkspace, metadataForPlan, normalizeWorkspace } from "./workspace.js";
 
-export const PROJECT_VERSION = 10;
+// 11: varias escenas por escenario sobre el contrato común v2 (workspace).
+export const PROJECT_VERSION = 11;
 export const EMPTY_VIEWPORT = { centerX: 0, centerY: 0, zoom: 1 };
 export const PERSON_COLORS = ["#36586B", "#80643B", "#596B45", "#6D4E68", "#8B5A4A", "#3F6B67", "#665B4C", "#4F5874"];
 
@@ -335,7 +337,7 @@ export function normalizeProject(input, options = {}) {
     ...object,
     folderId: folderIds.has(object.folderId) && objectIds.has(object.id) ? object.folderId : null,
   }));
-  return {
+  const project = {
     app: "SET",
     version: PROJECT_VERSION,
     savedAt: input?.savedAt ?? new Date().toISOString(),
@@ -357,9 +359,46 @@ export function normalizeProject(input, options = {}) {
     // Las versiones anteriores guardaban un único eje en actionAxis.
     actionAxes: normalizeActionAxes(input?.actionAxes, normalizedObjects, input?.actionAxis),
   };
+  return { ...project, ...restoreWorkspace(input?.workspace, project, options) };
 }
 
-export function createProject(objects, viewport, scene = "Nueva planta", timeline, metadata = {}, layerFolders = [], actionAxes = []) {
+// Escenarios y escenas. Un proyecto anterior a la versión 11 se convierte en un escenario
+// con una escena. En el archivo, la planta activa y su escenario viajan solo en `objects`
+// (sin duplicar); aquí se reconstruyen y se normalizan las demás plantas y escenarios.
+function restoreWorkspace(input, project, options) {
+  const active = { objects: project.objects, timeline: project.timeline, actionAxes: project.actionAxes, layerFolders: project.layerFolders, viewport: project.viewport, metadata: project.metadata };
+  const stored = normalizeWorkspace(input);
+  if (!stored) return { workspace: createWorkspace(active) };
+  const activePlan = stored.plans.find((plan) => plan.id === stored.activePlanId);
+  const activeSceneLocation = stored.studio.scenes.find((scene) => scene.id === activePlan.sceneId)?.locationId;
+  const sets = stored.sets.map((set) => (set.locationId === activeSceneLocation ? set : { ...set, objects: normalizeObjects(set.objects, options) }));
+  const plans = stored.plans.map((plan) => {
+    if (plan.id === activePlan.id) return plan;
+    const objects = normalizeObjects(plan.objects, options);
+    const setObjects = sets.find((set) => set.locationId === stored.studio.scenes.find((scene) => scene.id === plan.sceneId)?.locationId)?.objects ?? [];
+    return { ...plan, objects, timeline: normalizeTimeline(plan.timeline, [...setObjects, ...objects]), actionAxes: normalizeActionAxes(plan.actionAxes, objects) };
+  });
+  const workspace = commitWorkspace({ ...stored, sets, plans }, { ...active, metadata: metadataForPlan(stored, activePlan) });
+  return { workspace, metadata: { ...project.metadata, ...activatePlan(workspace, workspace.activePlanId).active.metadata } };
+}
+
+// Para guardar: reparte la copia de trabajo y quita del espacio de trabajo los objetos de la
+// planta activa y de su escenario, que ya van en `objects`.
+function packWorkspace(workspace, active) {
+  if (!workspace) return undefined;
+  const committed = commitWorkspace(workspace, active);
+  const plan = committed.plans.find((item) => item.id === committed.activePlanId);
+  const locationId = committed.studio.scenes.find((scene) => scene.id === plan?.sceneId)?.locationId;
+  return {
+    ...committed,
+    plans: committed.plans.map((item) => (item.id === plan?.id ? { ...item, objects: null } : item)),
+    sets: committed.sets.map((set) => (set.locationId === locationId ? { ...set, objects: null } : set)),
+  };
+}
+
+export function createProject(objects, viewport, scene = "Nueva planta", timeline, metadata = {}, layerFolders = [], actionAxes = [], workspace = null) {
+  const normalizedTimeline = normalizeTimeline(timeline, objects);
+  const normalizedAxes = normalizeActionAxes(actionAxes, objects);
   return {
     app: "SET",
     version: PROJECT_VERSION,
@@ -377,8 +416,9 @@ export function createProject(objects, viewport, scene = "Nueva planta", timelin
     viewport: normalizeViewport(viewport),
     objects,
     layerFolders,
-    timeline: normalizeTimeline(timeline, objects),
-    actionAxes: normalizeActionAxes(actionAxes, objects),
+    timeline: normalizedTimeline,
+    actionAxes: normalizedAxes,
+    workspace: packWorkspace(workspace, { objects, timeline: normalizedTimeline, actionAxes: normalizedAxes, layerFolders, viewport, metadata }),
   };
 }
 

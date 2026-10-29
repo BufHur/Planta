@@ -79,3 +79,18 @@ test("sin cámaras genera solo la página de la planta", () => {
   assert.equal(Number(pdf.match(/\/Count (\d+)/)[1]), 1);
   assert.ok(!pdf.includes("/Im1 Do"));
 });
+
+test("encadena varias escenas (un escenario o una secuencia) con su imagen cada una", () => {
+  const plan = (tag) => ({ jpeg: `\xff\xd8${tag}\xff\xd9`, pixelWidth: 800, pixelHeight: 600, width: 800, height: 600 });
+  const sheets = ["3A", "4A"].map((code, index) => ({
+    sheet: { workTitle: "La noche del robo", sceneCode: `ESC. ${code}`, setName: "Banco", heading: `ESC. ${code} · Banco` },
+    plan: plan(`IMG${index}`),
+    rows: [row(index + 1)],
+  }));
+  const pdf = asText(buildPlanPdf({ sheets, documentTitle: "Banco", measure }));
+  assert.equal(Number(pdf.match(/\/Type \/Pages \/Kids \[[^\]]*\] \/Count (\d+)/)[1]), 4);
+  assert.ok(pdf.includes("/Im1 Do") && pdf.includes("/Im2 Do"));
+  assert.ok(pdf.includes("IMG0") && pdf.includes("IMG1"));
+  assert.ok(pdf.includes("(ESC. 3A)") && pdf.includes("(ESC. 4A)"));
+  assert.ok(pdf.includes("/Title (Banco)"));
+});

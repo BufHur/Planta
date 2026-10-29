@@ -95,6 +95,17 @@ function normalizeEntity(kind, entity) {
   };
 }
 
+// Crea un dato suelto con su id estable, para módulos que editan sus propios provisionales.
+export function createEntity(kind, fields = {}, { module = null, ref = null, provisional = false } = {}) {
+  const entity = normalizeEntity(kind, { ...fields, id: undefined, provisional });
+  return { ...entity, origin: module ? { module, ref: String(ref ?? entity.id) } : null };
+}
+
+// Un módulo solo edita directamente los datos compartidos de los que es dueño o los provisionales.
+export function canEdit(kind, entity, module) {
+  return Boolean(entity) && (entity.provisional || OWNERSHIP[kind] === module);
+}
+
 // Acepta un proyecto v2 (completando lo que falte) o uno v1 (migrándolo).
 export function normalizeStudioProject(input) {
   if (input?.schemaVersion === LEGACY_SCHEMA_V1) return migrateV1(input);

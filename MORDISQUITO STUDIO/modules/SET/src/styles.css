@@ -316,7 +316,7 @@ button { border: 0; cursor: pointer; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; padding-bottom: 15px; border-bottom: 1px solid var(--linea); font-size: 13px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; }
 .sidebar-heading { padding-top: 16px; }
 .panel-index { color: var(--mordisco); font: italic 400 13px "Cormorant Garamond", serif; }
-.sidebar-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--linea); }
+.sidebar-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--linea); }
 .sidebar-tabs button {
   position: relative; height: 30px; padding: 0 4px; color: var(--piedra); background: transparent;
   font-size: 11.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
@@ -1234,3 +1234,30 @@ button { border: 0; cursor: pointer; }
 .scene-heading:hover { border-bottom-color: var(--mordisco); }
 .sheet-form-heading { grid-column: 1 / -1; margin: 6px 0 -4px; color: var(--piedra); font-size: 11.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
 .scene-code-preview strong { align-self: center; color: var(--mordisco); font-size: 20px; font-weight: 600; letter-spacing: 0.04em; }
+
+/* Escenas: agrupadas por escenario o por secuencia */
+.scenes-panel { display: flex; flex-direction: column; overflow: hidden; }
+.scenes-group-toggle { margin: 0 12px 10px; }
+.scene-groups { flex: 1; min-height: 0; overflow: auto; padding: 0 12px; }
+.scene-group { padding: 10px 0; border-bottom: 1px solid var(--linea-fina); }
+.scene-group > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.scene-group > header strong { overflow: hidden; color: var(--piedra); font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.scene-group-export { display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--piedra); background: transparent; }
+.scene-group-export:hover { color: var(--mordisco); }
+.scene-group ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.scene-group li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; border-left: 2px solid transparent; }
+.scene-group li.active { border-left-color: var(--mordisco); background: rgba(139, 46, 35, 0.05); }
+.scene-row { display: grid; gap: 1px; min-width: 0; padding: 6px 8px; background: transparent; text-align: left; }
+.scene-row strong { font-size: 13px; font-weight: 600; }
+.scene-row span { overflow: hidden; color: var(--piedra); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.scene-group li.active .scene-row strong { color: var(--mordisco); }
+.scene-row-action { display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--piedra); background: transparent; opacity: 0; }
+.scene-group li:hover .scene-row-action, .scene-group li.active .scene-row-action, .scene-row-action:focus-visible { opacity: 1; }
+.scene-row-action:hover:not(:disabled) { color: var(--mordisco); }
+.scene-row-action:disabled { opacity: 0.3 !important; }
+.scene-add { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 8px; color: var(--piedra); background: transparent; font-size: 12px; }
+.scene-add:hover { color: var(--mordisco); }
+.scene-add-set { margin: 10px 12px 0; justify-content: center; }
+.scenes-panel > .property-hint { margin: 8px 12px 12px; }
+.sheet-field-hint { color: var(--piedra); font-size: 11.5px; line-height: 1.4; }
+.sheet-field input:disabled, .sheet-field select:disabled { opacity: 0.55; cursor: not-allowed; }

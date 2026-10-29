@@ -80,6 +80,7 @@ import { prepareImportedImage, isImportableImageFile } from "./imageImport";
 import { prepareSvgForExport } from "./exportSvg";
 import { buildPlanPdf } from "./pdfExport";
 import { buildLegend, legendRows } from "./legend";
+import { activatePlan, addPlan, applyMetadata, commitWorkspace, duplicatePlan, groupPlans, metadataForPlan, planLabel, removePlan, sceneInfoLocks } from "./workspace";
 import { INT_EXT_OPTIONS, TIME_OF_DAY_OPTIONS, sceneCode, sceneHeading, sceneTimeLabel, sequenceLabel } from "./sceneInfo";
 import { isCurvedTrajectory, nextPositionPoint, positionChain } from "./positions";
 import { axesReport, charactersInFrame, framingLabel, normalizeActionAxes } from "./framing";
@@ -397,8 +398,14 @@ function Header({
   );
 }
 
-function ProjectInfoDialog({ scene, metadata, onScene, onMetadata, onClose }) {
-  const field = (key) => ({ value: metadata[key] ?? "", onChange: (event) => onMetadata({ [key]: event.target.value }) });
+function ProjectInfoDialog({ scene, metadata, locks = {}, sceneCount = 1, onScene, onMetadata, onClose }) {
+  // Lo que viene del guion de TRAMA es de TRAMA: aquí solo se muestra.
+  const lockedKeys = new Set([
+    ...(locks.scene ? ["sequenceNumber", "sceneLetter", "intExt", "timeOfDay"] : []),
+    ...(locks.sequence ? ["sequenceTitle"] : []),
+    ...(locks.location ? ["setName"] : []),
+  ]);
+  const field = (key) => ({ value: metadata[key] ?? "", disabled: lockedKeys.has(key), onChange: (event) => onMetadata({ [key]: event.target.value }) });
   const heading = sceneHeading(metadata);
   return (
     <div className="sheet-dialog-backdrop" role="presentation" onPointerDown={onClose}>
@@ -419,7 +426,10 @@ function ProjectInfoDialog({ scene, metadata, onScene, onMetadata, onClose }) {
           <label className="sheet-field"><span>Título de la secuencia</span><input {...field("sequenceTitle")} placeholder="El robo" /></label>
           <label className="sheet-field sheet-field-narrow"><span>Escena</span><input {...field("sceneLetter")} placeholder="B" maxLength={3} /></label>
           <div className="sheet-field scene-code-preview" aria-live="polite"><span>Código</span><strong>{sceneCode(metadata) || "ESC. —"}</strong></div>
-          <label className="sheet-field sheet-field-wide"><span>Escenario</span><input {...field("setName")} placeholder="Comisaría" /></label>
+          <label className="sheet-field sheet-field-wide"><span>Escenario</span><input {...field("setName")} placeholder="Comisaría" />
+            {sceneCount > 1 && <small className="sheet-field-hint">Cambiar el nombre renombra el escenario en sus {sceneCount} escenas. Para otro escenario, usa Escenas › Nuevo escenario.</small>}
+          </label>
+          {lockedKeys.size > 0 && <p className="sheet-field-hint sheet-field-wide">Los datos atenuados vienen del guion de TRAMA y se cambian allí.</p>}
           <label className="sheet-field"><span>Interior / exterior</span><select {...field("intExt")}><option value="">—</option>{INT_EXT_OPTIONS.map((option) => <option key={option}>{option}</option>)}</select></label>
           <label className="sheet-field"><span>Momento</span><select {...field("timeOfDay")}><option value="">—</option>{TIME_OF_DAY_OPTIONS.map((option) => <option key={option}>{option}</option>)}</select></label>
           <label className="sheet-field"><span>Fecha de rodaje</span><input type="date" {...field("shootingDate")} /></label>
@@ -574,9 +584,62 @@ const CATALOG = [
 function SidebarTabs({ activePanel, onPanel }) {
   return (
     <div className="sidebar-tabs" role="tablist" aria-label="Panel lateral">
+      <button className={activePanel === "scenes" ? "active" : ""} onClick={() => onPanel("scenes")} role="tab">Escenas</button>
       <button className={activePanel === "library" ? "active" : ""} onClick={() => onPanel("library")} role="tab">Biblioteca</button>
       <button className={activePanel === "layers" ? "active" : ""} onClick={() => onPanel("layers")} role="tab">Capas</button>
     </div>
+  );
+}
+
+// Escenas del proyecto agrupadas por escenario (para rodar seguido en cada sitio) o por
+// secuencia (la unidad dramática). Cada escena es una planta; la arquitectura de su
+// escenario es común a todas las escenas que ocurren en él.
+function ScenesPanel({ workspace, activePanel, onPanel, onOpen, onAdd, onDuplicate, onRemove, onExport }) {
+  const [groupBy, setGroupBy] = useState("location");
+  const groups = groupPlans(workspace, groupBy);
+  return (
+    <aside className="library scenes-panel">
+      <SidebarTabs activePanel={activePanel} onPanel={onPanel} />
+      <div className="panel-heading sidebar-heading"><span>Escenas</span><span className="panel-index">01</span></div>
+      <div className="segmented-control scenes-group-toggle">
+        <button className={groupBy === "location" ? "active" : ""} onClick={() => setGroupBy("location")}>Por escenario</button>
+        <button className={groupBy === "sequence" ? "active" : ""} onClick={() => setGroupBy("sequence")}>Por secuencia</button>
+      </div>
+      <div className="scene-groups">
+        {groups.map((group) => (
+          <section key={group.id} className="scene-group">
+            <header>
+              <strong title={group.title}>{group.title}</strong>
+              {group.plans.length > 0 && (
+                <button className="scene-group-export" title={`Exportar ${groupBy === "location" ? "el escenario" : "la secuencia"} en PDF`} aria-label={`Exportar ${group.title} en PDF`} onClick={() => onExport(group)}><FileText size={14} /></button>
+              )}
+            </header>
+            <ul>
+              {group.plans.map((plan) => {
+                const info = metadataForPlan(workspace, plan);
+                const active = plan.id === workspace.activePlanId;
+                const detail = [groupBy === "sequence" ? info.setName : "", sceneTimeLabel(info)].filter(Boolean).join(" · ");
+                return (
+                  <li key={plan.id} className={active ? "active" : ""}>
+                    <button className="scene-row" aria-current={active ? "true" : undefined} onClick={() => onOpen(plan.id)}>
+                      <strong>{planLabel(workspace, plan)}</strong>
+                      {detail && <span>{detail}</span>}
+                    </button>
+                    <button className="scene-row-action" title="Duplicar escena" aria-label="Duplicar escena" onClick={() => onDuplicate(plan.id)}><Copy size={13} /></button>
+                    <button className="scene-row-action" title="Quitar escena" aria-label="Quitar escena" disabled={workspace.plans.length < 2} onClick={() => onRemove(plan.id)}><Trash2 size={13} /></button>
+                  </li>
+                );
+              })}
+            </ul>
+            {groupBy === "location" && (
+              <button className="scene-add" onClick={() => onAdd({ locationId: group.id })}><Plus size={13} /> Escena en {group.title}</button>
+            )}
+          </section>
+        ))}
+      </div>
+      <button className="secondary-action scene-add-set" onClick={() => onAdd({})}><Plus size={15} /> Nuevo escenario</button>
+      <p className="property-hint">Muros, puertas, ventanas, rótulos y muebles son del escenario: todas sus escenas los comparten. Personajes, cámaras y luces son de cada escena.</p>
+    </aside>
   );
 }
 
@@ -1212,6 +1275,16 @@ function HeightAngleIcon({ height, angle, size = 22 }) {
   );
 }
 
+// Medida de texto en Helvetica para el PDF, con el lienzo del navegador.
+let pdfMeasureContext = null;
+function measurePdfText(value, size, bold) {
+  pdfMeasureContext ??= document.createElement("canvas").getContext("2d");
+  pdfMeasureContext.font = `${bold ? "bold " : ""}${size}px Helvetica, Arial, sans-serif`;
+  return pdfMeasureContext.measureText(String(value ?? "")).width;
+}
+
+const safeFileName = (value) => String(value || "set").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "set";
+
 // Rótulo de estancia (Dormitorio, Balcón…): un texto con estilo propio, como en las plantas a mano.
 const ROOM_NAME_DEFAULTS = { name: "Estancia", text: "Estancia", textRole: "room", fontFamily: "Cormorant Garamond", fontSize: 30, fill: "#6f6f6f", width: 280, height: 50 };
 
@@ -1459,6 +1532,8 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
           {object.type === "prop" && (
             <section className="property-section">
               <h3>Atrezzo</h3>
+              <ToggleField label="Solo en esta escena" checked={object.scope === "plan"} onChange={(only) => onUpdate({ scope: only ? "plan" : null }, { baseOnly: true })} />
+              <p className="property-hint">{object.scope === "plan" ? "Este objeto solo aparece en esta escena." : "Forma parte del escenario: aparece en todas sus escenas."}</p>
               <NumberField label="Opacidad" value={Math.round((object.opacity ?? 1) * 100)} suffix="%" min={0} max={100} onChange={(opacity) => onUpdate({ opacity: Math.max(0, Math.min(1, opacity / 100)) })} />
             </section>
           )}
@@ -2123,6 +2198,8 @@ export default function App() {
   const { objects, viewport, scene, timeline, metadata, layerFolders = [] } = project;
   // Si se borra uno de los personajes, el eje deja de existir.
   const actionAxes = useMemo(() => normalizeActionAxes(project.actionAxes, objects, project.actionAxis), [project.actionAxes, project.actionAxis, objects]);
+  // Espacio de trabajo con los datos de escena que se están editando, para listar las escenas.
+  const workspaceView = useMemo(() => (project.workspace ? applyMetadata(project.workspace, project.workspace.activePlanId, metadata) : null), [project.workspace, metadata]);
   const visibleObjects = useMemo(() => objects.filter((object) => object.visible !== false), [objects]);
   const animatedObjects = useMemo(() => orientTrackedCameras(timelineOpen ? interpolateTimelineObjects(objects, timeline, currentTime) : objects), [objects, timeline, currentTime, timelineOpen]);
   const animatedVisibleObjects = useMemo(() => animatedObjects.filter((object) => object.visible !== false), [animatedObjects]);
@@ -2291,7 +2368,7 @@ export default function App() {
     let active = true;
     const timer = window.setTimeout(async () => {
       try {
-        const nextProject = createProject(objects, viewport, scene, timeline, metadata, layerFolders, actionAxes);
+        const nextProject = createProject(objects, viewport, scene, timeline, metadata, layerFolders, actionAxes, project.workspace);
         const hasBackup = await saveProjectLocally(nextProject);
         persistedProjectRef.current = project;
         if (!active) return;
@@ -3128,7 +3205,7 @@ export default function App() {
 
   const projectSnapshot = useCallback(() => {
     const current = projectRef.current;
-    return createProject(current.objects, current.viewport, current.scene, current.timeline, current.metadata, current.layerFolders, normalizeActionAxes(current.actionAxes, current.objects, current.actionAxis));
+    return createProject(current.objects, current.viewport, current.scene, current.timeline, current.metadata, current.layerFolders, normalizeActionAxes(current.actionAxes, current.objects, current.actionAxis), current.workspace);
   }, []);
 
   const projectFilename = useCallback(() => {
@@ -3228,6 +3305,52 @@ export default function App() {
       input?.select();
     });
   }, []);
+
+  // Escenas: la planta activa se guarda en su escena y su escenario y se monta otra.
+  const switchWorkspace = useCallback((change, options) => {
+    changeProject((current) => {
+      const committed = commitWorkspace(current.workspace, current);
+      const { workspace, planId } = change(committed);
+      const { workspace: activated, active } = activatePlan(workspace, planId ?? workspace.activePlanId);
+      return {
+        ...current,
+        workspace: activated,
+        objects: active.objects,
+        timeline: active.timeline,
+        actionAxes: active.actionAxes,
+        layerFolders: active.layerFolders,
+        viewport: active.viewport ?? current.viewport,
+        metadata: { ...current.metadata, ...active.metadata },
+      };
+    }, options);
+    setSelectedId(null);
+    setSelectedIds([]);
+    setSelectedKeyframe(null);
+    setSelectedKeyframes([]);
+  }, [changeProject]);
+
+  const openPlan = useCallback((planId) => {
+    if (planId === projectRef.current.workspace?.activePlanId) return;
+    switchWorkspace((workspace) => ({ workspace, planId }));
+  }, [switchWorkspace]);
+
+  const addScene = useCallback((target) => {
+    switchWorkspace((workspace) => addPlan(workspace, target));
+    setNotice(target?.locationId ? "Escena nueva en el mismo escenario: numérala en Obra y escena" : "Escenario nuevo: ponle nombre en Obra y escena");
+  }, [switchWorkspace]);
+
+  const duplicateScene = useCallback((planId) => {
+    switchWorkspace((workspace) => duplicatePlan(workspace, planId));
+    setNotice("Escena duplicada");
+  }, [switchWorkspace]);
+
+  const removeScene = useCallback((planId) => {
+    switchWorkspace((workspace) => {
+      const next = removePlan(workspace, planId);
+      return { workspace: next, planId: next.activePlanId };
+    });
+    setNotice("Escena quitada. Ctrl+Z la recupera.");
+  }, [switchWorkspace]);
 
   const duplicateProject = useCallback(() => {
     const current = projectSnapshot();
@@ -3387,6 +3510,7 @@ export default function App() {
     });
   }, []);
 
+  const buildExportSvgRef = useRef(null);
   // withLegend: la leyenda como franja aparte a la derecha (solo PNG/JPG; en el PDF va en su columna).
   const buildExportSvg = useCallback(({ withLegend = false } = {}) => {
     const svg = canvasRef.current;
@@ -3456,6 +3580,7 @@ export default function App() {
     const source = new XMLSerializer().serializeToString(clone);
     return { source, width, height, backgroundColor };
   }, [animatedVisibleObjects, exportSettings, timeline]);
+  buildExportSvgRef.current = buildExportSvg;
 
   const exportPlan = useCallback((format = "png") => {
     const prepared = buildExportSvg({ withLegend: exportSettings.includeLegend });
@@ -3495,10 +3620,16 @@ export default function App() {
   }, [buildExportSvg, exportSettings.includeLegend]);
 
   // PDF generado directamente (sin el diálogo de impresión): cajetín, planta y lista de planos.
-  const exportPdf = useCallback(() => {
-    const prepared = buildExportSvg();
-    if (!prepared) return;
-    setNotice("Preparando documento PDF");
+  // Hoja de la escena activa para el PDF: su planta como imagen y sus datos. Lee siempre el
+  // estado más reciente, también mientras se exportan varias escenas seguidas.
+  const capturePdfSheet = useCallback(() => new Promise((resolve, reject) => {
+    const prepared = buildExportSvgRef.current?.();
+    if (!prepared) {
+      reject(new Error("No hay planta que exportar"));
+      return;
+    }
+    const current = projectRef.current;
+    const info = current.metadata ?? {};
     const url = URL.createObjectURL(new Blob([prepared.source], { type: "image/svg+xml;charset=utf-8" }));
     const image = new Image();
     image.onload = () => {
@@ -3513,49 +3644,80 @@ export default function App() {
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
         const jpeg = atob(canvas.toDataURL("image/jpeg", 0.9).split(",")[1]);
-        const measureContext = document.createElement("canvas").getContext("2d");
-        const measure = (value, size, bold) => {
-          measureContext.font = `${bold ? "bold " : ""}${size}px Helvetica, Arial, sans-serif`;
-          return measureContext.measureText(String(value ?? "")).width;
-        };
-        const shootingDate = metadata?.shootingDate ? new Date(`${metadata.shootingDate}T12:00:00`) : null;
-        const bytes = buildPlanPdf({
+        const shootingDate = info.shootingDate ? new Date(`${info.shootingDate}T12:00:00`) : null;
+        const visibleObjects = current.objects.filter((object) => object.visible !== false);
+        resolve({
           sheet: {
-            workTitle: metadata?.workTitle,
-            fileTitle: scene,
-            sequence: sequenceLabel(metadata),
-            sceneCode: sceneCode(metadata),
-            setName: metadata?.setName,
-            timeLabel: sceneTimeLabel(metadata),
-            heading: [metadata?.workTitle, sequenceLabel(metadata), sceneHeading(metadata)].filter(Boolean).join(" · "),
+            workTitle: info.workTitle,
+            fileTitle: current.scene,
+            sequence: sequenceLabel(info),
+            sceneCode: sceneCode(info),
+            setName: info.setName,
+            timeLabel: sceneTimeLabel(info),
+            heading: [info.workTitle, sequenceLabel(info), sceneHeading(info)].filter(Boolean).join(" · "),
             credits: [
-              ["Producción", metadata?.production],
-              ["Dirección", metadata?.author],
+              ["Producción", info.production],
+              ["Dirección", info.author],
               ["Rodaje", shootingDate && !Number.isNaN(shootingDate.getTime()) ? shootingDate.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }) : ""],
             ],
             exportedLabel: `Exportado el ${new Date().toLocaleDateString("es-ES")}`,
           },
-          legend: legendRows(animatedVisibleObjects, { showHeightSymbols: exportSettings.showHeightSymbols }),
+          legend: legendRows(visibleObjects, { showHeightSymbols: exportSettings.showHeightSymbols }),
           plan: { jpeg, pixelWidth: canvas.width, pixelHeight: canvas.height, width: canvas.width, height: canvas.height },
-          rows: exportSettings.includeShotList ? shotListRows(objects, actionAxes) : [],
-          notes: exportSettings.includeShotList ? metadata?.notes ?? "" : "",
-          measure,
+          rows: exportSettings.includeShotList ? shotListRows(current.objects, normalizeActionAxes(current.actionAxes, current.objects)) : [],
+          notes: exportSettings.includeShotList ? info.notes ?? "" : "",
         });
-        const fileName = String(scene || "set").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "set";
-        downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${fileName}.pdf`);
-        setNotice("Documento PDF exportado");
-      } catch {
-        setNotice("No se pudo generar el PDF. Revisa las imágenes importadas o guarda una copia JSON.");
+      } catch (error) {
+        reject(error);
       } finally {
         URL.revokeObjectURL(url);
       }
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      setNotice("No se pudo generar el PDF");
+      reject(new Error("No se pudo dibujar la planta"));
     };
     image.src = url;
-  }, [actionAxes, animatedVisibleObjects, buildExportSvg, exportSettings.includeShotList, exportSettings.showHeightSymbols, metadata, objects, scene]);
+  }), [exportSettings.includeShotList, exportSettings.showHeightSymbols]);
+
+  const exportPdf = useCallback(async () => {
+    setNotice("Preparando documento PDF");
+    try {
+      const sheet = await capturePdfSheet();
+      const bytes = buildPlanPdf({ sheets: [sheet], measure: measurePdfText });
+      downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${safeFileName(scene)}.pdf`);
+      setNotice("Documento PDF exportado");
+    } catch {
+      setNotice("No se pudo generar el PDF. Revisa las imágenes importadas o guarda una copia JSON.");
+    }
+  }, [capturePdfSheet, scene]);
+
+  // Un escenario o una secuencia completos en un PDF: se monta cada escena, se captura su
+  // hoja y al final se vuelve a la escena en la que se estaba. No deja pasos de deshacer.
+  const exportScenesPdf = useCallback(async (group) => {
+    const originalPlanId = projectRef.current.workspace?.activePlanId;
+    const nextPaint = () => new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+    setNotice(`Preparando ${group.title} (${group.plans.length} ${group.plans.length === 1 ? "escena" : "escenas"})`);
+    try {
+      const sheets = [];
+      for (const plan of group.plans) {
+        if (projectRef.current.workspace?.activePlanId !== plan.id) {
+          switchWorkspace((workspace) => ({ workspace, planId: plan.id }), { record: false });
+          await nextPaint();
+        }
+        sheets.push(await capturePdfSheet());
+      }
+      const bytes = buildPlanPdf({ sheets, documentTitle: group.title, measure: measurePdfText });
+      downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${safeFileName(group.title)}.pdf`);
+      setNotice(`${group.title}: PDF exportado`);
+    } catch {
+      setNotice("No se pudo generar el PDF. Revisa las imágenes importadas o guarda una copia JSON.");
+    } finally {
+      if (projectRef.current.workspace?.activePlanId !== originalPlanId) {
+        switchWorkspace((workspace) => ({ workspace, planId: originalPlanId }), { record: false });
+      }
+    }
+  }, [capturePdfSheet, switchWorkspace]);
 
   const expandInspectorSection = useCallback((sectionName) => {
     setPanelLayout((current) => ({ ...current, rightCollapsed: false }));
@@ -3648,6 +3810,17 @@ export default function App() {
                 setLeftPanel("layers");
                 setPanelLayout((current) => ({ ...current, leftCollapsed: false }));
               }}
+            />
+          ) : leftPanel === "scenes" && workspaceView ? (
+            <ScenesPanel
+              workspace={workspaceView}
+              activePanel={leftPanel}
+              onPanel={setLeftPanel}
+              onOpen={openPlan}
+              onAdd={addScene}
+              onDuplicate={duplicateScene}
+              onRemove={removeScene}
+              onExport={exportScenesPdf}
             />
           ) : leftPanel === "library" ? (
             <Library onAdd={addObject} onCreateAxis={createActionAxis} onImportImage={() => requestImageImport()} tool={tool} onTool={setTool} activePanel={leftPanel} onPanel={setLeftPanel} />
@@ -3802,6 +3975,8 @@ export default function App() {
         <ProjectInfoDialog
           scene={scene}
           metadata={metadata}
+          locks={workspaceView ? sceneInfoLocks(workspaceView, workspaceView.plans.find((plan) => plan.id === workspaceView.activePlanId)) : {}}
+          sceneCount={workspaceView ? groupPlans(workspaceView, "location").find((group) => group.plans.some((plan) => plan.id === workspaceView.activePlanId))?.plans.length ?? 1 : 1}
           onScene={(value) => changeProject((current) => ({ ...current, scene: value }))}
           onMetadata={(patch) => changeProject((current) => ({ ...current, metadata: { ...current.metadata, ...patch } }))}
           onClose={() => setActiveSheet(null)}
