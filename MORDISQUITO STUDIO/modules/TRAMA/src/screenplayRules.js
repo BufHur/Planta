@@ -1,0 +1,291 @@
+export const BLOCK_TYPES = [
+  "scene-heading",
+  "action",
+  "character",
+  "dialogue",
+  "parenthetical",
+  "transition",
+  "shot",
+];
+
+export const TYPE_LABELS = {
+  es: {
+    "scene-heading": "Encabezado",
+    action: "Acción",
+    character: "Personaje",
+    dialogue: "Diálogo",
+    parenthetical: "Acotación",
+    transition: "Transición",
+    shot: "Plano",
+  },
+  en: {
+    "scene-heading": "Scene",
+    action: "Action",
+    character: "Character",
+    dialogue: "Dialogue",
+    parenthetical: "Parenthetical",
+    transition: "Transition",
+    shot: "Shot",
+  },
+};
+
+export const STARTER_BLOCKS = [
+  {
+    id: "b-1",
+    type: "scene-heading",
+    text: "INT. CASA VACIA - NOCHE",
+  },
+  {
+    id: "b-2",
+    type: "action",
+    text: "Una habitacion en silencio. La lluvia golpea la ventana con una cadencia irregular.",
+  },
+  {
+    id: "b-3",
+    type: "character",
+    text: "LUCIA",
+  },
+  {
+    id: "b-4",
+    type: "dialogue",
+    text: "No deberiamos haber vuelto.",
+  },
+  {
+    id: "b-5",
+    type: "parenthetical",
+    text: "(sin mirar a Marcos)",
+  },
+  {
+    id: "b-6",
+    type: "character",
+    text: "MARCOS",
+  },
+  {
+    id: "b-7",
+    type: "dialogue",
+    text: "Solo necesitamos encontrar la cinta.",
+  },
+];
+
+export function createBlock(type = "action", text = "") {
+  return {
+    id: `b-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    type,
+    text,
+  };
+}
+
+export function nextLogicalType(type) {
+  if (type === "scene-heading") return "action";
+  if (type === "character") return "dialogue";
+  if (type === "parenthetical") return "dialogue";
+  if (type === "transition") return "scene-heading";
+  if (type === "shot") return "action";
+  return "action";
+}
+
+export function cycleType(type) {
+  const index = BLOCK_TYPES.indexOf(type);
+  return BLOCK_TYPES[(index + 1) % BLOCK_TYPES.length];
+}
+
+export function normalizeTextForType(type, text) {
+  const value = text.replace(/\s+/g, " ").trim();
+  if (["scene-heading", "character", "transition", "shot"].includes(type)) {
+    return value.toUpperCase();
+  }
+  if (type === "parenthetical" && value && !value.startsWith("(")) {
+    return `(${value.replace(/[()]/g, "")})`;
+  }
+  return value;
+}
+
+export function parseSceneHeading(text) {
+  const value = text.trim().toUpperCase();
+  const match = value.match(/^(INT\.|EXT\.|INT\/EXT\.|I\/E\.)\s+(.+?)(?:\s+-\s+(.+))?$/);
+  if (!match) {
+    return {
+      location: value || "Sin localización",
+      setting: "",
+      time: "",
+      valid: false,
+    };
+  }
+  return {
+    setting: match[1],
+    location: cleanScenePart(match[2] || ""),
+    time: cleanScenePart(match[3] || ""),
+    valid: true,
+  };
+}
+
+export function deriveScenes(blocks) {
+  let currentScene = null;
+  const scenes = [];
+
+  blocks.forEach((block) => {
+    if (block.type === "scene-heading") {
+      const parsed = parseSceneHeading(block.text);
+      currentScene = {
+        id: block.id,
+        number: scenes.length + 1,
+        title: block.text || "ESCENA SIN TÍTULO",
+        location: parsed.location,
+        setting: parsed.setting,
+        time: parsed.time,
+        valid: parsed.valid,
+        characters: new Set(),
+        blockCount: 1,
+      };
+      scenes.push(currentScene);
+      return;
+    }
+
+    if (!currentScene) return;
+    currentScene.blockCount += 1;
+    if (block.type === "character" && normalizeCharacterName(block.text)) {
+      currentScene.characters.add(normalizeCharacterName(block.text));
+    }
+  });
+
+  return scenes.map((scene) => ({
+    ...scene,
+    characters: Array.from(scene.characters),
+  }));
+}
+
+export function deriveCharacters(blocks) {
+  const counts = new Map();
+  blocks.forEach((block) => {
+    if (block.type !== "character") return;
+    const name = normalizeCharacterName(block.text);
+    if (!name) return;
+    counts.set(name, (counts.get(name) || 0) + 1);
+  });
+  return Array.from(counts.entries())
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function deriveLocations(blocks) {
+  const locations = new Map();
+  deriveScenes(blocks).forEach((scene) => {
+    const name = cleanScenePart(scene.location);
+    if (!name) return;
+    if (!locations.has(name)) {
+      locations.set(name, {
+        name,
+        scenes: [],
+        settings: new Set(),
+        times: new Set(),
+      });
+    }
+    const location = locations.get(name);
+    location.scenes.push(scene.number);
+    if (scene.setting) location.settings.add(scene.setting);
+    if (scene.time) location.times.add(scene.time);
+  });
+
+  return Array.from(locations.values())
+    .map((location) => ({
+      ...location,
+      settings: Array.from(location.settings),
+      times: Array.from(location.times),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function estimatePages(blocks) {
+  const weightedLines = blocks.reduce((total, block) => {
+    const chars = Math.max(block.text.length, 1);
+    if (block.type === "dialogue") return total + Math.ceil(chars / 34);
+    if (block.type === "action") return total + Math.ceil(chars / 58);
+    return total + 1;
+  }, 0);
+  return Math.max(1, Math.ceil(weightedLines / 52));
+}
+
+export function reviewFormat(blocks) {
+  const issues = [];
+  blocks.forEach((block, index) => {
+    if (!block.text.trim()) return;
+    if (block.type === "scene-heading" && !parseSceneHeading(block.text).valid) {
+      issues.push({
+        id: `scene-${block.id}`,
+        level: "warning",
+        text: `Escena ${index + 1}: revisa INT./EXT. y momento del dia.`,
+      });
+    }
+    if (block.type === "scene-heading" && parseSceneHeading(block.text).valid) {
+      const parsed = parseSceneHeading(block.text);
+      if (!isRecognizedTimeOfDay(parsed.time)) {
+        issues.push({
+          id: `scene-time-${block.id}`,
+          level: "info",
+          text: `Escena ${index + 1}: revisa el momento del día.`,
+        });
+      }
+    }
+    if (block.type === "action" && countSentences(block.text) > 6) {
+      issues.push({
+        id: `action-long-${block.id}`,
+        level: "info",
+        text: "Acción: conviene dividir los párrafos largos.",
+      });
+    }
+    if (block.type === "action" && containsCameraInstruction(block.text)) {
+      issues.push({
+        id: `camera-${block.id}`,
+        level: "warning",
+        text: "Acción: evita instrucciones de cámara en guion literario.",
+      });
+    }
+    if (block.type === "character" && block.text !== block.text.toUpperCase()) {
+      issues.push({
+        id: `char-${block.id}`,
+        level: "info",
+        text: "Un personaje deberia ir en mayusculas.",
+      });
+    }
+    if (block.type === "parenthetical" && block.text.length > 55) {
+      issues.push({
+        id: `parenthetical-${block.id}`,
+        level: "info",
+        text: "Acotación: mejor que sea breve y necesaria.",
+      });
+    }
+    if (block.type === "transition" && !block.text.trim().endsWith(":")) {
+      issues.push({
+        id: `transition-${block.id}`,
+        level: "info",
+        text: "Las transiciones suelen cerrar con dos puntos.",
+      });
+    }
+  });
+  return issues;
+}
+
+function normalizeCharacterName(text) {
+  return String(text || "")
+    .replace(/\s*\((?:V\.O\.|O\.S\.|OFF|CONT'D|CONTINUED|CONT\.)\)\s*/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
+}
+
+function cleanScenePart(text) {
+  return String(text || "").replace(/\s+/g, " ").trim().toUpperCase();
+}
+
+function isRecognizedTimeOfDay(time) {
+  if (!time) return false;
+  return /^(D[IÍ]A|NOCHE|AMANECER|ATARDECER|MEDIOD[IÍ]A|MEDIANOCHE|TARDE|MADRUGADA|\(M[AÁ]S TARDE\)|M[AÁ]S TARDE)/i.test(time);
+}
+
+function countSentences(text) {
+  return (String(text || "").match(/[.!?]+/g) || []).length;
+}
+
+function containsCameraInstruction(text) {
+  return /\b(TRAVELLING|ZOOM|PANEO|PANOR[AÁ]MICA|C[AÁ]MARA|PRIMER PLANO|PLANO GENERAL|PLANO MEDIO|INSERTO)\b/i.test(text);
+}

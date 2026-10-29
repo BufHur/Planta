@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Mordisquito Studio es el apartado de aplicaciones internas de El Mordisquito Films."
+    />
+    <title>Mordisquito Studio | Aplicaciones</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Lora:wght@400;500&family=Montserrat:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="studio-header">
+      <a class="brand" href="../../WEB/index.html" aria-label="Volver a El Mordisquito Films">
+        <img src="../../WEB/assets/brand/slashes-red.png" alt="" />
+        <span>El Mordisquito Films</span>
+      </a>
+      <nav aria-label="Navegacion de Mordisquito Studio">
+        <a href="#apps">Apps</a>
+        <a href="#estado">Estado</a>
+        <a href="../../WEB/index.html">Web principal</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="section-label">Mordisquito Studio</p>
+          <h1>El espacio de aplicaciones de El Mordisquito Films.</h1>
+          <p>
+            Aqui viven las herramientas internas, prototipos y aplicaciones que
+            ayudan a escribir, planificar, producir, ordenar y revisar proyectos.
+          </p>
+        </div>
+        <div class="hero-panel" aria-label="Resumen del studio">
+          <span>Studio / Apps</span>
+          <strong>8</strong>
+          <p>Aplicaciones conectadas al ecosistema creativo y audiovisual.</p>
+        </div>
+      </section>
+
+      <section id="apps" class="apps">
+        <div class="section-head">
+          <p class="section-label">Aplicaciones</p>
+          <h2>La base modular de Mordisquito Studio.</h2>
+        </div>
+
+        <div class="app-grid">
+          <article class="app-card featured">
+            <div>
+              <span class="status active">Produccion</span>
+              <h3>set</h3>
+              <p>Espacio para preparar rodajes, recursos, necesidades de produccion y materiales de set.</p>
+            </div>
+            <a href="../modules/SET/index.html">Abrir SET</a>
+          </article>
+
+          <article class="app-card">
+            <div>
+              <span class="status progress">Narrativa</span>
+              <h3>trama</h3>
+              <p>Herramienta para estructura narrativa, guion, escenas, arcos y desarrollo de historia.</p>
+            </div>
+            <a href="../modules/TRAMA/index.html">Abrir TRAMA</a>
+          </article>
+
+          <article class="app-card">
+            <div>
+              <span class="status progress">Edicion</span>
+              <h3>corte</h3>
+              <p>Zona para montaje, versiones, decisiones de edicion, ritmo y piezas finales.</p>
+            </div>
+            <a href="../modules/CORTE/">Abrir CORTE</a>
+          </article>
+
+          <article class="app-card">
+            <div>
+              <span class="status active">Gestion</span>
+              <h3>orden</h3>
+              <p>Organizacion de proyectos, tareas, materiales, estados y prioridades del ecosistema.</p>
+            </div>
+            <a href="../modules/ORDEN/">Abrir ORDEN</a>
+          </article>
+
+          <article class="app-card">
+            <div>
+              <span class="status planned">Sistema</span>
+              <h3>motor</h3>
+              <p>Nucleo tecnico para procesos, automatizaciones, datos compartidos y logica comun.</p>
+            </div>
+            <a href="../modules/MOTOR/">Abrir MOTOR</a>
+          </article>
+
+          <article class="app-card">
+            <div>
+              <span class="status planned">Archivo</span>
+              <h3>fondo</h3>
+              <p>Biblioteca y memoria del estudio: referencias, archivos, recursos y materiales base.</p>
+            </div>
+            <a href="../modules/FONDO/">Abrir FONDO</a>
+          </article>
+
+          <article class="app-card">
+            <div>
+              <span class="status progress">Visual</span>
+              <h3>encuadre</h3>
+              <p>Herramienta para planos, composicion, referencias visuales, look y direccion de imagen.</p>
+            </div>
+            <a href="../modules/ENCUADRE/">Abrir ENCUADRE</a>
+          </article>
+
+          <article class="app-card">
+            <div>
+              <span class="status planned">Continuidad</span>
+              <h3>raccord</h3>
+              <p>Control de continuidad, escenas, objetos, personajes, localizaciones y coherencia visual.</p>
+            </div>
+            <a href="../modules/RACCORD/">Abrir RACCORD</a>
+          </article>
+        </div>
+      </section>
+
+      <section id="estado" class="status-board">
+        <p class="section-label">Estado</p>
+        <div class="status-row">
+          <span>apps</span>
+          <strong>8 modulos creados</strong>
+        </div>
+        <div class="status-row">
+          <span>core</span>
+          <strong>Base de datos compartida preparada</strong>
+        </div>
+        <div class="status-row">
+          <span>design-system</span>
+          <strong>Fundacion visual separada</strong>
+        </div>
+        <div class="status-row">
+          <span>docs</span>
+          <strong>Documentacion inicial</strong>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

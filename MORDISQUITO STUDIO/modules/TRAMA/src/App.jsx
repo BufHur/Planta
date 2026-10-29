@@ -1,0 +1,1167 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  Download,
+  Database,
+  FileDown,
+  FileText,
+  FolderOpen,
+  Eye,
+  EyeOff,
+  Languages,
+  Menu,
+  Plus,
+  Save,
+  Search,
+  Settings2,
+} from "lucide-react";
+import {
+  BLOCK_TYPES,
+  STARTER_BLOCKS,
+  TYPE_LABELS,
+  createBlock,
+  cycleType,
+  deriveCharacters,
+  deriveLocations,
+  deriveScenes,
+  nextLogicalType,
+  normalizeTextForType,
+  reviewFormat,
+} from "./screenplayRules.js";
+import { downloadTxt } from "./exporters/txtExporter.js";
+import { downloadPdf } from "./exporters/pdfExporter.js";
+import { downloadStudioProjectJson } from "./studioExport.js";
+import { paginateBlocks } from "./screenplayFormat.js";
+import mordisquitoSlashes from "./assets/mordisquito-slashes-cutout.png";
+
+const STORAGE_KEY = "trama.screenplay.v1";
+const LAYOUT_STORAGE_KEY = "trama.layout.v1";
+const HISTORY_LIMIT = 80;
+const DEFAULT_PANEL_WIDTHS = { left: 248, right: 286 };
+
+const COPY = {
+  es: {
+    subtitle: "EDITOR DE GUIÓN · EL MORDISQUITO FILMS",
+    appRole: "EDITOR DE GUIÓN",
+    byline: "por El Mordisquito Films",
+    scenePanel: "ESCENAS",
+    characterPanel: "PERSONAJES",
+    locationPanel: "LOCALIZACIONES",
+    search: "Buscar escena",
+    review: "REVISIÓN",
+    format: "FORMATO",
+    metadata: "ESCENA ACTIVA",
+    exportTxt: "TXT",
+    exportStudio: "Studio",
+    exportPdf: "Exportar PDF",
+    newBlock: "Nuevo bloque",
+    saved: "Guardado local",
+    noIssues: "Formato limpio",
+    mode: "Modo guion",
+    language: "ES",
+    titleLabel: "Título",
+  },
+  en: {
+    subtitle: "SCREENPLAY EDITOR · EL MORDISQUITO FILMS",
+    appRole: "SCREENPLAY EDITOR",
+    byline: "by El Mordisquito Films",
+    scenePanel: "SCENES",
+    characterPanel: "CHARACTERS",
+    locationPanel: "LOCATIONS",
+    search: "Search scene",
+    review: "REVIEW",
+    format: "FORMAT",
+    metadata: "ACTIVE SCENE",
+    exportTxt: "TXT",
+    exportStudio: "Studio",
+    exportPdf: "Export PDF",
+    newBlock: "New block",
+    saved: "Local save",
+    noIssues: "Clean format",
+    mode: "Screenplay mode",
+    language: "EN",
+    titleLabel: "Title",
+  },
+};
+
+function loadInitialDocument() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved?.blocks?.length) return saved;
+  } catch {
+    // Local storage may be unavailable in private contexts.
+  }
+  return {
+    title: "LA CASA VACIA",
+    language: "es",
+    activeId: "b-1",
+    blocks: STARTER_BLOCKS,
+    savedAt: null,
+  };
+}
+
+function loadInitialLayout() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY));
+    return {
+      left: clampNumber(saved?.left, 180, 420, DEFAULT_PANEL_WIDTHS.left),
+      right: clampNumber(saved?.right, 220, 460, DEFAULT_PANEL_WIDTHS.right),
+    };
+  } catch {
+    return DEFAULT_PANEL_WIDTHS;
+  }
+}
+
+function App() {
+  const [doc, setDoc] = useState(loadInitialDocument);
+  const [query, setQuery] = useState("");
+  const [showBlockGuides, setShowBlockGuides] = useState(true);
+  const [collapsedSections, setCollapsedSections] = useState({
+    scenes: false,
+    characters: false,
+    locations: false,
+  });
+  const [panelWidths, setPanelWidths] = useState(loadInitialLayout);
+  const [resizePanel, setResizePanel] = useState(null);
+  const blockRefs = useRef(new Map());
+  const pendingCaretPlacement = useRef("end");
+  const skipProgrammaticFocus = useRef(false);
+  const historyRef = useRef({ undo: [], redo: [] });
+
+  const copy = COPY[doc.language];
+  const labels = TYPE_LABELS[doc.language];
+  const scenes = useMemo(() => deriveScenes(doc.blocks), [doc.blocks]);
+  const characters = useMemo(() => deriveCharacters(doc.blocks), [doc.blocks]);
+  const locations = useMemo(() => deriveLocations(doc.blocks), [doc.blocks]);
+  const issues = useMemo(() => reviewFormat(doc.blocks), [doc.blocks]);
+  const paginatedBlocks = useMemo(() => paginateBlocks(doc.blocks), [doc.blocks]);
+  const pageCount = paginatedBlocks.length;
+  const scenePages = useMemo(() => buildScenePageMap(paginatedBlocks), [paginatedBlocks]);
+  const activeBlock = doc.blocks.find((block) => block.id === doc.activeId) || doc.blocks[0];
+  const activeScene = [...scenes].reverse().find((scene) => {
+    const activeIndex = doc.blocks.findIndex((block) => block.id === activeBlock?.id);
+    const sceneIndex = doc.blocks.findIndex((block) => block.id === scene.id);
+    return sceneIndex <= activeIndex;
+  }) || scenes[0];
+
+  useEffect(() => {
+    const savedAt = new Date().toLocaleTimeString("es-ES", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const payload = { ...doc, savedAt };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  }, [doc.blocks, doc.title, doc.language, doc.activeId]);
+
+  useEffect(() => {
+    localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(panelWidths));
+  }, [panelWidths]);
+
+  useEffect(() => {
+    if (!resizePanel) return undefined;
+
+    function handlePointerMove(event) {
+      setPanelWidths((current) => {
+        if (resizePanel.side === "left") {
+          return { ...current, left: clampNumber(event.clientX, 180, 420, current.left) };
+        }
+        const rightWidth = window.innerWidth - event.clientX;
+        return { ...current, right: clampNumber(rightWidth, 220, 460, current.right) };
+      });
+    }
+
+    function handlePointerUp() {
+      setResizePanel(null);
+    }
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp, { once: true });
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+    };
+  }, [resizePanel]);
+
+  useEffect(() => {
+    if (!doc.activeId) return;
+    if (skipProgrammaticFocus.current) {
+      skipProgrammaticFocus.current = false;
+      return;
+    }
+    const node = blockRefs.current.get(doc.activeId);
+    if (!node) return;
+    focusEditableNode(node, pendingCaretPlacement.current);
+    pendingCaretPlacement.current = "end";
+  }, [doc.activeId]);
+
+  function pushHistorySnapshot(current) {
+    historyRef.current.undo = [
+      ...historyRef.current.undo.slice(-(HISTORY_LIMIT - 1)),
+      createDocSnapshot(current),
+    ];
+    historyRef.current.redo = [];
+  }
+
+  function patchDocument(mutator, options = {}) {
+    setDoc((current) => {
+      const next = mutator(current);
+      if (options.history !== false && hasMeaningfulDocumentChange(current, next)) {
+        pushHistorySnapshot(current);
+      }
+      return { ...next, savedAt: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) };
+    });
+  }
+
+  function undoDocumentChange() {
+    const previous = historyRef.current.undo.at(-1);
+    if (!previous) return false;
+    setDoc((current) => {
+      historyRef.current.undo = historyRef.current.undo.slice(0, -1);
+      historyRef.current.redo = [
+        ...historyRef.current.redo.slice(-(HISTORY_LIMIT - 1)),
+        createDocSnapshot(current),
+      ];
+      pendingCaretPlacement.current = "end";
+      return { ...previous, savedAt: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) };
+    });
+    return true;
+  }
+
+  function redoDocumentChange() {
+    const next = historyRef.current.redo.at(-1);
+    if (!next) return false;
+    setDoc((current) => {
+      historyRef.current.redo = historyRef.current.redo.slice(0, -1);
+      historyRef.current.undo = [
+        ...historyRef.current.undo.slice(-(HISTORY_LIMIT - 1)),
+        createDocSnapshot(current),
+      ];
+      pendingCaretPlacement.current = "end";
+      return { ...next, savedAt: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) };
+    });
+    return true;
+  }
+
+  function updateBlock(id, updates) {
+    patchDocument((current) => ({
+      ...current,
+      blocks: current.blocks.map((block) =>
+        block.id === id ? { ...block, ...updates } : block,
+      ),
+    }));
+  }
+
+  function commitBlockText(block, rawText) {
+    const text = normalizeTextForType(block.type, rawText);
+    updateBlock(block.id, { text });
+  }
+
+  function syncBlockText(block, rawText) {
+    updateBlock(block.id, { text: rawText.replace(/\n$/, "") });
+  }
+
+  function syncEditorBlocks(editorNode, normalize = false) {
+    const values = new Map(
+      Array.from(editorNode.querySelectorAll(".screenplay-block[data-block-id]")).map((node) => [
+        node.dataset.blockId,
+        normalize ? node.innerText.replace(/\n$/, "") : node.innerText.replace(/\n$/, ""),
+      ]),
+    );
+    patchDocument((current) => ({
+      ...current,
+      blocks: current.blocks.map((item) => {
+        if (!values.has(item.id)) return item;
+        const text = values.get(item.id);
+        return {
+          ...item,
+          text: normalize ? normalizeTextForType(item.type, text) : text,
+        };
+      }),
+    }));
+  }
+
+  function getLiveBlocks() {
+    const values = new Map(
+      Array.from(document.querySelectorAll(".screenplay-block[data-block-id]")).map((node) => [
+        node.dataset.blockId,
+        node.innerText.replace(/\n$/, ""),
+      ]),
+    );
+    return doc.blocks.map((item) =>
+      values.has(item.id)
+        ? { ...item, text: normalizeTextForType(item.type, values.get(item.id)) }
+        : item,
+    );
+  }
+
+  function addBlockAfter(id, type) {
+    patchDocument((current) => {
+      const index = current.blocks.findIndex((block) => block.id === id);
+      const newBlock = createBlock(type);
+      const blocks = [...current.blocks];
+      blocks.splice(index + 1, 0, newBlock);
+      pendingCaretPlacement.current = "end";
+      return { ...current, blocks, activeId: newBlock.id };
+    });
+  }
+
+  function splitBlockAfter(id, type, currentText, newText, placement = "start") {
+    patchDocument((current) => {
+      const index = current.blocks.findIndex((block) => block.id === id);
+      if (index === -1) return current;
+      const newBlock = createBlock(type, normalizeTextForType(type, newText));
+      const blocks = current.blocks.map((block) =>
+        block.id === id ? { ...block, text: normalizeTextForType(block.type, currentText) } : block,
+      );
+      blocks.splice(index + 1, 0, newBlock);
+      pendingCaretPlacement.current = placement;
+      return { ...current, blocks, activeId: newBlock.id };
+    });
+  }
+
+  function focusBlock(id, placement = "end") {
+    pendingCaretPlacement.current = placement;
+    patchDocument((current) => ({ ...current, activeId: id }), { history: false });
+  }
+
+  function deleteBlockAndFocus(blockId, focusId, placement = "end") {
+    patchDocument((current) => {
+      if (current.blocks.length <= 1) return current;
+      pendingCaretPlacement.current = placement;
+      return {
+        ...current,
+        blocks: current.blocks.filter((item) => item.id !== blockId),
+        activeId: focusId,
+      };
+    });
+  }
+
+  function mergeBlocks(targetBlock, sourceBlock, placement) {
+    patchDocument((current) => {
+      const savedTarget = current.blocks.find((block) => block.id === targetBlock.id);
+      const savedSource = current.blocks.find((block) => block.id === sourceBlock.id);
+      if (!savedTarget || !savedSource) return current;
+      const target = { ...savedTarget, text: targetBlock.text ?? savedTarget.text };
+      const source = { ...savedSource, text: sourceBlock.text ?? savedSource.text };
+      if (!canMergeBlocks(target, source)) return current;
+      const joinedText = joinBlockText(target.text, source.text);
+      pendingCaretPlacement.current = placement;
+      return {
+        ...current,
+        blocks: current.blocks
+          .map((block) =>
+            block.id === target.id
+              ? { ...block, text: normalizeTextForType(block.type, joinedText) }
+              : block,
+          )
+          .filter((block) => block.id !== source.id),
+        activeId: target.id,
+      };
+    });
+  }
+
+  function handleKeyDown(event) {
+    const isUndo = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z";
+    const isRedo =
+      ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "z") ||
+      ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y");
+
+    if (isUndo && undoDocumentChange()) {
+      event.preventDefault();
+      return;
+    }
+
+    if (isRedo && redoDocumentChange()) {
+      event.preventDefault();
+      return;
+    }
+
+    const node = getSelectedBlockNode(event.currentTarget);
+    if (!node) return;
+    const block = doc.blocks.find((item) => item.id === node.dataset.blockId);
+    if (!block) return;
+    const index = doc.blocks.findIndex((item) => item.id === block.id);
+    const rawText = node.innerText.replace(/\n$/, "");
+    const caretOffset = getCaretOffset(node);
+
+    if (event.shiftKey && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+      return;
+    }
+
+    if (hasTextSelectionInside(event.currentTarget) && ["Backspace", "Delete"].includes(event.key)) {
+      event.preventDefault();
+      deleteTextSelection(event.currentTarget);
+      return;
+    }
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const [beforeText, afterText] = splitTextAt(rawText, caretOffset);
+      const nextType = afterText.trim() ? block.type : nextLogicalType(block.type);
+      splitBlockAfter(block.id, nextType, beforeText, afterText, afterText.trim() ? "start" : "end");
+      return;
+    }
+
+    if (event.key === "Tab") {
+      event.preventDefault();
+      const type = cycleType(block.type);
+      updateBlock(block.id, {
+        type,
+        text: normalizeTextForType(type, node.innerText),
+      });
+      return;
+    }
+
+    if (event.key === "Backspace" && isCaretAtStart(node)) {
+      if (index <= 0) return;
+      event.preventDefault();
+      const previousBlock = doc.blocks[index - 1];
+      if (rawText.trim() === "") {
+        deleteBlockAndFocus(block.id, previousBlock.id, "end");
+        return;
+      }
+      if (canMergeBlocks(previousBlock, block)) {
+        const previousLength = previousBlock.text.length;
+        mergeBlocks(previousBlock, { ...block, text: rawText }, previousLength);
+        return;
+      }
+      commitBlockText(block, rawText);
+      focusBlock(previousBlock.id, "end");
+      return;
+    }
+
+    if (event.key === "Delete" && isCaretAtEnd(node)) {
+      if (index >= doc.blocks.length - 1) return;
+      event.preventDefault();
+      const nextBlock = doc.blocks[index + 1];
+      if (nextBlock.text.trim() === "") {
+        deleteBlockAndFocus(nextBlock.id, block.id, caretOffset);
+        return;
+      }
+      if (canMergeBlocks(block, nextBlock)) {
+        mergeBlocks({ ...block, text: rawText }, nextBlock, caretOffset);
+        return;
+      }
+      commitBlockText(block, rawText);
+      focusBlock(nextBlock.id, "start");
+      return;
+    }
+
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+      window.setTimeout(() => updateActiveBlockFromSelection(event.currentTarget), 0);
+    }
+  }
+
+  function deleteTextSelection(editorNode) {
+    const selectionData = getEditorSelection(editorNode);
+    if (!selectionData) return;
+    const { startBlockNode, endBlockNode, startOffset, endOffset } = selectionData;
+    const startId = startBlockNode.dataset.blockId;
+    const endId = endBlockNode.dataset.blockId;
+    const startIndex = doc.blocks.findIndex((item) => item.id === startId);
+    const endIndex = doc.blocks.findIndex((item) => item.id === endId);
+    if (startIndex === -1 || endIndex === -1) return;
+
+    const firstIndex = Math.min(startIndex, endIndex);
+    const lastIndex = Math.max(startIndex, endIndex);
+    const firstNode = startIndex <= endIndex ? startBlockNode : endBlockNode;
+    const lastNode = startIndex <= endIndex ? endBlockNode : startBlockNode;
+    const firstOffset = startIndex <= endIndex ? startOffset : endOffset;
+    const lastOffset = startIndex <= endIndex ? endOffset : startOffset;
+    const before = firstNode.innerText.slice(0, firstOffset);
+    const after = lastNode.innerText.slice(lastOffset);
+    const focusId = doc.blocks[firstIndex].id;
+
+    patchDocument((current) => {
+      pendingCaretPlacement.current = before.length;
+      return {
+        ...current,
+        blocks: current.blocks
+          .map((item, itemIndex) =>
+            itemIndex === firstIndex
+              ? { ...item, text: normalizeTextForType(item.type, `${before}${after}`) }
+              : item,
+          )
+          .filter((_, itemIndex) => itemIndex <= firstIndex || itemIndex > lastIndex),
+        activeId: focusId,
+      };
+    });
+  }
+
+  function updateActiveBlockFromSelection(editorNode) {
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed) return;
+    const node = getSelectedBlockNode(editorNode);
+    if (!node) return;
+    const id = node.dataset.blockId;
+    if (!id || id === doc.activeId) return;
+    syncEditorBlocks(editorNode);
+    skipProgrammaticFocus.current = true;
+    patchDocument((current) => ({ ...current, activeId: id }), { history: false });
+  }
+
+  function updateActiveBlockFromEventTarget(event) {
+    const node = event.target.closest?.(".screenplay-block[data-block-id]");
+    const id = node?.dataset.blockId;
+    if (!id || id === doc.activeId) return;
+    syncEditorBlocks(event.currentTarget);
+    skipProgrammaticFocus.current = true;
+    patchDocument((current) => ({ ...current, activeId: id }), { history: false });
+  }
+
+  function handleEditorClick(event) {
+    placeCaretFromPoint(event);
+    updateActiveBlockFromEventTarget(event);
+  }
+
+  function setBlockType(type) {
+    if (!activeBlock) return;
+    updateBlock(activeBlock.id, {
+      type,
+      text: normalizeTextForType(type, activeBlock.text),
+    });
+  }
+
+  function focusScene(sceneId) {
+    patchDocument((current) => ({ ...current, activeId: sceneId }), { history: false });
+  }
+
+  function toggleSidebarSection(section) {
+    setCollapsedSections((current) => ({
+      ...current,
+      [section]: !current[section],
+    }));
+  }
+
+  function createNewDocument() {
+    const first = createBlock("scene-heading", "INT. NUEVA ESCENA - DIA");
+    setDoc({
+      title: "GUION SIN TÍTULO",
+      language: doc.language,
+      activeId: first.id,
+      blocks: [first, createBlock("action", "")],
+      savedAt: null,
+    });
+  }
+
+  const filteredScenes = scenes.filter((scene) =>
+    scene.title.toLowerCase().includes(query.toLowerCase()),
+  );
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <div className="brand-cluster">
+          <button className="icon-button" aria-label="Menu">
+            <Menu size={19} />
+          </button>
+          <div className="brand-lockup">
+            <div className="brand-row">
+              <div className="brand-word">TRAMA</div>
+              <img
+                className="brand-mark"
+                src={mordisquitoSlashes}
+                alt=""
+                aria-hidden="true"
+              />
+            </div>
+            <div className="brand-role">{copy.appRole}</div>
+            <div className="brand-byline">{copy.byline}</div>
+          </div>
+        </div>
+
+        <div className="document-status">
+          <label className="title-field">
+            <span>{copy.titleLabel}</span>
+            <input
+              value={doc.title}
+              onChange={(event) =>
+                patchDocument((current) => ({ ...current, title: event.target.value }))
+              }
+            />
+          </label>
+          <div className="save-line">
+            <Save size={13} />
+            {copy.saved}: {doc.savedAt || "--:--"}
+          </div>
+        </div>
+
+        <div className="top-actions">
+          <button className="icon-button" title="Nuevo" onClick={createNewDocument}>
+            <Plus size={18} />
+          </button>
+          <button className="icon-button" title="Abrir">
+            <FolderOpen size={18} />
+          </button>
+          <button
+            className={showBlockGuides ? "quiet-button active" : "quiet-button"}
+            title="Mostrar u ocultar etiquetas de bloque"
+            onClick={() => setShowBlockGuides((value) => !value)}
+          >
+            {showBlockGuides ? <Eye size={16} /> : <EyeOff size={16} />}
+            Guias
+          </button>
+          <button
+            className="quiet-button"
+            onClick={() => downloadTxt(getLiveBlocks(), doc.title)}
+          >
+            <Download size={16} />
+            {copy.exportTxt}
+          </button>
+          <button
+            className="quiet-button"
+            title="Exportar datos para MORDISQUITO STUDIO"
+            onClick={() => downloadStudioProjectJson(getLiveBlocks(), doc.title)}
+          >
+            <Database size={16} />
+            {copy.exportStudio}
+          </button>
+          <button
+            className="primary-button"
+            onClick={() => downloadPdf(getLiveBlocks(), doc.title)}
+          >
+            <FileDown size={16} />
+            {copy.exportPdf}
+          </button>
+          <button className="icon-button" aria-label="Opciones">
+            <Settings2 size={18} />
+          </button>
+        </div>
+      </header>
+
+      <section
+        className={resizePanel ? "workspace resizing" : "workspace"}
+        style={{
+          "--left-sidebar-width": `${panelWidths.left}px`,
+          "--right-sidebar-width": `${panelWidths.right}px`,
+        }}
+      >
+        <aside className="sidebar left-sidebar">
+          <PanelHeader
+            title={copy.scenePanel}
+            shortTitle="ESC."
+            number="01"
+            collapsed={collapsedSections.scenes}
+            onToggle={() => toggleSidebarSection("scenes")}
+          />
+          {!collapsedSections.scenes && (
+            <>
+          <label className="search-field">
+            <Search size={15} />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={copy.search}
+            />
+          </label>
+
+          <div className="scene-list">
+            {filteredScenes.map((scene) => (
+              <button
+                key={scene.id}
+                className={`scene-row ${scene.id === activeScene?.id ? "active" : ""}`}
+                onClick={() => focusScene(scene.id)}
+              >
+                <span className="scene-number">{String(scene.number).padStart(2, "0")}</span>
+                <span>
+                  <strong>{scene.title}</strong>
+                  <small>
+                    Pág. {scenePages.get(scene.id) || 1} · {scene.location || "Localización"} · {scene.time || "Momento"}
+                  </small>
+                </span>
+              </button>
+            ))}
+          </div>
+
+            </>
+          )}
+
+          <PanelHeader
+            title={copy.characterPanel}
+            shortTitle="PE"
+            number="02"
+            compact
+            collapsed={collapsedSections.characters}
+            onToggle={() => toggleSidebarSection("characters")}
+          />
+          {!collapsedSections.characters && (
+          <div className="character-list">
+            {characters.length === 0 ? (
+              <p className="empty-note">Los personajes aparecerán al escribirlos.</p>
+            ) : (
+              characters.map((character) => (
+                <div className="character-row" key={character.name}>
+                  <span>{character.name}</span>
+                  <small>{character.count}</small>
+                </div>
+              ))
+            )}
+          </div>
+          )}
+
+          <PanelHeader
+            title={copy.locationPanel}
+            shortTitle="LOC"
+            number="03"
+            compact
+            collapsed={collapsedSections.locations}
+            onToggle={() => toggleSidebarSection("locations")}
+          />
+          {!collapsedSections.locations && (
+          <div className="location-list">
+            {locations.length === 0 ? (
+              <p className="empty-note">Las localizaciones saldrán de los encabezados.</p>
+            ) : (
+              locations.map((location) => (
+                <div className="location-row" key={location.name}>
+                  <span>{location.name}</span>
+                  <small>{location.scenes.length} esc.</small>
+                </div>
+              ))
+            )}
+          </div>
+          )}
+        </aside>
+
+        <div
+          className="resize-handle left-resize-handle"
+          role="separator"
+          aria-label="Ajustar panel izquierdo"
+          aria-orientation="vertical"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            setResizePanel({ side: "left" });
+          }}
+        />
+
+        <section className="editor-stage" aria-label="Editor de guion">
+          <div className="floating-tools">
+            <button className="tool-tab active">
+              <FileText size={15} />
+              Guion
+            </button>
+            <button className="tool-tab">Escaleta</button>
+            <button className="tool-tab">Producción</button>
+          </div>
+
+          <div className="screenplay-pages" aria-label="Paginas A4 del guion">
+            {paginatedBlocks.map((page, pageIndex) => (
+              <article
+                key={pageIndex}
+                className={showBlockGuides ? "screenplay-page" : "screenplay-page hide-guides"}
+              >
+                <div
+                  className="page-editor"
+                  contentEditable
+                  suppressContentEditableWarning
+                  spellCheck
+                  onBlur={(event) => syncEditorBlocks(event.currentTarget, true)}
+                  onKeyDown={handleKeyDown}
+                  onKeyUp={(event) => updateActiveBlockFromSelection(event.currentTarget)}
+                  onClick={handleEditorClick}
+                  onMouseUp={(event) => updateActiveBlockFromSelection(event.currentTarget)}
+                >
+                  {page.map((block, pageBlockIndex) => (
+                    <ScreenplayBlock
+                      key={block.id}
+                      block={block}
+                      label={labels[block.type]}
+                      active={block.id === doc.activeId}
+                      sceneBreak={pageBlockIndex > 0 && block.type === "scene-heading"}
+                      setRef={(node) => {
+                        if (node) blockRefs.current.set(block.id, node);
+                        else blockRefs.current.delete(block.id);
+                      }}
+                    />
+                  ))}
+                </div>
+                <span className="page-number">{pageIndex + 1}.</span>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <div
+          className="resize-handle right-resize-handle"
+          role="separator"
+          aria-label="Ajustar panel derecho"
+          aria-orientation="vertical"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            setResizePanel({ side: "right" });
+          }}
+        />
+
+        <aside className="sidebar right-sidebar">
+          <PanelHeader title={copy.format} number="03" />
+          <div className="type-grid">
+            {BLOCK_TYPES.map((type) => (
+              <button
+                key={type}
+                className={activeBlock?.type === type ? "type-chip active" : "type-chip"}
+                onClick={() => setBlockType(type)}
+              >
+                {labels[type]}
+              </button>
+            ))}
+          </div>
+
+          <PanelHeader title={copy.metadata} number="04" compact />
+          <div className="metadata-box">
+            <strong>{activeScene?.title || "Sin escena"}</strong>
+            <dl>
+              <div>
+                <dt>Numero</dt>
+                <dd>{activeScene?.number || 1}</dd>
+              </div>
+              <div>
+                <dt>Página</dt>
+                <dd>{scenePages.get(activeScene?.id) || 1}</dd>
+              </div>
+              <div>
+                <dt>Localización</dt>
+                <dd>{activeScene?.location || "--"}</dd>
+              </div>
+              <div>
+                <dt>Momento</dt>
+                <dd>{activeScene?.time || "--"}</dd>
+              </div>
+              <div>
+                <dt>Personajes</dt>
+                <dd>{activeScene?.characters?.join(", ") || "--"}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <PanelHeader title={copy.review} number="05" compact />
+          <div className="review-list">
+            {issues.length === 0 ? (
+              <div className="review-ok">
+                <Check size={16} />
+                {copy.noIssues}
+              </div>
+            ) : (
+              issues.slice(0, 5).map((issue) => (
+                <div className="review-item" key={issue.id}>
+                  {issue.text}
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="help-note">
+            <strong>Enter</strong> crea el siguiente bloque lógico. <strong>Tab</strong>{" "}
+            cambia el tipo del bloque activo.
+          </div>
+        </aside>
+      </section>
+
+      <footer className="bottombar">
+        <div className="bottom-group">
+          <button
+            className="bottom-control"
+            onClick={() =>
+              patchDocument((current) => ({
+                ...current,
+                language: current.language === "es" ? "en" : "es",
+              }))
+            }
+          >
+            <Languages size={15} />
+            {copy.language}
+          </button>
+          <button className="bottom-control">
+            <FileText size={15} />
+            {copy.mode}
+          </button>
+        </div>
+        <div className="bottom-center">
+          <span>{doc.blocks.length} bloques</span>
+          <span>{scenes.length} escenas</span>
+          <span>{pageCount} pag.</span>
+          <span>{pageCount} min aprox.</span>
+        </div>
+        <div className="bottom-group">
+          <span className="scale-note">Formato cine estándar</span>
+          <ChevronDown size={15} />
+        </div>
+      </footer>
+    </main>
+  );
+}
+
+function PanelHeader({ title, shortTitle, number, compact = false, collapsed = false, onToggle }) {
+  const className = `${compact ? "panel-header compact" : "panel-header"} ${onToggle ? "toggle-panel-header" : ""} ${collapsed ? "collapsed" : ""}`;
+  const content = (
+    <>
+      <h2>{collapsed ? shortTitle || title : title}</h2>
+      <span className="panel-header-meta">
+        {number}
+        {onToggle && <ChevronDown className="panel-header-chevron" size={14} />}
+      </span>
+    </>
+  );
+
+  if (onToggle) {
+    return (
+      <button
+        type="button"
+        className={className}
+        aria-expanded={!collapsed}
+        onClick={onToggle}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <div className={className}>
+      {content}
+    </div>
+  );
+}
+
+function ScreenplayBlock({
+  block,
+  label,
+  active,
+  sceneBreak,
+  setRef,
+}) {
+  return (
+    <div className={`block-shell ${block.type} ${active ? "active" : ""} ${sceneBreak ? "scene-break" : ""}`}>
+      <span className="block-label" contentEditable={false}>
+        {label}
+      </span>
+      <div
+        ref={setRef}
+        className="screenplay-block"
+        data-block-id={block.id}
+      >
+        {block.text}
+      </div>
+    </div>
+  );
+}
+
+function focusEditableNode(node, placement) {
+  const editorNode = node.closest(".page-editor") || node;
+  editorNode.focus();
+  const selection = window.getSelection();
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  if (typeof placement === "number") {
+    setRangeAtTextOffset(range, node, placement);
+  } else {
+    range.collapse(placement === "start");
+  }
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function getCaretOffset(node) {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return 0;
+  const range = selection.getRangeAt(0);
+  if (!node.contains(range.startContainer)) return 0;
+  const preCaretRange = range.cloneRange();
+  preCaretRange.selectNodeContents(node);
+  preCaretRange.setEnd(range.startContainer, range.startOffset);
+  return preCaretRange.toString().length;
+}
+
+function hasTextSelectionInside(node) {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return false;
+  const range = selection.getRangeAt(0);
+  return node.contains(range.startContainer) || node.contains(range.endContainer);
+}
+
+function getSelectedBlockNode(editorNode) {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return null;
+  const node = selection.focusNode || selection.anchorNode;
+  return getClosestBlockNode(node, editorNode);
+}
+
+function getEditorSelection(editorNode) {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+
+  const anchorBlockNode = getClosestBlockNode(selection.anchorNode, editorNode);
+  const focusBlockNode = getClosestBlockNode(selection.focusNode, editorNode);
+  if (!anchorBlockNode || !focusBlockNode) return null;
+
+  const anchorOffset = getTextOffsetForPoint(anchorBlockNode, selection.anchorNode, selection.anchorOffset);
+  const focusOffset = getTextOffsetForPoint(focusBlockNode, selection.focusNode, selection.focusOffset);
+  const anchorComesFirst = isSelectionAnchorBeforeFocus(selection);
+
+  return {
+    startBlockNode: anchorComesFirst ? anchorBlockNode : focusBlockNode,
+    endBlockNode: anchorComesFirst ? focusBlockNode : anchorBlockNode,
+    startOffset: anchorComesFirst ? anchorOffset : focusOffset,
+    endOffset: anchorComesFirst ? focusOffset : anchorOffset,
+  };
+}
+
+function getClosestBlockNode(node, editorNode) {
+  if (!node) return null;
+  const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  const blockNode = element?.closest?.(".screenplay-block[data-block-id]");
+  return blockNode && editorNode.contains(blockNode) ? blockNode : null;
+}
+
+function getTextOffsetForPoint(blockNode, container, offset) {
+  if (!blockNode.contains(container)) return 0;
+  const range = document.createRange();
+  range.selectNodeContents(blockNode);
+  range.setEnd(container, offset);
+  return range.toString().length;
+}
+
+function isSelectionAnchorBeforeFocus(selection) {
+  const anchorRange = document.createRange();
+  anchorRange.setStart(selection.anchorNode, selection.anchorOffset);
+  anchorRange.collapse(true);
+  const focusRange = document.createRange();
+  focusRange.setStart(selection.focusNode, selection.focusOffset);
+  focusRange.collapse(true);
+  return anchorRange.compareBoundaryPoints(Range.START_TO_START, focusRange) <= 0;
+}
+
+function placeCaretFromPoint(event) {
+  const target = document.elementFromPoint(event.clientX, event.clientY);
+  const blockNode = target?.closest?.(".screenplay-block[data-block-id]");
+  if (!blockNode) return;
+
+  const range =
+    document.caretRangeFromPoint?.(event.clientX, event.clientY) ||
+    getCaretRangeFromPosition(event.clientX, event.clientY);
+  if (!range || !blockNode.contains(range.startContainer)) {
+    focusEditableNode(blockNode, "end");
+    return;
+  }
+
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function getCaretRangeFromPosition(x, y) {
+  const position = document.caretPositionFromPoint?.(x, y);
+  if (!position) return null;
+  const range = document.createRange();
+  range.setStart(position.offsetNode, position.offset);
+  range.collapse(true);
+  return range;
+}
+
+function getTextLength(node) {
+  return node.innerText.replace(/\n$/, "").length;
+}
+
+function isCaretAtStart(node) {
+  return getCaretOffset(node) === 0;
+}
+
+function isCaretAtEnd(node) {
+  return getCaretOffset(node) >= getTextLength(node);
+}
+
+function isCaretOnFirstLine(node) {
+  return isCaretAtStart(node) || getCaretOffset(node) <= firstLineLength(node);
+}
+
+function isCaretOnLastLine(node) {
+  const offset = getCaretOffset(node);
+  const text = node.innerText.replace(/\n$/, "");
+  const lastBreak = text.lastIndexOf("\n");
+  return isCaretAtEnd(node) || offset > lastBreak;
+}
+
+function firstLineLength(node) {
+  const text = node.innerText.replace(/\n$/, "");
+  const firstBreak = text.indexOf("\n");
+  return firstBreak === -1 ? text.length : firstBreak;
+}
+
+function buildScenePageMap(pages) {
+  const map = new Map();
+  pages.forEach((page, pageIndex) => {
+    page.forEach((block) => {
+      if (block.type === "scene-heading") {
+        map.set(block.id, pageIndex + 1);
+      }
+    });
+  });
+  return map;
+}
+
+function setRangeAtTextOffset(range, node, offset) {
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  let remaining = Math.max(0, offset);
+  let current = walker.nextNode();
+
+  while (current) {
+    if (remaining <= current.textContent.length) {
+      range.setStart(current, remaining);
+      range.collapse(true);
+      return;
+    }
+    remaining -= current.textContent.length;
+    current = walker.nextNode();
+  }
+
+  range.selectNodeContents(node);
+  range.collapse(false);
+}
+
+function splitTextAt(text, offset) {
+  return [text.slice(0, offset), text.slice(offset)];
+}
+
+function canMergeBlocks(left, right) {
+  if (!left || !right) return false;
+  return left.type === right.type && ["action", "dialogue", "parenthetical"].includes(left.type);
+}
+
+function joinBlockText(leftText, rightText) {
+  const left = String(leftText || "").trimEnd();
+  const right = String(rightText || "").trimStart();
+  if (!left) return right;
+  if (!right) return left;
+  return `${left} ${right}`;
+}
+
+function createDocSnapshot(doc) {
+  return {
+    title: doc.title,
+    language: doc.language,
+    activeId: doc.activeId,
+    blocks: doc.blocks.map((block) => ({ ...block })),
+  };
+}
+
+function hasMeaningfulDocumentChange(current, next) {
+  if (current.title !== next.title || current.language !== next.language) return true;
+  if (current.blocks.length !== next.blocks.length) return true;
+  return current.blocks.some((block, index) => {
+    const nextBlock = next.blocks[index];
+    return (
+      !nextBlock ||
+      block.id !== nextBlock.id ||
+      block.type !== nextBlock.type ||
+      block.text !== nextBlock.text
+    );
+  });
+}
+
+function clampNumber(value, min, max, fallback) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(Math.max(number, min), max);
+}
+
+export default App;

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.vite/
+.vite-temp/
+
+.chrome-qa/
+.chromium-qa/
+.edge-qa/
+
+.DS_Store
+Thumbs.db
+
+# Referencias de diseño pesadas (imágenes y logos), fuera del repositorio.
+MORDISQUITO STUDIO/00_DISEÑO_ Referencias/
