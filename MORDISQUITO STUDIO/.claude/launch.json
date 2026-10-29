@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "lanzador", "runtimeExecutable": "node", "runtimeArgs": ["launcher/serve.js"], "port": 4300 }
+  ]
+}

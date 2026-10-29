@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MORDISQUITO STUDIO</title>
+  <link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+  <header class="top">
+    <h1>MORDISQUITO STUDIO</h1>
+    <div class="actions">
+      <button id="new-project" class="primary">Nuevo proyecto</button>
+      <label class="ghost">Abrir archivo<input id="import-file" type="file" accept=".json,application/json" hidden></label>
+    </div>
+  </header>
+
+  <main>
+    <section id="projects-view">
+      <h2>Tus proyectos</h2>
+      <p id="empty" class="muted" hidden>Aún no hay proyectos. Crea uno o abre un archivo exportado desde TRAMA o SET.</p>
+      <ul id="projects" class="cards"></ul>
+    </section>
+
+    <section id="project-view" hidden>
+      <button id="back" class="link">← Proyectos</button>
+      <h2><input id="title" class="title-input" placeholder="Sin título" aria-label="Título del proyecto"></h2>
+      <p id="summary" class="muted"></p>
+      <ul id="doors" class="doors"></ul>
+      <div class="actions">
+        <button id="export" class="ghost">Exportar archivo</button>
+        <button id="delete" class="danger">Borrar proyecto</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="launcher.js"></script>
+</body>
+</html>

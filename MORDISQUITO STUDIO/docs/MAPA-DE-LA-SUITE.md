@@ -1,0 +1,74 @@
+# Mapa de la suite MORDISQUITO STUDIO
+
+Estado a 29-10-2026, según el código del repositorio (no según los planes).
+
+## La idea en una frase
+
+Un proyecto en el centro, varias puertas. Hay un solo archivo de proyecto (contrato común
+v2, `core/shared-data/studioProject.js`). Cada app es una puerta a ese proyecto: puede
+abrirse sola, y por debajo crea un proyecto sencillo con el mismo formato.
+
+## Los módulos
+
+| Módulo | Qué hace | Estado real | Qué datos posee (OWNERSHIP v2) |
+| --- | --- | --- | --- |
+| **TRAMA** | Escribir guion en formato profesional | Funciona (v0.1.0). Exporta el proyecto v2 desde el botón «Studio» (`src/studioExport.js`) | Secuencias, escenas, personajes, localizaciones, episodios; el guion en `modules.TRAMA` |
+| **SET** | Plantas de cámara por escena, con PDF | La más avanzada (v0.2.0-beta.1, con pruebas). Usa el v2: escenarios con varias escenas, escenas provisionales sin guion | Planos (`shots`); escenarios dibujados y plantas en `modules.SET` |
+| **ORDEN** | Plan de rodaje (días y orden) | Solo carpeta con README | Días y orden de rodaje en `modules.ORDEN` (ya previsto en el contrato; tiene `scenesByLocation` listo) |
+| **CORTE** | Desglose de guion (qué hace falta en cada escena) | Solo carpeta con README | Aún sin definir en el contrato |
+| **RACCORD** | Continuidad entre planos y escenas | Solo carpeta con README | Aún sin definir |
+| **MOTOR** | Plan de producción | Solo carpeta con README | Aún sin definir |
+| **FONDO** | Financiación y presupuesto | Solo carpeta con README | Aún sin definir |
+| **ENCUADRE** | Composición visual y paletas | Solo carpeta con README | Aún sin definir |
+
+Otras piezas:
+
+- **core/**: el contrato v2 con sus pruebas (`npm test` en `core/`, todas pasan). Las
+  carpetas `project/`, `scenes/`, `characters/`, `locations/`, `assets/` son solo README.
+- **design-system/**: solo README (colores, tipografía, iconos, componentes vacíos).
+- **web_mordisquito_studio/**: una página web estática (`index.html`).
+- **BIBLIA** (fichas de personaje) aparece en el contrato como dueña de `modules.BIBLIA`,
+  pero no tiene carpeta en `modules/`. Hay que decidir si es un módulo propio o parte de TRAMA.
+
+## Cómo se conectan
+
+```text
+                 ┌──────────── proyecto v2 (un archivo) ────────────┐
+TRAMA ──escribe──▶ secuencias · escenas · personajes · localizaciones │
+SET   ──escribe──▶ planos · modules.SET (escenarios y plantas)        │
+ORDEN ──escribe──▶ modules.ORDEN (días, orden de rodaje)              │
+CORTE ──escribe──▶ desglose por escena (por definir)                  │
+RACCORD ─escribe─▶ notas de continuidad por plano/escena (por definir)│
+MOTOR / FONDO ───▶ producción y presupuesto (por definir)             │
+                 └───────────────────────────────────────────────────┘
+        Todas leen lo de las demás; cada una solo escribe lo suyo.
+```
+
+Reglas que ya cumple el contrato: ids estables que no cambian al renombrar; cada dato
+tiene un dueño; una app que no es dueña solo crea datos «provisionales» (p. ej. SET sin
+guion), y el dueño los adopta después; lo que desaparece se marca, no se borra.
+
+## Huecos detectados
+
+1. Aún no hay forma de pasar el proyecto de una app a otra salvo exportar/importar el JSON
+   a mano. Falta el **lanzador** (ver abajo) o, como mínimo, que SET importe el JSON de TRAMA.
+2. `docs/architecture.md` y `docs/modules.md` están desfasados (hablan de placeholders sin
+   el contrato v2 al detalle). Este mapa los sustituye como referencia general.
+3. BIBLIA sin carpeta (ver arriba).
+4. El design-system está vacío: cada app tiene hoy su propio estilo.
+
+## Orden de desarrollo recomendado
+
+1. **Cerrar el puente TRAMA → SET**: que SET abra un proyecto v2 exportado por TRAMA.
+   Es lo que demuestra que la suite existe. (Chat de SET + chat de TRAMA.)
+2. **Lanzador mínimo**: pantalla de proyectos que abre TRAMA y SET sobre el mismo proyecto.
+   (Este chat central.)
+3. **ORDEN**: el contrato ya lo prevé y tiene `scenesByLocation`; es el siguiente paso
+   natural para un rodaje real.
+4. **CORTE**: el desglose alimenta a ORDEN y MOTOR.
+5. **RACCORD**: se apoya en los planos de SET.
+6. **MOTOR y FONDO**: producción y presupuesto, cuando haya desglose y plan de rodaje.
+7. **ENCUADRE**: independiente; puede hacerse cuando apetezca.
+
+Antes de empezar cada app nueva: añadir sus datos a la tabla OWNERSHIP del contrato
+(este chat) y luego abrirle su propio chat.
