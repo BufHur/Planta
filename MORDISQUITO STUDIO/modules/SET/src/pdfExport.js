@@ -3,6 +3,8 @@
 // La medición del texto se inyecta para poder usar el lienzo del navegador o, en las
 // pruebas, una aproximación.
 
+import { heightAngleStrokes } from "./equipment.js";
+
 export const PAGE = { width: 841.89, height: 595.28, margin: 34 };
 const INK = [0.067, 0.067, 0.067];
 const STONE = [0.435, 0.435, 0.435];
@@ -64,7 +66,7 @@ const SHOT_COLUMNS = [
   { key: "optics", label: "Óptica", width: 116 },
   { key: "inFrame", label: "En cuadro", width: 118 },
   { key: "size", label: "Tamaño", width: 96 },
-  { key: "cameraAngle", label: "Angulación", width: 72 },
+  { key: "cameraAngle", label: "Angulación", width: 88 },
   { key: "movement", label: "Movimiento", width: 76 },
   { key: "description", label: "Descripción", width: 0 },
 ];
@@ -76,7 +78,7 @@ function shotCells(row) {
     optics: [{ text: `${row.focal} mm` }, { text: `${row.angle}° · ${row.sensor}`, size: 7.5, color: STONE }],
     inFrame: [{ text: row.inFrame }, ...(row.axisWarning ? [{ text: row.axisWarning, bold: true, color: BITE }] : [])],
     size: [{ text: row.size || "—" }],
-    cameraAngle: [{ text: row.cameraAngle || "—" }],
+    cameraAngle: [{ text: row.cameraAngle || "—" }, ...(row.height ? [{ text: `Altura ${row.height.toLowerCase()}`, size: 7.5, color: STONE }] : [])],
     movement: [{ text: row.movement || "—" }],
     description: [{ text: row.description || "" }],
   };
@@ -141,12 +143,15 @@ export function buildPlanPdf({ title, details = "", exportedLabel = "", plan = n
     tableHeader(false);
     rows.forEach((row) => {
       const cells = shotCells(row);
+      // Símbolo de altura y angulación a la derecha de su celda: reserva sitio al texto.
+      const symbol = heightAngleStrokes(row.height, row.cameraAngle);
+      const symbolSpace = (key) => (key === "cameraAngle" && symbol.length ? 16 : 0);
       const laidOut = columns.map((column) => cells[column.key].flatMap((segment) => {
         const size = segment.size ?? 8.5;
-        return wrapText(segment.text, column.width - padding * 2, size, segment.bold, measure)
+        return wrapText(segment.text, column.width - padding * 2 - symbolSpace(column.key), size, segment.bold, measure)
           .map((value) => ({ value, size, bold: Boolean(segment.bold), fill: segment.color ?? INK }));
       }));
-      const rowHeight = Math.max(...laidOut.map((cellLines) => cellLines.reduce((sum, item) => sum + lineHeight(item.size), 0))) + padding * 2;
+      const rowHeight = Math.max(symbol.length ? 22 : 0, ...laidOut.map((cellLines) => cellLines.reduce((sum, item) => sum + lineHeight(item.size), 0))) + padding * 2;
       if (y - rowHeight < footerTop + 6) tableHeader(true);
       let x = M;
       laidOut.forEach((cellLines, index) => {
@@ -155,6 +160,11 @@ export function buildPlanPdf({ title, details = "", exportedLabel = "", plan = n
           cursor -= lineHeight(item.size);
           text(x + padding, cursor + item.size * 0.28, item.value, { size: item.size, bold: item.bold, fill: item.fill });
         });
+        if (columns[index].key === "cameraAngle" && symbol.length) {
+          const left = x + columns[index].width - padding - 12;
+          const top = y - padding - 1;
+          symbol.forEach(([x1, y1, x2, y2]) => line(left + x1 * 16, top - y1 * 16, left + x2 * 16, top - y2 * 16, { width: 0.7, stroke: INK }));
+        }
         x += columns[index].width;
       });
       y -= rowHeight;

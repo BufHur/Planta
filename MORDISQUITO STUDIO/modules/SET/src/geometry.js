@@ -1,3 +1,5 @@
+import { positionSamples } from "./positions.js";
+
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export function snapValue(value, gridSize = 20) {
@@ -232,6 +234,7 @@ export function buildWallRuns(walls) {
         id: wallIds.join(":"),
         d: closed ? `${d} Z` : d,
         wallIds,
+        walls: wallIds.map((id) => groupWalls.find((wall) => wall.id === id)),
         wallKind: first.wallKind,
         thickness: first.thickness,
         color: first.color,
@@ -242,6 +245,54 @@ export function buildWallRuns(walls) {
     }
   });
   return runs;
+}
+
+// Trama de los muros fijos: rayas a 45° respecto al propio muro (no a la pantalla),
+// recortadas a su grosor y a sus extremos, para que se vea igual en cualquier ángulo.
+export function wallHatchPath(walls, thickness, spacing = 12) {
+  const half = Math.max(0.5, thickness / 2 - 1);
+  const parts = [];
+  walls.forEach((drawn) => {
+    // Se recorre siempre en el mismo sentido (hacia la derecha, o hacia abajo si es
+    // vertical) para que la trama no cambie según hacia dónde se dibujó el muro.
+    const reversed = drawn.x2 - drawn.x1 < -1e-6 || (Math.abs(drawn.x2 - drawn.x1) <= 1e-6 && drawn.y2 < drawn.y1);
+    const wall = reversed ? { ...drawn, x1: drawn.x2, y1: drawn.y2, x2: drawn.x1, y2: drawn.y1 } : drawn;
+    const steps = 48;
+    const samples = [{ t: 0, s: 0 }];
+    let previous = quadraticPoint(wall, 0);
+    for (let index = 1; index <= steps; index += 1) {
+      const point = quadraticPoint(wall, index / steps);
+      samples.push({ t: index / steps, s: samples[index - 1].s + Math.hypot(point.x - previous.x, point.y - previous.y) });
+      previous = point;
+    }
+    const length = samples[steps].s;
+    if (length < 1) return;
+    const frameAt = (s) => {
+      const clamped = Math.min(length, Math.max(0, s));
+      const index = Math.max(1, samples.findIndex((sample) => sample.s >= clamped));
+      const a = samples[index - 1];
+      const b = samples[index];
+      const t = a.t + (b.t - a.t) * ((clamped - a.s) / ((b.s - a.s) || 1));
+      const point = quadraticPoint(wall, t);
+      let dx = 2 * (1 - t) * (wall.controlX - wall.x1) + 2 * t * (wall.x2 - wall.controlX);
+      let dy = 2 * (1 - t) * (wall.controlY - wall.y1) + 2 * t * (wall.y2 - wall.controlY);
+      if (Math.hypot(dx, dy) < 1e-6) { dx = wall.x2 - wall.x1; dy = wall.y2 - wall.y1; }
+      const size = Math.hypot(dx, dy) || 1;
+      return { point, nx: -dy / size, ny: dx / size };
+    };
+    const offsetPoint = (s, v) => {
+      const frame = frameAt(s);
+      return `${(frame.point.x + frame.nx * v).toFixed(2)} ${(frame.point.y + frame.ny * v).toFixed(2)}`;
+    };
+    const first = ((length % spacing) / 2) - Math.ceil(half / spacing) * spacing;
+    for (let center = first; center < length + half; center += spacing) {
+      const from = Math.max(-half, -center);
+      const to = Math.min(half, length - center);
+      if (to - from < 0.5) continue;
+      parts.push(`M ${offsetPoint(center + from, from)} L ${offsetPoint(center + to, to)}`);
+    }
+  });
+  return parts.join(" ");
 }
 
 export function quadraticPoint(wall, t) {
@@ -458,9 +509,27 @@ export function objectBounds(object) {
   };
 }
 
-export function contentBounds(objects, margin = 80) {
+// Puntos de las trayectorias visibles (personajes y cámaras), para que la exportación las incluya.
+export function trajectoryPoints(objects, timeline) {
+  const positioned = objects.flatMap((object) => object.visible !== false ? positionSamples(object).filter((_, index) => index % 4 === 0) : []);
+  return [...positioned, ...legacyTrajectoryPoints(objects, timeline)];
+}
+
+function legacyTrajectoryPoints(objects, timeline) {
+  return objects
+    .filter((object) => ["person", "camera"].includes(object.type) && object.visible !== false && object.showTrajectory !== false)
+    .flatMap((object) => [
+      ...(timeline?.tracks?.[object.id] ?? []).filter((frame) => Number.isFinite(frame.values?.x) && Number.isFinite(frame.values?.y)).map((frame) => ({ x: frame.values.x, y: frame.values.y })),
+      ...(object.movementMode === "path" ? object.positionPath?.points ?? [] : []),
+    ]);
+}
+
+export function contentBounds(objects, margin = 80, extraPoints = []) {
   if (!objects.length) return { minX: -400, minY: -300, maxX: 400, maxY: 300, width: 800, height: 600 };
-  const bounds = objects.map(objectBounds);
+  const bounds = [
+    ...objects.map(objectBounds),
+    ...extraPoints.map((point) => ({ minX: point.x - 30, minY: point.y - 30, maxX: point.x + 30, maxY: point.y + 30 })),
+  ];
   const minX = Math.min(...bounds.map((item) => item.minX)) - margin;
   const minY = Math.min(...bounds.map((item) => item.minY)) - margin;
   const maxX = Math.max(...bounds.map((item) => item.maxX)) + margin;
@@ -485,6 +554,7 @@ export function moveObject(object, dx, dy) {
     x: object.x + dx,
     y: object.y + dy,
     positionPath: translatePositionPath(object.positionPath, dx, dy),
+    ...(Array.isArray(object.positions) ? { positions: object.positions.map((position) => ({ ...position, x: position.x + dx, y: position.y + dy })) } : {}),
   };
 }
 

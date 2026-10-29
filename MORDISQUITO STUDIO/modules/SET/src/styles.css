@@ -906,15 +906,14 @@ button { border: 0; cursor: pointer; }
 .wall-appearance.is-selected { color: var(--mordisco); }
 .wall-object:active { cursor: grabbing; }
 .wall-hit { fill: none; stroke: transparent; pointer-events: stroke; }
-.wall-solid-outline, .wall-solid-hatch, .wall-mobile-outer, .wall-mobile-inner, .wall-end-cap {
+.wall-solid-outline, .wall-solid-fill, .wall-mobile-outer, .wall-mobile-inner, .wall-end-cap {
   fill: none; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 4; pointer-events: none;
 }
 .wall-end-cap { stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .wall-solid-outline { stroke: currentColor; }
-.wall-solid-hatch { shape-rendering: geometricPrecision; }
-.wall-hatch-background { fill: var(--papel-claro); }
+.wall-solid-fill { stroke: var(--papel-claro); }
 .wall-hatch-line, .wall-hatch-line-selected {
-  fill: none; stroke-width: 1; vector-effect: non-scaling-stroke;
+  fill: none; stroke-linecap: butt; pointer-events: none; stroke-width: 1; vector-effect: non-scaling-stroke;
 }
 .wall-hatch-line { stroke: #6f6f6f; }
 .wall-hatch-line-selected { stroke: var(--mordisco); }
@@ -1171,3 +1170,51 @@ button { border: 0; cursor: pointer; }
 .axis-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .axis-card-actions button { min-height: 26px; padding: 0 9px; color: var(--piedra); background: var(--papel-claro); border: 1px solid var(--linea); font-size: 11.5px; }
 .axis-card-actions button:hover { color: var(--mordisco); border-color: var(--mordisco); }
+
+/* Trayectorias, número de plano y símbolo de altura/angulación (convención de plantas). */
+.trajectory-line { fill: none; stroke: var(--trajectory-color, var(--tinta)); stroke-width: 1.8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.trajectory-person .trajectory-line { stroke-width: 1.6; }
+.trajectory-arrow { fill: var(--trajectory-color, var(--tinta)); stroke: none; }
+.trajectory-stop circle { fill: var(--papel-claro); stroke: var(--trajectory-color, var(--tinta)); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.trajectory-stop text { fill: var(--trajectory-color, var(--tinta)); font: 700 9px "Manrope", sans-serif; text-anchor: middle; dominant-baseline: middle; }
+.camera-shot-badge rect { fill: var(--papel-claro); stroke: var(--tinta); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.camera-shot-badge text { fill: var(--tinta); font: 700 11px "Manrope", sans-serif; text-anchor: middle; dominant-baseline: middle; }
+.camera-height-symbol path { fill: none; stroke: var(--tinta); stroke-width: 1.4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.height-angle-icon path { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.height-angle-readout { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; color: var(--piedra); font-size: 11.5px; }
+.height-angle-readout svg { color: var(--tinta); }
+.shot-angle-cell { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; align-items: center; }
+.shot-angle-cell select { grid-column: 1; }
+.shot-angle-cell .height-angle-icon { grid-column: 2; grid-row: 1 / span 2; color: var(--tinta); }
+.canvas-object .selection-halo { fill: rgba(139, 46, 35, 0.05); stroke: none; }
+.canvas-object .selection-halo.is-multiple { stroke: var(--mordisco); stroke-width: 1; stroke-opacity: 0.6; vector-effect: non-scaling-stroke; }
+.aim-handle { cursor: grab; }
+.aim-handle:active { cursor: grabbing; }
+.aim-handle .transform-hit-area { fill: transparent; stroke: none; }
+.aim-handle-dot { fill: var(--mordisco); stroke: var(--papel-claro); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.aim-handle:hover .aim-handle-dot { r: 7.5; }
+
+/* Posiciones numeradas de personajes y cámaras */
+.position-ghost { opacity: 0.45; cursor: grab; }
+.position-ghost:hover, .position-set.is-selected .position-ghost { opacity: 0.7; }
+.position-ghost:active { cursor: grabbing; }
+.position-number circle, .position-number rect { fill: var(--papel-claro); stroke: var(--object-color, #111111); stroke-width: 1.6; }
+.position-number text { fill: var(--object-color, #111111); font: 700 10px Manrope, sans-serif; text-anchor: middle; dominant-baseline: middle; }
+.position-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.position-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; font-size: 13px; }
+.position-list li button:first-of-type { margin-left: auto; }
+.position-list li button { border: 0; background: none; color: var(--piedra); font-size: 12px; cursor: pointer; text-decoration: underline; }
+.position-list li button:hover { color: var(--mordisco); }
+.position-badge { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1.6px solid var(--object-color, #111111); color: var(--object-color, #111111); font-size: 11px; font-weight: 700; }
+.add-position { width: 100%; justify-content: center; }
+
+/* Inspector en dos niveles: lo esencial arriba y el resto plegado */
+.more-details { border-bottom: 1px solid var(--linea); }
+.more-details > summary { padding: 14px 0; cursor: pointer; color: var(--piedra); font-size: 11.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; list-style: none; display: flex; align-items: center; gap: 8px; }
+.more-details > summary::-webkit-details-marker { display: none; }
+.more-details > summary::before { content: "+"; display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 50%; font-size: 12px; letter-spacing: 0; }
+.more-details[open] > summary::before { content: "−"; }
+.more-details > summary:hover { color: var(--mordisco); }
+.more-details > .property-section:last-child { border-bottom: 0; }
+.position-list li .position-corner-toggle { text-decoration: none; padding: 2px 7px; border: 1px solid var(--linea); border-radius: 10px; }
+.position-list li .position-corner-toggle.active { border-color: var(--mordisco); color: var(--mordisco); }

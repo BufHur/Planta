@@ -44,7 +44,12 @@ Base de `4px`, con controles compactos y separaciones de sección entre `16px` y
 - Lienzo marfil claro dominante sobre mesa de trabajo ligeramente más oscura.
 - Barra inferior de 54px para capas, cuadrícula, ajuste, herramientas, zoom y escala.
 - Objetos en tinta, selección roja con trazo fino y conos de cámara semitransparentes.
-- Estados de objetos: negro por defecto, rojo al activar y rojo sobre un recuadro
-  marfil rojizo con borde fino cuando permanecen seleccionados.
+- Estados de objetos: negro por defecto y rojo al activar o seleccionar. Cámaras y luces
+  seleccionadas no llevan recuadro: el icono rojo basta, con un halo circular marfil rojizo
+  que no gira (contorno fino solo en selección múltiple). Muebles, imágenes y formas
+  conservan el recuadro con borde fino porque muestra su tamaño y sus tiradores.
+- Alrededor de cada cámara solo van el cono, su nombre y el número de plano en un círculo
+  pegado a su esquina superior derecha, sin girar. El símbolo de altura y angulación (la «I»)
+  vive en el inspector, la lista de planos y el PDF; en la planta es opcional.
 - Dos cortes rojos usados solo como firma de marca y orientación.
 - Esquinas rectas o con radio mínimo.

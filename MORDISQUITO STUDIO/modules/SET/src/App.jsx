@@ -61,7 +61,7 @@ import {
   PanelsTopLeft,
 } from "lucide-react";
 import EditorCanvas, { viewportForContent } from "./EditorCanvas";
-import { alignAttachedOpenings, contentBounds, doorPlacementOnWall, orientTrackedCameras, splitWallAndOpenings, translatePositionPath, wallCenter, wallLength } from "./geometry";
+import { alignAttachedOpenings, contentBounds, trajectoryPoints, doorPlacementOnWall, orientTrackedCameras, splitWallAndOpenings, translatePositionPath, wallCenter, wallLength } from "./geometry";
 import mordisquitoSlashes from "./assets/mordisquito-slashes-red.png";
 import {
   EMPTY_VIEWPORT,
@@ -79,6 +79,7 @@ import { interpolateTimelineObjects, moveKeyframeChannel, removeKeyframes, rever
 import { prepareImportedImage, isImportableImageFile } from "./imageImport";
 import { prepareSvgForExport } from "./exportSvg";
 import { buildPlanPdf } from "./pdfExport";
+import { isCurvedTrajectory, nextPositionPoint, positionChain } from "./positions";
 import { axesReport, charactersInFrame, framingLabel, normalizeActionAxes } from "./framing";
 import {
   CAMERA_VARIANTS,
@@ -86,11 +87,13 @@ import {
   PROP_CATALOG,
   SENSOR_FORMATS,
   SHOT_ANGLES,
+  SHOT_HEIGHTS,
   SHOT_MOVEMENTS,
   SHOT_SIZES,
   fieldOfViewFromFocal,
   focalFromFieldOfView,
   fullFrameEquivalent,
+  heightAngleStrokes,
   shotListRows,
   variantOverrides,
 } from "./equipment";
@@ -434,6 +437,7 @@ function ExportSettingsDialog({ settings, onSettings, onClose }) {
           <label><input type="checkbox" checked={settings.showNames} onChange={(event) => choice("showNames", event.target.checked)} /><span>Mostrar nombres de los elementos</span></label>
           <label><input type="checkbox" checked={settings.showGrid} onChange={(event) => choice("showGrid", event.target.checked)} /><span>Mostrar cuadrícula</span></label>
           <label><input type="checkbox" checked={settings.includeShotList} onChange={(event) => choice("includeShotList", event.target.checked)} /><span>Incluir lista de planos en el PDF</span></label>
+          <label><input type="checkbox" checked={settings.showHeightSymbols} onChange={(event) => choice("showHeightSymbols", event.target.checked)} /><span>Mostrar altura y angulación junto a las cámaras (símbolo «I»)</span></label>
         </div>
         <footer><span>La transparencia solo se conserva en PNG.</span><button onClick={onClose}>Aplicar</button></footer>
       </section>
@@ -465,7 +469,7 @@ function ShotListDialog({ objects, actionAxes, onUpdate, onSelect, onExportPdf, 
                     <td><div className="shot-optics"><strong>{row.focal} mm</strong><small>{row.angle}° · {row.sensor}</small></div></td>
                     <td><div className="shot-framing"><span>{row.inFrame}</span>{row.axisWarning && <small className="shot-warning">{row.axisWarning}</small>}</div></td>
                     <td><select value={row.size} aria-label={`Tamaño de plano de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotSize: event.target.value })}><option value="">—</option>{SHOT_SIZES.map((size) => <option key={size}>{size}</option>)}</select></td>
-                    <td><select value={row.cameraAngle} aria-label={`Angulación de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotAngle: event.target.value })}><option value="">—</option>{SHOT_ANGLES.map((angle) => <option key={angle}>{angle}</option>)}</select></td>
+                    <td><div className="shot-angle-cell"><select value={row.cameraAngle} aria-label={`Angulación de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotAngle: event.target.value })}><option value="">—</option>{SHOT_ANGLES.map((angle) => <option key={angle}>{angle}</option>)}</select><select value={row.height} aria-label={`Altura de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotHeight: event.target.value })}><option value="">Altura —</option>{SHOT_HEIGHTS.map((height) => <option key={height} value={height}>Altura {height.toLowerCase()}</option>)}</select><HeightAngleIcon height={row.height} angle={row.cameraAngle} /></div></td>
                     <td><select value={row.movement} aria-label={`Movimiento de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotMovement: event.target.value })}><option value="">—</option>{SHOT_MOVEMENTS.map((movement) => <option key={movement}>{movement}</option>)}</select></td>
                     <td><textarea rows="2" value={row.description} placeholder="Acción, diálogo, intención…" aria-label={`Descripción de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotDescription: event.target.value })} /></td>
                   </tr>
@@ -1171,6 +1175,17 @@ function NumberField({ label, value, suffix, step = 1, min, max, onChange }) {
   );
 }
 
+// Símbolo de altura y angulación (la «I» con el ojo de la cámara).
+function HeightAngleIcon({ height, angle, size = 22 }) {
+  const strokes = heightAngleStrokes(height, angle);
+  if (!strokes.length) return null;
+  return (
+    <svg className="height-angle-icon" width={size * 0.8} height={size} viewBox="-0.05 -0.05 0.85 1.1" aria-label={`Altura ${height || "normal"}, angulación ${angle || "normal"}`}>
+      <path d={strokes.map(([x1, y1, x2, y2]) => `M ${x1} ${y1} L ${x2} ${y2}`).join(" ")} />
+    </svg>
+  );
+}
+
 function SelectField({ label, value, options, onChange }) {
   return (
     <label className="field full">
@@ -1230,6 +1245,7 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
   const wallMidpoint = object?.type === "wall" ? wallCenter(object) : null;
   const canUseTrajectory = ["camera", "person"].includes(object?.type);
   const movementMode = object?.movementMode ?? (object?.positionPath ? "path" : "fixed");
+  const positions = canUseTrajectory ? positionChain(object) : [];
   const cameraTargets = object?.type === "camera"
     ? objects.filter((target) => target.id !== object.id && target.type !== "wall" && (target.visible !== false || target.id === object.trackingTargetId))
     : [];
@@ -1261,215 +1277,84 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
           <section className="property-section">
             <h3>Identificación</h3>
             <label className="field full"><span>Nombre</span><div><input value={object.name} onChange={(event) => onUpdate({ name: event.target.value, label: event.target.value })} /></div></label>
-            {object.type !== "wall" && (
+            {object.type === "person" && (
               <label className="color-field"><span>Color</span><input type="color" value={object.color} onChange={(event) => onUpdate({ color: event.target.value })} /><code>{object.color}</code></label>
             )}
-            <ToggleField label="Bloquear elemento" checked={object.locked} onChange={(locked) => onUpdate({ locked })} />
           </section>
 
-          {object.type === "wall" ? (
-            <>
-              <section className="property-section">
-                <h3>Geometría métrica</h3>
+          {object.type === "wall" && (
+            <section className="property-section">
+              <h3>Muro</h3>
                 <div className="metric-readout"><span>Longitud aproximada</span><strong>{(wallLength(object) / 100).toFixed(2)} m</strong></div>
-                <div className="field-grid">
+              <div className="field-grid">
                   <NumberField label="Grosor" value={object.thickness} suffix="cm" min={1} onChange={(thickness) => onUpdate({ thickness: Math.max(1, thickness) })} />
-                  <NumberField label="Centro X" value={Math.round(wallMidpoint.x)} suffix="cm" onChange={(x) => {
-                    const dx = x - wallMidpoint.x;
-                    onUpdate({ x1: object.x1 + dx, x2: object.x2 + dx, controlX: object.controlX + dx });
-                  }} />
-                  <NumberField label="Inicio X" value={Math.round(object.x1)} suffix="cm" onChange={(x1) => onUpdate({ x1 })} />
-                  <NumberField label="Inicio Y" value={Math.round(object.y1)} suffix="cm" onChange={(y1) => onUpdate({ y1 })} />
-                  <NumberField label="Final X" value={Math.round(object.x2)} suffix="cm" onChange={(x2) => onUpdate({ x2 })} />
-                  <NumberField label="Final Y" value={Math.round(object.y2)} suffix="cm" onChange={(y2) => onUpdate({ y2 })} />
-                  <NumberField label="Curva X" value={Math.round(object.controlX)} suffix="cm" onChange={(controlX) => onUpdate({ controlX })} />
-                  <NumberField label="Curva Y" value={Math.round(object.controlY)} suffix="cm" onChange={(controlY) => onUpdate({ controlY })} />
-                </div>
-              </section>
-              <section className="property-section">
-                <h3>Tipo de muro</h3>
+              </div>
                 <div className="segmented-control">
                   <button className={object.wallKind === "fixed" ? "active" : ""} onClick={() => onUpdate({ wallKind: "fixed" })}>Fijo</button>
                   <button className={object.wallKind === "mobile" ? "active" : ""} onClick={() => onUpdate({ wallKind: "mobile" })}>Móvil</button>
                 </div>
-              </section>
-            </>
-          ) : (
-            <section className="property-section">
-              <h3>Transformación</h3>
-              <div className="field-grid">
-                <NumberField label="Posición X" value={Math.round(object.x)} suffix="cm" onChange={(x) => onUpdate({ x })} />
-                <NumberField label="Posición Y" value={Math.round(object.y)} suffix="cm" onChange={(y) => onUpdate({ y })} />
-                <NumberField label="Rotación" value={Math.round(object.rotation)} suffix="°" onChange={(rotation) => onUpdate({ rotation })} />
-                {["shape", "drawing", "text"].includes(object.type) && <>
-                  <NumberField label="Ancho" value={Math.round(object.width)} suffix="cm" min={10} onChange={(width) => onUpdate({ width: Math.max(10, width) })} />
-                  <NumberField label="Alto" value={Math.round(object.height)} suffix="cm" min={10} onChange={(height) => onUpdate({ height: Math.max(10, height) })} />
-                </>}
-              </div>
             </section>
           )}
 
           {object.type === "camera" && (
-            <>
-              <section className="property-section">
-                <h3>Equipo y óptica</h3>
-                <SelectField label="Tipo de cámara" value={object.cameraSubtype ?? ""} options={CAMERA_VARIANTS.map((variant) => [variant.id ?? "", variant.label])} onChange={(value) => onUpdate({ cameraSubtype: value || null })} />
-                <SelectField
-                  label="Sensor"
-                  value={String(object.cameraSensorWidth ?? 36)}
-                  options={[
-                    ...SENSOR_FORMATS.map((format) => [String(format.width), format.label]),
-                    ...(SENSOR_FORMATS.some((format) => format.width === object.cameraSensorWidth) ? [] : [[String(object.cameraSensorWidth ?? 36), `${object.cameraSensorWidth} mm`]]),
-                  ]}
-                  onChange={(value) => {
-                    // Cambiar de sensor conserva la focal, por lo que el ángulo de visión cambia.
-                    const focal = focalFromFieldOfView(object.fieldOfViewAngle, object.cameraSensorWidth);
-                    const cameraSensorWidth = Number(value);
-                    onUpdate({ cameraSensorWidth, fieldOfViewAngle: fieldOfViewFromFocal(focal, cameraSensorWidth) });
-                  }}
-                />
-                <div className="field-grid">
+            <section className="property-section">
+              <h3>Plano</h3>
+                <label className="field full"><span>Número de plano</span><div><input value={object.shotNumber ?? ""} placeholder="p. ej. 12A" onChange={(event) => onUpdate({ shotNumber: event.target.value })} /></div></label>
+                <SelectField label="Tamaño de plano" value={object.shotSize ?? ""} options={[["", "Sin definir"], ...SHOT_SIZES.map((size) => [size, size])]} onChange={(shotSize) => onUpdate({ shotSize })} />
+              <div className="field-grid">
                   <FocalField
                     value={focalFromFieldOfView(object.fieldOfViewAngle, object.cameraSensorWidth)}
                     onChange={(focal) => onUpdate({ fieldOfViewAngle: fieldOfViewFromFocal(focal, object.cameraSensorWidth) })}
                   />
-                  <NumberField label="Ángulo" value={Math.round((object.fieldOfViewAngle ?? 54) * 10) / 10} suffix="°" step={0.1} min={1} max={170} onChange={(fieldOfViewAngle) => onUpdate({ fieldOfViewAngle: Math.min(170, Math.max(1, fieldOfViewAngle)) })} />
-                </div>
-                <div className="metric-readout">
-                  <span>Equivalente Full Frame</span>
-                  <strong>{Math.round(fullFrameEquivalent(focalFromFieldOfView(object.fieldOfViewAngle, object.cameraSensorWidth), object.cameraSensorWidth))} mm</strong>
-                </div>
-              </section>
-              <section className="property-section">
-                <h3>Cono de visión</h3>
-                <ToggleField label="Mostrar cono" checked={object.fieldOfViewVisible} onChange={(fieldOfViewVisible) => onUpdate({ fieldOfViewVisible })} />
-                <NumberField label="Distancia" value={object.fieldOfViewDistance} suffix="cm" min={40} onChange={(fieldOfViewDistance) => onUpdate({ fieldOfViewDistance })} />
-              </section>
-              <section className="property-section">
-                <h3>Plano</h3>
-                <div className="framing-readout"><span>En cuadro</span><strong>{framingLabel(framed)}</strong></div>
-                {!!axes.axes.length && (
-                  <SelectField
-                    label="Eje de referencia"
-                    value={axes.axes.some((axis) => axis.id === object.axisId) || object.axisId === "none" ? object.axisId : ""}
-                    options={[["", "Automático (según quién está en cuadro)"], ...axes.axes.map((axis) => [axis.id, `${axis.label} · ${axis.geometry.nameA} — ${axis.geometry.nameB}`]), ["none", "No comprobar"]]}
-                    onChange={(value) => onUpdate({ axisId: value || null })}
-                  />
-                )}
-                {cameraChecks.map((check) => (
-                  <div key={check.axisId} className={`framing-readout ${check.jumps ? "is-warning" : ""}`}>
-                    <span>{check.label} · {check.names}</span>
-                    {check.tie && <span>Empate de cámaras: el lado de este eje es provisional</span>}
-                    <strong>{check.side === 0 ? "Sobre el eje" : check.jumps ? `Salta el eje: está en el lado ${sideName(check.side)}; el lado de cámara es el ${sideName(check.axisSide)}` : `Respeta el eje (lado ${sideName(check.axisSide)})`}</strong>
-                  </div>
-                ))}
-                {!!axes.axes.length && !cameraChecks.length && (
-                  <p className="property-hint">{object.axisId === "none" ? "Esta cámara no se compara con ningún eje." : "No tiene en cuadro a personajes con eje, así que no se comprueba."}</p>
-                )}
-                <label className="field full"><span>Número de plano</span><div><input value={object.shotNumber ?? ""} placeholder="p. ej. 12A" onChange={(event) => onUpdate({ shotNumber: event.target.value })} /></div></label>
-                <SelectField label="Tamaño de plano" value={object.shotSize ?? ""} options={[["", "Sin definir"], ...SHOT_SIZES.map((size) => [size, size])]} onChange={(shotSize) => onUpdate({ shotSize })} />
-                <div className="field-grid">
-                  <SelectField label="Angulación" value={object.shotAngle ?? ""} options={[["", "—"], ...SHOT_ANGLES.map((angle) => [angle, angle])]} onChange={(shotAngle) => onUpdate({ shotAngle })} />
-                  <SelectField label="Movimiento" value={object.shotMovement ?? ""} options={[["", "—"], ...SHOT_MOVEMENTS.map((movement) => [movement, movement])]} onChange={(shotMovement) => onUpdate({ shotMovement })} />
-                </div>
+              </div>
                 <label className="field full"><span>Descripción</span><div><textarea rows="3" value={object.shotDescription ?? ""} placeholder="Qué se ve, acción, diálogo…" onChange={(event) => onUpdate({ shotDescription: event.target.value })} /></div></label>
-                <p className="property-hint">Estos datos forman la lista de planos, que se incluye al exportar en PDF.</p>
-              </section>
-              <section className="property-section">
-                <h3>Encuadre</h3>
-                <label className="field full">
-                  <span>Objetivo vinculado</span>
-                  <div>
-                    <select value={linkedTarget ? object.trackingTargetId : ""} onChange={(event) => onUpdate({ trackingTargetId: event.target.value || null })}>
-                      <option value="">Sin vincular</option>
-                      {cameraTargets.map((target) => (
-                        <option key={target.id} value={target.id}>{target.name}{target.visible === false ? " (oculto)" : ""}</option>
-                      ))}
-                    </select>
-                  </div>
-                </label>
-              </section>
-            </>
+                <div className="framing-readout"><span>En cuadro</span><strong>{framingLabel(framed)}</strong></div>
+              {cameraChecks.filter((check) => check.jumps).map((check) => (
+                <div key={check.axisId} className="framing-readout is-warning">
+                  <span>{check.label} · {check.names}</span>
+                  <strong>Salta el eje: esta cámara está al otro lado de la línea de acción.</strong>
+                </div>
+              ))}
+            </section>
           )}
           {canUseTrajectory && (
             <section className="property-section">
-              <h3>Movimiento</h3>
-              <label className="field full">
-                <span>{object.type === "camera" ? "Movimiento de cámara" : "Movimiento"}</span>
-                <div>
-                  <select value={movementMode} onChange={(event) => {
-                    const next = event.target.value;
-                    onUpdate(next === "path"
-                      ? { movementMode: "path", showTrajectory: true }
-                      : { movementMode: "fixed", showTrajectory: false, positionPath: null });
-                  }}>
-                    <option value="fixed">Fija</option>
-                    <option value="path">Con trayectoria</option>
-                  </select>
-                </div>
-              </label>
-              {movementMode === "path" && (
-                <>
-                  <ToggleField label="Mostrar trayectoria" checked={object.showTrajectory !== false} onChange={(showTrajectory) => onUpdate({ showTrajectory })} />
-                  <p className="property-hint">Las trayectorias existentes se conservan. Los nuevos recorridos se crearán desde un trazado vectorial de Dibujo.</p>
-                </>
+              <h3>Posiciones</h3>
+              {positions.length > 0 ? (
+                <ol className="position-list">
+                  {positions.map((position, index) => (
+                    <li key={position.id ?? "base"}>
+                      <span className="position-badge" style={{ "--object-color": object.color || "#111111" }}>{index + 1}</span>
+                      <span>{index === 0 ? "Posición inicial" : `Posición ${index + 1}`}</span>
+                      {isCurvedTrajectory(object) && index > 0 && index < positions.length - 1 && (
+                        <button
+                          type="button"
+                          className={`position-corner-toggle ${position.corner ? "active" : ""}`}
+                          aria-pressed={position.corner}
+                          title={position.corner ? "Gira en seco en esta posición. Pulsa para pasar en curva." : "Pasa en curva por esta posición. Pulsa para girar en seco (esquina)."}
+                          onClick={() => onUpdate({ positions: object.positions.map((item) => item.id === position.id ? { ...item, corner: !item.corner } : item) })}
+                        >{position.corner ? "Esquina" : "Curva"}</button>
+                      )}
+                      {index > 0 && <button type="button" onClick={() => onUpdate({ positions: object.positions.filter((item) => item.id !== position.id) })}>Quitar</button>}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="property-hint">{object.type === "person"
+                  ? "Si el personaje se desplaza, añade sus posiciones: se numeran y se unen con su trayectoria."
+                  : "Para un travelling, añade la posición final de la cámara: se une con una línea continua."}</p>
               )}
-            </section>
-          )}
-          {object.type === "person" && (
-            <section className="property-section">
-              <h3>Dirección y acción</h3>
-              <ToggleField label="Mostrar mirada" checked={object.lookDirectionVisible} onChange={(lookDirectionVisible) => onUpdate({ lookDirectionVisible })} />
-              <ToggleField label="Mostrar movimiento" checked={object.movementArrowVisible} onChange={(movementArrowVisible) => onUpdate({ movementArrowVisible })} />
-              <label className="field full"><span>Acción</span><div><input value={object.actionText} onChange={(event) => onUpdate({ actionText: event.target.value })} /></div></label>
-            </section>
-          )}
-          {object.type === "person" && (
-            <section className="property-section">
-              <h3>Ejes de acción</h3>
-              {!!personAxes.length && (
-                <div className="axis-list">
-                  {personAxes.map((axis) => {
-                    const report = axes.axes.find((entry) => entry.id === axis.id);
-                    const partner = objects.find((person) => person.id === (axis.personAId === object.id ? axis.personBId : axis.personAId));
-                    const jumping = report?.cameras.filter((camera) => camera.jumps) ?? [];
-                    const update = (patch) => onActionAxes((list) => list.map((item) => item.id === axis.id ? { ...item, ...patch } : item));
-                    return (
-                      <div key={axis.id} className={`axis-card ${report?.primary ? "is-primary" : ""}`}>
-                        <header><strong>{report?.label ?? "Eje"} · con {partner?.name}</strong><small>{report?.primary ? "Principal" : "Secundario"}</small></header>
-                        <div className="segmented-control">
-                          <button className={axis.side === "auto" ? "active" : ""} title="Lado de la mayoría de las cámaras" onClick={() => update({ side: "auto" })}>Auto</button>
-                          <button className={axis.side === 1 ? "active" : ""} onClick={() => update({ side: 1 })}>Lado 1</button>
-                          <button className={axis.side === -1 ? "active" : ""} onClick={() => update({ side: -1 })}>Lado 2</button>
-                        </div>
-                        {report?.tie && <div className="framing-readout is-warning"><span>Empate</span><strong>Hay tantas cámaras a un lado como al otro. Elige el lado de cámara a mano.</strong></div>}
-                        <p className="property-hint">{!report?.cameras.length
-                          ? "Ninguna cámara tiene a estos personajes en cuadro."
-                          : jumping.length
-                            ? `Saltan el eje: ${jumping.map((camera) => camera.name).join(", ")}.`
-                            : `Lo respetan ${report.cameras.length === 1 ? "la cámara" : `las ${report.cameras.length} cámaras`} que lo usan.`}</p>
-                        <div className="axis-card-actions">
-                          {!report?.primary && <button onClick={() => onActionAxes((list) => [axis, ...list.filter((item) => item.id !== axis.id)])}>Hacer principal</button>}
-                          <button onClick={() => update({ visible: axis.visible === false })}>{axis.visible === false ? "Mostrar" : "Ocultar"}</button>
-                          <button onClick={() => onActionAxes((list) => list.filter((item) => item.id !== axis.id))}>Quitar</button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-              <SelectField
-                label={personAxes.length ? "Añadir otro eje con" : "Eje de 180° con"}
-                value=""
-                options={[["", availablePartners.length ? "Elegir personaje…" : otherPeople.length ? "Ya tiene eje con todos" : "Añade otro personaje"], ...availablePartners.map((person) => [person.id, person.name])]}
-                onChange={(partnerId) => partnerId && onActionAxes((list) => [...list, { personAId: object.id, personBId: partnerId, side: "auto", visible: true }])}
-              />
-              <p className="property-hint">El primer eje de la planta es el principal. Cada cámara se compara con los ejes de los personajes que tiene en cuadro; en automático, el lado de cámara es el de la mayoría de esas cámaras.</p>
+              <button type="button" className="secondary-action add-position" onClick={() => onUpdate({ positions: [...(object.positions ?? []), { id: crypto.randomUUID(), ...nextPositionPoint(object), rotation: null }] })}>
+                <Plus size={15} /> Añadir posición
+              </button>
+              {positions.length > 0 && <p className="property-hint">{isCurvedTrajectory(object)
+                ? "Arrastra cada figura atenuada para colocarla; doble clic en una para que el recorrido gire en seco (esquina). Animar recorre las posiciones en orden."
+                : "Arrastra cada figura atenuada para colocarla. Animar recorre las posiciones en orden."}</p>}
             </section>
           )}
           {object.type === "light" && (
             <section className="property-section">
-              <h3>Haz de luz</h3>
+              <h3>Luz</h3>
               <SelectField
                 label="Tipo de luz"
                 value={object.lightType}
@@ -1483,11 +1368,6 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
                   onUpdate({ lightType, width, height }, { baseOnly: true });
                 }}
               />
-              <ToggleField label="Mostrar haz" checked={object.lightBeamVisible} onChange={(lightBeamVisible) => onUpdate({ lightBeamVisible })} />
-              <div className="field-grid">
-                <NumberField label="Distancia" value={object.lightBeamDistance} suffix="cm" min={40} onChange={(lightBeamDistance) => onUpdate({ lightBeamDistance })} />
-                <NumberField label="Ángulo" value={object.lightBeamAngle} suffix="°" min={10} max={140} onChange={(lightBeamAngle) => onUpdate({ lightBeamAngle })} />
-              </div>
             </section>
           )}
           {object.type === "door" && (
@@ -1580,10 +1460,218 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
               <NumberField label="Opacidad" value={Math.round((object.opacity ?? 1) * 100)} suffix="%" min={0} max={100} onChange={(opacity) => onUpdate({ opacity: Math.max(0, Math.min(1, opacity / 100)) })} />
             </section>
           )}
+
+          <details className="more-details">
+            <summary>Más detalles</summary>
+            <section className="property-section">
+              <h3>Elemento</h3>
+              {!["wall", "person"].includes(object.type) && (
+                <label className="color-field"><span>Color</span><input type="color" value={object.color} onChange={(event) => onUpdate({ color: event.target.value })} /><code>{object.color}</code></label>
+              )}
+            <ToggleField label="Bloquear elemento" checked={object.locked} onChange={(locked) => onUpdate({ locked })} />
+            </section>
+            {object.type === "wall" ? (
+              <section className="property-section">
+                <h3>Geometría métrica</h3>
+                <div className="field-grid">
+                  <NumberField label="Centro X" value={Math.round(wallMidpoint.x)} suffix="cm" onChange={(x) => {
+                    const dx = x - wallMidpoint.x;
+                    onUpdate({ x1: object.x1 + dx, x2: object.x2 + dx, controlX: object.controlX + dx });
+                  }} />
+                  <NumberField label="Inicio X" value={Math.round(object.x1)} suffix="cm" onChange={(x1) => onUpdate({ x1 })} />
+                  <NumberField label="Inicio Y" value={Math.round(object.y1)} suffix="cm" onChange={(y1) => onUpdate({ y1 })} />
+                  <NumberField label="Final X" value={Math.round(object.x2)} suffix="cm" onChange={(x2) => onUpdate({ x2 })} />
+                  <NumberField label="Final Y" value={Math.round(object.y2)} suffix="cm" onChange={(y2) => onUpdate({ y2 })} />
+                  <NumberField label="Curva X" value={Math.round(object.controlX)} suffix="cm" onChange={(controlX) => onUpdate({ controlX })} />
+                  <NumberField label="Curva Y" value={Math.round(object.controlY)} suffix="cm" onChange={(controlY) => onUpdate({ controlY })} />
+                </div>
+              </section>
+            ) : (
+            <section className="property-section">
+              <h3>Transformación</h3>
+              <div className="field-grid">
+                <NumberField label="Posición X" value={Math.round(object.x)} suffix="cm" onChange={(x) => onUpdate({ x })} />
+                <NumberField label="Posición Y" value={Math.round(object.y)} suffix="cm" onChange={(y) => onUpdate({ y })} />
+                <NumberField label="Rotación" value={Math.round(object.rotation)} suffix="°" onChange={(rotation) => onUpdate({ rotation })} />
+                {["shape", "drawing", "text"].includes(object.type) && <>
+                  <NumberField label="Ancho" value={Math.round(object.width)} suffix="cm" min={10} onChange={(width) => onUpdate({ width: Math.max(10, width) })} />
+                  <NumberField label="Alto" value={Math.round(object.height)} suffix="cm" min={10} onChange={(height) => onUpdate({ height: Math.max(10, height) })} />
+                </>}
+              </div>
+            </section>
+            )}
+            {object.type === "camera" && (
+              <>
+                <section className="property-section">
+                  <h3>Equipo y óptica</h3>
+                <SelectField label="Tipo de cámara" value={object.cameraSubtype ?? ""} options={CAMERA_VARIANTS.map((variant) => [variant.id ?? "", variant.label])} onChange={(value) => onUpdate({ cameraSubtype: value || null })} />
+                <SelectField
+                  label="Sensor"
+                  value={String(object.cameraSensorWidth ?? 36)}
+                  options={[
+                    ...SENSOR_FORMATS.map((format) => [String(format.width), format.label]),
+                    ...(SENSOR_FORMATS.some((format) => format.width === object.cameraSensorWidth) ? [] : [[String(object.cameraSensorWidth ?? 36), `${object.cameraSensorWidth} mm`]]),
+                  ]}
+                  onChange={(value) => {
+                    // Cambiar de sensor conserva la focal, por lo que el ángulo de visión cambia.
+                    const focal = focalFromFieldOfView(object.fieldOfViewAngle, object.cameraSensorWidth);
+                    const cameraSensorWidth = Number(value);
+                    onUpdate({ cameraSensorWidth, fieldOfViewAngle: fieldOfViewFromFocal(focal, cameraSensorWidth) });
+                  }}
+                />
+                  <div className="field-grid">
+                  <NumberField label="Ángulo" value={Math.round((object.fieldOfViewAngle ?? 54) * 10) / 10} suffix="°" step={0.1} min={1} max={170} onChange={(fieldOfViewAngle) => onUpdate({ fieldOfViewAngle: Math.min(170, Math.max(1, fieldOfViewAngle)) })} />
+                  </div>
+                <div className="metric-readout">
+                  <span>Equivalente Full Frame</span>
+                  <strong>{Math.round(fullFrameEquivalent(focalFromFieldOfView(object.fieldOfViewAngle, object.cameraSensorWidth), object.cameraSensorWidth))} mm</strong>
+                </div>
+                </section>
+              <section className="property-section">
+                <h3>Cono de visión</h3>
+                <ToggleField label="Mostrar cono" checked={object.fieldOfViewVisible} onChange={(fieldOfViewVisible) => onUpdate({ fieldOfViewVisible })} />
+                <NumberField label="Distancia" value={object.fieldOfViewDistance} suffix="cm" min={40} onChange={(fieldOfViewDistance) => onUpdate({ fieldOfViewDistance })} />
+              </section>
+                <section className="property-section">
+                  <h3>Altura, angulación y movimiento</h3>
+                <div className="field-grid">
+                  <SelectField label="Angulación" value={object.shotAngle ?? ""} options={[["", "—"], ...SHOT_ANGLES.map((angle) => [angle, angle])]} onChange={(shotAngle) => onUpdate({ shotAngle })} />
+                  <SelectField label="Altura" value={object.shotHeight ?? ""} options={[["", "—"], ...SHOT_HEIGHTS.map((height) => [height, height])]} onChange={(shotHeight) => onUpdate({ shotHeight })} />
+                </div>
+                <SelectField label="Movimiento" value={object.shotMovement ?? ""} options={[["", "—"], ...SHOT_MOVEMENTS.map((movement) => [movement, movement])]} onChange={(shotMovement) => onUpdate({ shotMovement })} />
+                {(object.shotHeight || object.shotAngle) && <div className="height-angle-readout"><HeightAngleIcon height={object.shotHeight} angle={object.shotAngle} size={30} /><span>Símbolo de altura y angulación. Aparece en la lista de planos y el PDF; en la planta, si lo activas en Configurar exportación.</span></div>}
+                </section>
+                {!!axes.axes.length && (
+                  <section className="property-section">
+                    <h3>Eje de acción</h3>
+                {!!axes.axes.length && (
+                  <SelectField
+                    label="Eje de referencia"
+                    value={axes.axes.some((axis) => axis.id === object.axisId) || object.axisId === "none" ? object.axisId : ""}
+                    options={[["", "Automático (según quién está en cuadro)"], ...axes.axes.map((axis) => [axis.id, `${axis.label} · ${axis.geometry.nameA} — ${axis.geometry.nameB}`]), ["none", "No comprobar"]]}
+                    onChange={(value) => onUpdate({ axisId: value || null })}
+                  />
+                )}
+                {cameraChecks.map((check) => (
+                  <div key={check.axisId} className={`framing-readout ${check.jumps ? "is-warning" : ""}`}>
+                    <span>{check.label} · {check.names}</span>
+                    {check.tie && <span>Empate de cámaras: el lado de este eje es provisional</span>}
+                    <strong>{check.side === 0 ? "Sobre el eje" : check.jumps ? `Salta el eje: está en el lado ${sideName(check.side)}; el lado de cámara es el ${sideName(check.axisSide)}` : `Respeta el eje (lado ${sideName(check.axisSide)})`}</strong>
+                  </div>
+                ))}
+                {!!axes.axes.length && !cameraChecks.length && (
+                  <p className="property-hint">{object.axisId === "none" ? "Esta cámara no se compara con ningún eje." : "No tiene en cuadro a personajes con eje, así que no se comprueba."}</p>
+                )}
+                  </section>
+                )}
+              <section className="property-section">
+                <h3>Encuadre</h3>
+                <label className="field full">
+                  <span>Objetivo vinculado</span>
+                  <div>
+                    <select value={linkedTarget ? object.trackingTargetId : ""} onChange={(event) => onUpdate({ trackingTargetId: event.target.value || null })}>
+                      <option value="">Sin vincular</option>
+                      {cameraTargets.map((target) => (
+                        <option key={target.id} value={target.id}>{target.name}{target.visible === false ? " (oculto)" : ""}</option>
+                      ))}
+                    </select>
+                  </div>
+                </label>
+              </section>
+              </>
+            )}
+            {canUseTrajectory && movementMode === "path" && (
+            <section className="property-section">
+              <h3>Movimiento</h3>
+              <label className="field full">
+                <span>{object.type === "camera" ? "Movimiento de cámara" : "Movimiento"}</span>
+                <div>
+                  <select value={movementMode} onChange={(event) => {
+                    const next = event.target.value;
+                    onUpdate(next === "path"
+                      ? { movementMode: "path", showTrajectory: true }
+                      : { movementMode: "fixed", showTrajectory: false, positionPath: null });
+                  }}>
+                    <option value="fixed">Fija</option>
+                    <option value="path">Con trayectoria</option>
+                  </select>
+                </div>
+              </label>
+              {movementMode === "path" && (
+                <>
+                  <ToggleField label="Mostrar trayectoria" checked={object.showTrajectory !== false} onChange={(showTrajectory) => onUpdate({ showTrajectory })} />
+                  <p className="property-hint">Las trayectorias existentes se conservan. Los nuevos recorridos se crearán desde un trazado vectorial de Dibujo.</p>
+                </>
+              )}
+            </section>
+            )}
+            {object.type === "person" && (
+            <section className="property-section">
+              <h3>Dirección y acción</h3>
+              <ToggleField label="Mostrar mirada" checked={object.lookDirectionVisible} onChange={(lookDirectionVisible) => onUpdate({ lookDirectionVisible })} />
+              <ToggleField label="Mostrar movimiento" checked={object.movementArrowVisible} onChange={(movementArrowVisible) => onUpdate({ movementArrowVisible })} />
+              <ToggleField label="Trayectoria recta" checked={object.straightTrajectory} onChange={(straightTrajectory) => onUpdate({ straightTrajectory })} />
+              <label className="field full"><span>Acción</span><div><input value={object.actionText} onChange={(event) => onUpdate({ actionText: event.target.value })} /></div></label>
+            </section>
+            )}
+            {object.type === "person" && (
+            <section className="property-section">
+              <h3>Ejes de acción</h3>
+              {!!personAxes.length && (
+                <div className="axis-list">
+                  {personAxes.map((axis) => {
+                    const report = axes.axes.find((entry) => entry.id === axis.id);
+                    const partner = objects.find((person) => person.id === (axis.personAId === object.id ? axis.personBId : axis.personAId));
+                    const jumping = report?.cameras.filter((camera) => camera.jumps) ?? [];
+                    const update = (patch) => onActionAxes((list) => list.map((item) => item.id === axis.id ? { ...item, ...patch } : item));
+                    return (
+                      <div key={axis.id} className={`axis-card ${report?.primary ? "is-primary" : ""}`}>
+                        <header><strong>{report?.label ?? "Eje"} · con {partner?.name}</strong><small>{report?.primary ? "Principal" : "Secundario"}</small></header>
+                        <div className="segmented-control">
+                          <button className={axis.side === "auto" ? "active" : ""} title="Lado de la mayoría de las cámaras" onClick={() => update({ side: "auto" })}>Auto</button>
+                          <button className={axis.side === 1 ? "active" : ""} onClick={() => update({ side: 1 })}>Lado 1</button>
+                          <button className={axis.side === -1 ? "active" : ""} onClick={() => update({ side: -1 })}>Lado 2</button>
+                        </div>
+                        {report?.tie && <div className="framing-readout is-warning"><span>Empate</span><strong>Hay tantas cámaras a un lado como al otro. Elige el lado de cámara a mano.</strong></div>}
+                        <p className="property-hint">{!report?.cameras.length
+                          ? "Ninguna cámara tiene a estos personajes en cuadro."
+                          : jumping.length
+                            ? `Saltan el eje: ${jumping.map((camera) => camera.name).join(", ")}.`
+                            : `Lo respetan ${report.cameras.length === 1 ? "la cámara" : `las ${report.cameras.length} cámaras`} que lo usan.`}</p>
+                        <div className="axis-card-actions">
+                          {!report?.primary && <button onClick={() => onActionAxes((list) => [axis, ...list.filter((item) => item.id !== axis.id)])}>Hacer principal</button>}
+                          <button onClick={() => update({ visible: axis.visible === false })}>{axis.visible === false ? "Mostrar" : "Ocultar"}</button>
+                          <button onClick={() => onActionAxes((list) => list.filter((item) => item.id !== axis.id))}>Quitar</button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <SelectField
+                label={personAxes.length ? "Añadir otro eje con" : "Eje de 180° con"}
+                value=""
+                options={[["", availablePartners.length ? "Elegir personaje…" : otherPeople.length ? "Ya tiene eje con todos" : "Añade otro personaje"], ...availablePartners.map((person) => [person.id, person.name])]}
+                onChange={(partnerId) => partnerId && onActionAxes((list) => [...list, { personAId: object.id, personBId: partnerId, side: "auto", visible: true }])}
+              />
+              <p className="property-hint">El primer eje de la planta es el principal. Cada cámara se compara con los ejes de los personajes que tiene en cuadro; en automático, el lado de cámara es el de la mayoría de esas cámaras.</p>
+            </section>
+            )}
+            {object.type === "light" && (
+              <section className="property-section">
+                <h3>Haz de luz</h3>
+              <ToggleField label="Mostrar haz" checked={object.lightBeamVisible} onChange={(lightBeamVisible) => onUpdate({ lightBeamVisible })} />
+              <div className="field-grid">
+                <NumberField label="Distancia" value={object.lightBeamDistance} suffix="cm" min={40} onChange={(lightBeamDistance) => onUpdate({ lightBeamDistance })} />
+                <NumberField label="Ángulo" value={object.lightBeamAngle} suffix="°" min={10} max={140} onChange={(lightBeamAngle) => onUpdate({ lightBeamAngle })} />
+              </div>
+              </section>
+            )}
           <section className="property-section">
             <h3>Notas</h3>
             <label className="field full notes"><textarea value={object.notes} onChange={(event) => onUpdate({ notes: event.target.value })} placeholder="Añadir notas opcionales…" /></label>
           </section>
+          </details>
           <div className="object-actions">
             <button className="secondary-action" onClick={onDuplicate}><Copy size={15} /> Duplicar</button>
             <button className="delete-button" onClick={onDelete} disabled={object.locked}><Trash2 size={15} /> Eliminar</button>
@@ -1607,8 +1695,6 @@ function StatusBar({ count, selectionCount, viewport, onZoom, tool, onTool, show
         <ToolButton active={snapToGrid} label="Ajuste" onClick={onToggleSnap}><Magnet size={15} /></ToolButton>
       </div>
       <div className="central-tools" aria-label="Herramientas del lienzo">
-        <ToolButton active={tool === "select"} label="Seleccionar" onClick={() => onTool("select")}><MousePointer2 size={16} /></ToolButton>
-        <ToolButton active={tool === "pan"} label="Mover" onClick={() => onTool("pan")}><Hand size={16} /></ToolButton>
         <ToolButton active={tool === "wall-fixed"} label="Muro fijo" onClick={() => onTool("wall-fixed")}><BrickWall size={16} /></ToolButton>
         <ToolButton active={tool === "wall-mobile"} label="Muro móvil" onClick={() => onTool("wall-mobile")}><PanelTop size={16} /></ToolButton>
         <ToolButton active={tool === "wall-split"} label="Dividir muro" onClick={() => onTool("wall-split")}><Scissors size={16} /></ToolButton>
@@ -1918,6 +2004,7 @@ const DEFAULT_EXPORT_SETTINGS = {
   showNames: true,
   showGrid: false,
   includeShotList: true,
+  showHeightSymbols: false,
 };
 
 function loadExportSettings() {
@@ -2577,6 +2664,7 @@ export default function App() {
           label: name,
           x: source.x + 30,
           y: source.y + 30,
+          positions: source.positions?.map((position) => ({ ...position, id: crypto.randomUUID(), x: position.x + 30, y: position.y + 30 })),
           locked: false,
           groupId: null,
           wallId: ["door", "window"].includes(source.type) ? null : source.wallId,
@@ -2617,6 +2705,7 @@ export default function App() {
             label: name,
             x: source.x + 30,
             y: source.y + 30,
+            positions: source.positions?.map((position) => ({ ...position, id: crypto.randomUUID(), x: position.x + 30, y: position.y + 30 })),
             locked: false,
             groupId,
             trackingTargetId: source.type === "camera" ? null : source.trackingTargetId,
@@ -3260,7 +3349,7 @@ export default function App() {
   const buildExportSvg = useCallback(() => {
     const svg = canvasRef.current;
     if (!svg) return null;
-    const bounds = contentBounds(animatedVisibleObjects, exportSettings.margin);
+    const bounds = contentBounds(animatedVisibleObjects, exportSettings.margin, trajectoryPoints(animatedVisibleObjects, timeline));
     const width = Math.max(400, Math.min(6000, Math.round(bounds.width * exportSettings.scale)));
     const height = Math.max(300, Math.min(6000, Math.round(bounds.height * exportSettings.scale)));
     const backgroundColor = exportSettings.background === "white" ? "#ffffff" : exportSettings.background === "transparent" ? "none" : "#faf8f3";
@@ -3305,7 +3394,7 @@ export default function App() {
     clone.prepend(styles);
     const source = new XMLSerializer().serializeToString(clone);
     return { source, width, height, backgroundColor };
-  }, [animatedVisibleObjects, exportSettings]);
+  }, [animatedVisibleObjects, exportSettings, timeline]);
 
   const exportPlan = useCallback((format = "png") => {
     const prepared = buildExportSvg();
@@ -3407,6 +3496,9 @@ export default function App() {
       const heading = sectionName === "__specific__"
         ? headings.find((item) => !["Identificación", "Transformación", "Notas"].includes(item.textContent.trim()))
         : headings.find((item) => item.textContent.trim() === sectionName);
+      // Las secciones secundarias viven dentro de «Más detalles»: se abre antes de desplazarse.
+      const details = heading?.closest("details");
+      if (details) details.open = true;
       heading?.scrollIntoView({ behavior: "smooth", block: "start" });
     }));
   }, []);
@@ -3563,6 +3655,7 @@ export default function App() {
           onSelectTimelineKeyframe={selectTimelineKeyframe}
           onUpdateTimelineKeyframe={updateTimelineKeyframe}
           actionAxes={actionAxes}
+          showHeightSymbols={exportSettings.showHeightSymbols}
         />
         <PanelDivider
           side="right"

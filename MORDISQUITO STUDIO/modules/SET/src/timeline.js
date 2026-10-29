@@ -1,3 +1,5 @@
+import { hasPositions, positionAlong } from "./positions.js";
+
 export const DEFAULT_TIMELINE = { duration: 10, loop: false, tracks: {} };
 
 const COMMON = ["x", "y", "rotation"];
@@ -405,7 +407,12 @@ export function valuesAtTime(keyframes, time, positionPath = null) {
 
 export function interpolateTimelineObjects(objects, timeline, time) {
   return objects.map((object) => {
-    const values = valuesAtTime(timeline?.tracks?.[object.id], time, object.movementMode === "path" ? object.positionPath : null);
-    return values ? { ...object, ...values } : object;
+    const keyframes = timeline?.tracks?.[object.id];
+    const values = valuesAtTime(keyframes, time, object.movementMode === "path" ? object.positionPath : null);
+    // Sin fotogramas de posición, las posiciones numeradas se recorren a lo largo de toda la duración.
+    const positioned = !keyframes?.some((keyframe) => Number.isFinite(keyframe.values?.x)) && hasPositions(object)
+      ? positionAlong(object, time / Math.max(0.001, Number(timeline?.duration) || 10))
+      : null;
+    return values || positioned ? { ...object, ...values, ...positioned } : object;
   });
 }

@@ -67,6 +67,33 @@ export const SHOT_SIZES = [
   "Inserto", "Plano secuencia",
 ];
 export const SHOT_ANGLES = ["Normal", "Picado", "Contrapicado", "Cenital", "Nadir", "Holandés"];
+export const SHOT_HEIGHTS = ["Alta", "Normal", "Baja"];
+
+// Símbolo de altura y angulación de la convención de plantas: una «I» (el rango de alturas)
+// con el «ojo» de la cámara a su altura y abierto hacia donde mira. Devuelve segmentos
+// [x1, y1, x2, y2] en una caja de 0,75 × 1 (y hacia abajo) para dibujarlo en SVG o PDF.
+export function heightAngleStrokes(height, angle) {
+  if (!height && !angle) return [];
+  const eyeY = angle === "Cenital" ? 0.08 : angle === "Nadir" ? 0.92 : height === "Alta" ? 0.14 : height === "Baja" ? 0.86 : 0.5;
+  const direction = ({ Picado: 35, Contrapicado: -35, Cenital: 90, Nadir: -90 }[angle] ?? 0) * Math.PI / 180;
+  const spread = 20 * Math.PI / 180;
+  const x = 0.22;
+  const round = (value) => Math.round(value * 1000) / 1000;
+  const strokes = [[x, 0, x, 1], [0.04, 0, 0.4, 0], [0.04, 1, 0.4, 1]];
+  [-1, 1].forEach((side) => {
+    const ray = direction + side * spread;
+    strokes.push([x, eyeY, x + Math.cos(ray) * 0.46, eyeY + Math.sin(ray) * 0.46]);
+  });
+  // Arco entre los dos rayos, como en los apuntes.
+  for (let step = 0; step < 4; step += 1) {
+    const from = direction - spread + (2 * spread * step) / 4;
+    const to = direction - spread + (2 * spread * (step + 1)) / 4;
+    strokes.push([x + Math.cos(from) * 0.26, eyeY + Math.sin(from) * 0.26, x + Math.cos(to) * 0.26, eyeY + Math.sin(to) * 0.26]);
+  }
+  // El plano holandés se marca con un trazo inclinado en el extremo del ojo.
+  if (angle === "Holandés") strokes.push([x + 0.5, eyeY - 0.12, x + 0.62, eyeY + 0.12]);
+  return strokes.map((segment) => segment.map(round));
+}
 export const SHOT_MOVEMENTS = [
   "Fijo", "Panorámica", "Tilt", "Travelling", "Dolly in", "Dolly out", "Grúa", "Steadicam", "Gimbal",
   "Cámara en mano", "Zoom in", "Zoom out", "Dron",
@@ -154,7 +181,9 @@ export function shotListRows(objects, actionAxes = []) {
         sensor: sensorLabel(sensor),
         size: camera.shotSize ?? "",
         cameraAngle: camera.shotAngle ?? "",
-        movement: camera.shotMovement ?? "",
+        height: camera.shotHeight ?? "",
+        // Una cámara con varias posiciones hace un travelling aunque no se haya escrito.
+        movement: camera.shotMovement || (camera.positions?.length ? "Travelling" : ""),
         description: camera.shotDescription ?? "",
         inFrame: framingLabel(charactersInFrame(camera, objects)),
         axisWarning: axisJumpLabel(axes.cameras.get(camera.id)),

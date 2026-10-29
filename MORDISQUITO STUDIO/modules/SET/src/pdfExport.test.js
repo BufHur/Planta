@@ -8,7 +8,7 @@ const asText = (bytes) => Array.from(bytes, (byte) => String.fromCharCode(byte))
 
 const row = (index, description = "") => ({
   id: `c${index}`, number: `${index}A`, name: `Cámara ${index}`, equipment: "Cine compacta", focal: 35, angle: 54,
-  sensor: "Full Frame (36 mm)", size: "Plano medio", cameraAngle: "Normal", movement: "Fijo",
+  sensor: "Full Frame (36 mm)", size: "Plano medio", cameraAngle: "Picado", height: "Alta", movement: "Fijo",
   description, inFrame: "Ana, Luis (borde)", axisWarning: index === 2 ? "Salta el eje 1" : "",
 });
 
@@ -47,6 +47,7 @@ test("genera un PDF válido con cajetín, imagen y tabla paginada", () => {
   assert.ok(pdf.includes("Lista de planos \\(continuaci\xf3n\\)"));
   assert.ok(pdf.includes("(Ana entra \\(por la puerta\\)"));
   assert.ok(pdf.includes(jpeg));
+  assert.ok(pdf.includes("(Altura alta)"));
   // Cada entrada de la tabla xref apunta al inicio de su objeto.
   const xrefStart = Number(pdf.match(/startxref\n(\d+)/)[1]);
   const offsets = [...pdf.slice(xrefStart).matchAll(/(\d{10}) 00000 n /g)].map((match) => Number(match[1]));

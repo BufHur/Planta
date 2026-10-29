@@ -24,6 +24,7 @@ import {
 import {
   clamp,
   buildWallRuns,
+  wallHatchPath,
   contentBounds,
   constrainPointToAngles,
   doorPlacementOnWall,
@@ -44,8 +45,9 @@ import {
   wallSegmentMoveUpdates,
   wallStructureSelectionIds,
 } from "./geometry";
+import { hasPositions, isCurvedTrajectory, positionChain, positionSamples } from "./positions";
 import { createWall, nextAutomaticName } from "./projectModel";
-import { cameraVariant, lightVariant, variantOverrides } from "./equipment";
+import { cameraVariant, heightAngleStrokes, lightVariant, variantOverrides } from "./equipment";
 import { CAMERA_OPTICAL_Y, axesReport, axisJumpLabel } from "./framing";
 import { spatialHandles } from "./timeline";
 import lightActivePng from "./assets/planta-iluminacion-foco-activo.png";
@@ -660,14 +662,15 @@ function WallEndCap({ point, thickness }) {
   return <path className="wall-end-cap" d={`M ${point.x - nx} ${point.y - ny} L ${point.x + nx} ${point.y + ny}`} />;
 }
 
-function WallAppearance({ wallKind, thickness, color, d, start, end, selected = false, local = false }) {
-  const pattern = selected ? "url(#wallHatchSelected)" : "url(#wallHatch)";
+function WallAppearance({ wallKind, thickness, color, d, walls, start, end, selected = false, local = false }) {
+  const hatch = useMemo(() => (wallKind === "fixed" ? wallHatchPath(walls ?? [], thickness) : ""), [wallKind, walls, thickness]);
   return (
     <g className={`wall-appearance wall-${wallKind} ${selected ? "is-selected" : ""} ${local ? "wall-local-appearance" : ""}`} style={{ "--wall-color": color || "#4f514f" }}>
       {wallKind === "fixed" ? (
         <>
           <path className="wall-solid-outline" d={d} strokeWidth={thickness} />
-          <path className="wall-solid-hatch" d={d} strokeWidth={Math.max(1, thickness - 2)} stroke={pattern} />
+          <path className="wall-solid-fill" d={d} strokeWidth={Math.max(1, thickness - 2)} />
+          <path className={selected ? "wall-hatch-line-selected" : "wall-hatch-line"} d={hatch} />
         </>
       ) : (
         <>
@@ -694,7 +697,7 @@ function WallGraphic({ wall, selected, showHandles, showBody, draft = false, fre
         onPointerDown={draft ? undefined : (event) => onPointerDown(event, wall)}
         onDoubleClick={draft ? undefined : (event) => onStructureSelect(event, wall)}
       />
-      {showBody && <WallAppearance wallKind={wall.wallKind} thickness={wall.thickness} color={wall.color} d={path} selected={selected} local />}
+      {showBody && <WallAppearance wallKind={wall.wallKind} thickness={wall.thickness} color={wall.color} d={path} walls={[wall]} selected={selected} local />}
       <text className="wall-length" x={center.x} y={center.y + wall.thickness / 2 + 22}>{(length / 100).toFixed(2)} m</text>
       {draft && <circle className="draft-wall-node" cx={wall.x2} cy={wall.y2} r="6" />}
       {wall.locked && <text className="wall-lock" x={center.x} y={center.y - wall.thickness / 2 - 12}>BLOQUEADO</text>}
@@ -724,8 +727,13 @@ function WallGraphic({ wall, selected, showHandles, showBody, draft = false, fre
   );
 }
 
-function StandardObject({ object, selected, cropEditing = false, onPointerDown, onDoubleClick }) {
+function StandardObject({ object, selected, multiSelected = false, cropEditing = false, onPointerDown, onDoubleClick }) {
   const selection = selectionSize(object);
+  // Cámaras y luces ya se vuelven rojas al seleccionarlas: basta un halo circular que no gira
+  // (con contorno fino solo en la selección múltiple). El resto conserva el recuadro con su tamaño.
+  const halo = ["camera", "light"].includes(object.type)
+    ? Math.max(selection.width, selection.height) / 2 + 8
+    : null;
   return (
     <g
       className={`canvas-object ${selected ? "is-selected" : ""} type-${object.type}`}
@@ -736,7 +744,9 @@ function StandardObject({ object, selected, cropEditing = false, onPointerDown, 
     >
       {selected && (object.type === "person"
         ? <circle className="selection-box person-selection-ring" r={Math.max(object.width, object.height) / 2 + 14} />
-        : <rect className="selection-box" x={-selection.width / 2 - 11} y={-selection.height / 2 - 11} width={selection.width + 22} height={selection.height + 22} rx="9" />)}
+        : halo
+          ? <circle className={`selection-box selection-halo ${multiSelected ? "is-multiple" : ""}`} r={halo} />
+          : <rect className="selection-box" x={-selection.width / 2 - 11} y={-selection.height / 2 - 11} width={selection.width + 22} height={selection.height + 22} rx="9" />)}
       <ObjectShape object={object} selected={selected} cropEditing={cropEditing} />
     </g>
   );
@@ -921,6 +931,26 @@ function CameraTrackingControl({ camera, target, previewPoint, onHandleDown }) {
   );
 }
 
+// Tirador para girar directamente con la herramienta de selección: un punto sobre el halo,
+// en la dirección hacia la que mira el objeto (objetivo de la cámara, haz de la luz o mirada).
+const FACING_OFFSET = { camera: 180, light: 90, person: -90 };
+
+function AimHandle({ object, onHandleDown }) {
+  const selection = selectionSize(object);
+  const radius = object.type === "person"
+    ? Math.max(object.width, object.height) / 2 + 14
+    : Math.max(selection.width, selection.height) / 2 + 8;
+  const angle = ((object.rotation || 0) + FACING_OFFSET[object.type]) * Math.PI / 180;
+  const point = { x: object.x + Math.cos(angle) * radius, y: object.y + Math.sin(angle) * radius };
+  return (
+    <g className="aim-handle" transform={`translate(${point.x} ${point.y})`} onPointerDown={(event) => onHandleDown(event, object, "rotate")}>
+      <title>Arrastra para girar · Mayús: pasos de 15°</title>
+      <circle className="transform-hit-area" r="14" />
+      <circle className="aim-handle-dot" r="6" />
+    </g>
+  );
+}
+
 function RotationHandle({ point, rotation = 0, onPointerDown }) {
   return (
     <g className="rotation-transform-handle" transform={`translate(${point.x} ${point.y}) rotate(${rotation})`} onPointerDown={onPointerDown}>
@@ -1093,6 +1123,139 @@ function StandardControls({ object, onHandleDown, rotationOnly = false, cropActi
       )}
     </g>
   );
+}
+
+// Trayectorias de la planta según la convención: cada personaje con su propia línea
+// discontinua (en su color) y las cámaras con línea continua, con flecha final y las
+// posiciones numeradas. Se dibujan fuera del modo Animar y salen en la exportación.
+const PERSON_DASHES = ["9 6", "2 5", "12 5 2 5", "16 5 3 5 3 5", "5 4", "1 4"];
+
+function trajectoryGeometry(object, frames) {
+  if (hasPositions(object)) {
+    // Posiciones numeradas: el recorrido (curvo o recto) empieza y acaba en el borde de las figuras.
+    const samples = positionSamples(object);
+    const total = samples.at(-1).distance;
+    const inset = Math.min(total / 3, Math.max(object.width, object.height) / 2 + 4);
+    const trimmed = samples.filter((sample) => sample.distance >= inset && sample.distance <= total - inset);
+    if (trimmed.length < 2) return null;
+    const end = trimmed.at(-1);
+    return { d: trimmed.map((point, index) => `${index ? "L" : "M"} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" "), end, from: trimmed.at(-2), stops: [] };
+  }
+  const points = (frames ?? []).filter((frame) => Number.isFinite(frame.values?.x) && Number.isFinite(frame.values?.y));
+  const motionPath = object.movementMode === "path" && object.positionPath?.points?.length > 1 ? object.positionPath : null;
+  if (motionPath) {
+    const pathPoints = motionPath.points;
+    const stops = motionPath.closed && pathPoints.length > 2 ? pathPoints.slice(0, -1) : pathPoints;
+    const end = motionPath.closed ? pathPoints[0] : pathPoints.at(-1);
+    const before = pathPoints.at(-2);
+    const from = Number.isFinite(end.inX) && Number.isFinite(end.inY) ? { x: end.inX, y: end.inY } : before;
+    return { d: pathDFromPoints(pathPoints, motionPath.closed), end, from, stops };
+  }
+  if (points.length < 2) return null;
+  const d = points.slice(1).reduce((value, frame, index) => {
+    const a = spatialHandles(points, index);
+    const b = spatialHandles(points, index + 1);
+    return `${value} C ${a.outX} ${a.outY}, ${b.inX} ${b.inY}, ${frame.values.x} ${frame.values.y}`;
+  }, `M ${points[0].values.x} ${points[0].values.y}`);
+  const last = points.length - 1;
+  const handles = spatialHandles(points, last);
+  const end = { x: points[last].values.x, y: points[last].values.y };
+  const from = Math.hypot(handles.inX - end.x, handles.inY - end.y) > 0.5 ? { x: handles.inX, y: handles.inY } : points[last - 1].values;
+  return { d, end, from, stops: points.map((frame) => frame.values) };
+}
+
+function TrajectoryLayer({ objects, timeline }) {
+  const people = objects.filter((object) => object.type === "person");
+  return <g className="trajectory-layer" pointerEvents="none">{objects.map((object) => {
+    if (!["person", "camera"].includes(object.type) || object.showTrajectory === false) return null;
+    const geometry = trajectoryGeometry(object, timeline?.tracks?.[object.id]);
+    if (!geometry) return null;
+    const color = object.color || "#111111";
+    const isPerson = object.type === "person";
+    const dash = isPerson ? PERSON_DASHES[Math.max(0, people.indexOf(object)) % PERSON_DASHES.length] : undefined;
+    const angle = Math.atan2(geometry.end.y - geometry.from.y, geometry.end.x - geometry.from.x);
+    const tip = geometry.end;
+    const wing = (side) => ({ x: tip.x - Math.cos(angle) * 16 + Math.cos(angle + side * Math.PI / 2) * 7, y: tip.y - Math.sin(angle) * 16 + Math.sin(angle + side * Math.PI / 2) * 7 });
+    const left = wing(-1);
+    const right = wing(1);
+    return (
+      <g key={`trajectory-${object.id}`} className={`trajectory trajectory-${object.type}`} style={{ "--trajectory-color": color }}>
+        <path className="trajectory-line" d={geometry.d} strokeDasharray={dash} />
+        <path className="trajectory-arrow" d={`M ${left.x} ${left.y} L ${tip.x} ${tip.y} L ${right.x} ${right.y} Z`} />
+        {geometry.stops.length > 1 && geometry.stops.map((stop, index) => (
+          <g key={index} className="trajectory-stop" transform={`translate(${stop.x} ${stop.y})`}>
+            <circle r="8" />
+            <text y="0.5">{index + 1}</text>
+          </g>
+        ))}
+      </g>
+    );
+  })}</g>;
+}
+
+// Cada posición siguiente se dibuja como una figura atenuada en su sitio.
+function PositionGhosts({ objects, selectedId, onPositionDown, onPositionDoubleClick }) {
+  return <g className="position-ghosts">{objects.filter(hasPositions).map((object) => {
+    const chain = positionChain(object);
+    return (
+      <g key={`positions-${object.id}`} className={`position-set ${object.id === selectedId ? "is-selected" : ""}`} style={{ "--object-color": object.color || "#111111" }}>
+        {chain.slice(1).map((point) => (
+          <g key={point.id} className={`position-ghost type-${object.type}`} transform={`translate(${point.x} ${point.y}) rotate(${point.rotation})`} onPointerDown={(event) => onPositionDown(event, object, point.id)} onDoubleClick={(event) => onPositionDoubleClick(event, object, point.id)}>
+            <title>{isCurvedTrajectory(object)
+              ? `${object.name} · arrastra para mover esta posición; doble clic: ${point.corner ? "pasar en curva" : "girar en esquina"}`
+              : `${object.name} · arrastra para mover esta posición`}</title>
+            <ObjectShape object={{ ...object, fieldOfViewVisible: false, movementArrowVisible: false }} />
+          </g>
+        ))}
+      </g>
+    );
+  })}</g>;
+}
+
+// Los personajes numeran todas sus posiciones (también la 1, la figura real) en una esquina,
+// sin tapar las iniciales; en las cámaras manda el número de plano. Va encima de las figuras.
+function PositionNumbers({ objects }) {
+  return <g className="position-numbers" pointerEvents="none">{objects.filter((object) => object.type === "person" && hasPositions(object)).map((object) => (
+    <g key={`numbers-${object.id}`} style={{ "--object-color": object.color || "#111111" }}>
+      {positionChain(object).map((point, index) => (
+        <g key={point.id ?? "base"} className={`position-number ${point.corner && isCurvedTrajectory(object) ? "is-corner" : ""}`} transform={`translate(${point.x + object.width / 2 + 4} ${point.y - object.height / 2 - 4})`}>
+          {point.corner && isCurvedTrajectory(object) ? <rect x="-9" y="-9" width="18" height="18" rx="2" /> : <circle r="9" />}
+          <text y="0.5">{index + 1}</text>
+        </g>
+      ))}
+    </g>
+  ))}</g>;
+}
+
+// Número de plano en un círculo detrás de cada cámara y, a su lado, el símbolo de
+// altura y angulación. Van sin rotar para leerse siempre en horizontal.
+function CameraShotMarks({ objects, showHeightSymbols = false }) {
+  return <g className="camera-shot-marks" pointerEvents="none">{objects.filter((object) => object.type === "camera").map((camera) => {
+    const number = String(camera.shotNumber ?? "").trim();
+    const strokes = showHeightSymbols ? heightAngleStrokes(camera.shotHeight, camera.shotAngle) : [];
+    if (!number && !strokes.length) return null;
+    // Pegado a la esquina superior derecha de la cámara y sin girar con ella, para que se lea
+    // siempre igual y se identifique de un vistazo a qué cámara pertenece.
+    const badgeWidth = Math.max(22, number.length * 7.5 + 10);
+    const corner = { x: camera.x + 26, y: camera.y - 30 };
+    const badge = { x: corner.x + badgeWidth / 2, y: corner.y };
+    const symbolX = number ? corner.x + badgeWidth + 4 : corner.x;
+    return (
+      <g key={`shot-${camera.id}`}>
+        {number && (
+          <g className="camera-shot-badge" transform={`translate(${badge.x} ${badge.y})`}>
+            <rect x={-badgeWidth / 2} y="-11" width={badgeWidth} height="22" rx="11" />
+            <text y="0.5">{number}</text>
+          </g>
+        )}
+        {!!strokes.length && (
+          <g className="camera-height-symbol" transform={`translate(${symbolX} ${corner.y - 13}) scale(26)`}>
+            <path d={strokes.map(([x1, y1, x2, y2]) => `M ${x1} ${y1} L ${x2} ${y2}`).join(" ")} />
+          </g>
+        )}
+      </g>
+    );
+  })}</g>;
 }
 
 function AnimationPaths({
@@ -1293,7 +1456,8 @@ function CanvasToolbox({ tool, onTool, onFit, drawingSmoothing, onDrawingSmoothi
       {toolButton("select", "Seleccionar", <MousePointer2 size={17} />, "V")}
       {toolButton("pan", "Mover lienzo", <Hand size={17} />, "H")}
       {toolButton("transform", "Transformación libre", <MoveDiagonal size={17} />, "G", undefined, tool === "transform", !hasSelection)}
-      {toolButton("crop", "Recortar imagen", <Crop size={17} />, "C", undefined, tool === "crop", !selectedIsImage)}
+      {/* Recortar solo tiene sentido con una imagen seleccionada: no ocupa sitio el resto del tiempo. */}
+      {(selectedIsImage || tool === "crop") && toolButton("crop", "Recortar imagen", <Crop size={17} />, "C", undefined, tool === "crop", !selectedIsImage)}
       <i />
       <div className="canvas-tool-slot">
         {toolButton("shape", "Formas", <Square size={17} />, "U", () => {
@@ -1358,6 +1522,7 @@ export default function EditorCanvas({
   onSelectTimelineKeyframe,
   onUpdateTimelineKeyframe,
   actionAxes = [],
+  showHeightSymbols = false,
 }) {
   const containerRef = useRef(null);
   const dragRef = useRef(null);
@@ -1679,6 +1844,28 @@ export default function EditorCanvas({
       rotationDelta: 0,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const startPositionInteraction = (event, object, positionId) => {
+    if (isGraphicTool) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onSelectionChange([object.id]);
+    if (tool !== "select" || object.locked) return;
+    onInteractionStart();
+    dragRef.current = { kind: "position-point", id: object.id, positionId, original: object };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  // Doble clic en una posición intermedia de un personaje: alterna entre pasar en curva y
+  // girar en seco (esquina). La primera y la última no tienen giro que marcar.
+  const togglePositionCorner = (event, object, positionId) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragRef.current = null;
+    const index = object.positions.findIndex((position) => position.id === positionId);
+    if (!isCurvedTrajectory(object) || object.locked || index < 0 || index === object.positions.length - 1) return;
+    onUpdate(object.id, { positions: object.positions.map((position) => position.id === positionId ? { ...position, corner: !position.corner } : position) });
   };
 
   const continueWallFromEndpoint = (event, wall, side) => {
@@ -2120,6 +2307,12 @@ export default function EditorCanvas({
       return;
     }
 
+    if (drag.kind === "position-point") {
+      const target = adjustedPoint(point, drag.id);
+      onUpdate(drag.id, { positions: drag.original.positions.map((position) => position.id === drag.positionId ? { ...position, x: Math.round(target.x), y: Math.round(target.y) } : position) });
+      return;
+    }
+
     if (drag.kind === "move-selection") {
       const dx = point.x - drag.start.x;
       const dy = point.y - drag.start.y;
@@ -2133,7 +2326,10 @@ export default function EditorCanvas({
           id: item.id,
           patch: ["door", "window"].includes(item.type)
             ? drag.originals.length === 1 ? { ...moved, wallId: null, wallT: null } : moved
-            : item.type === "wall" || moved.positionPath ? moved : { x: moved.x, y: moved.y },
+            : item.type === "wall" || moved.positionPath ? moved
+              // Al mover varios objetos juntos (la escena entera, por ejemplo) las posiciones los acompañan;
+              // al arrastrar solo un personaje o una cámara se mueve su posición 1.
+              : drag.originals.length > 1 && hasPositions(item) ? { x: moved.x, y: moved.y, positions: moved.positions } : { x: moved.x, y: moved.y },
         };
       }));
       return;
@@ -2165,7 +2361,9 @@ export default function EditorCanvas({
       const delta = shortestAngleDelta(drag.rotationAngle ?? nextAngle, nextAngle);
       drag.rotationDelta = (drag.rotationDelta ?? 0) + delta;
       drag.rotationAngle = nextAngle;
-      onUpdate(original.id, { rotation: (original.rotation || 0) + drag.rotationDelta });
+      const rotation = (original.rotation || 0) + drag.rotationDelta;
+      // Mayús: pasos de 15°.
+      onUpdate(original.id, { rotation: event.shiftKey ? Math.round(rotation / 15) * 15 : Math.round(rotation) });
       return;
     }
 
@@ -2513,14 +2711,6 @@ export default function EditorCanvas({
               <rect width="100" height="100" fill="url(#minorGrid)" />
               <path d="M 100 0 L 0 0 0 100" className="grid-major" />
             </pattern>
-            <pattern id="wallHatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="9" height="9" className="wall-hatch-background" />
-              <path d="M 0 0 V9" className="wall-hatch-line" />
-            </pattern>
-            <pattern id="wallHatchSelected" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="9" height="9" className="wall-hatch-background" />
-              <path d="M 0 0 V9" className="wall-hatch-line-selected" />
-            </pattern>
           </defs>
           <rect
             className="canvas-background"
@@ -2556,6 +2746,7 @@ export default function EditorCanvas({
                 thickness={run.thickness}
                 color={run.color}
                 d={run.d}
+                walls={run.walls}
                 start={run.start}
                 end={run.end}
               />
@@ -2564,6 +2755,8 @@ export default function EditorCanvas({
               const target = objects.find((object) => object.id === camera.trackingTargetId && object.type !== "wall" && object.visible !== false);
               return target ? <CameraTrackingLine key={`tracking-${camera.id}`} camera={camera} target={target} selected={camera.id === selectedId} /> : null;
             })}
+            {!animationMode && <TrajectoryLayer objects={objects} timeline={timeline} />}
+            {!animationMode && <PositionGhosts objects={objects} selectedId={selectedId} onPositionDown={startPositionInteraction} onPositionDoubleClick={togglePositionCorner} />}
             {renderObjects.map((object) => object.type === "wall" ? (
               <WallGraphic
                 key={object.id}
@@ -2584,6 +2777,7 @@ export default function EditorCanvas({
                 key={object.id}
                 object={object}
                 selected={selectedIds.includes(object.id) && !(animationEditing && object.id === selectedId)}
+                multiSelected={multiSelection}
                 cropEditing={cropEditingId === object.id}
                 onPointerDown={startObjectInteraction}
                 onDoubleClick={openAdvancedObjectControls}
@@ -2598,6 +2792,8 @@ export default function EditorCanvas({
                 {advancedSelectionId === object.id && !(animationEditing && object.id === selectedId) && <EditableName object={object} onUpdate={onUpdate} />}
               </React.Fragment>
             ))}
+            <CameraShotMarks objects={objects} showHeightSymbols={showHeightSymbols} />
+            {!animationMode && <PositionNumbers objects={objects} />}
             {objects.filter((object) => object.type === "camera").map((camera) => {
               const warning = axisJumpLabel(axes.cameras.get(camera.id)?.filter((check) => visibleAxisIds.has(check.axisId)));
               return warning ? <text key={`axis-jump-${camera.id}`} className="axis-jump-warning" x={camera.x} y={camera.y + camera.height / 2 + 44}>{warning.toUpperCase()}</text> : null;
@@ -2630,6 +2826,10 @@ export default function EditorCanvas({
                     onTool("select");
                   }}
                 />}
+                {!animationEditing && tool === "select" && FACING_OFFSET[selected.type] !== undefined && !selected.locked
+                  && !(selected.type === "camera" && selected.trackingTargetId) && (
+                  <AimHandle object={selected} onHandleDown={startHandleInteraction} />
+                )}
                 {!animationEditing && tool === "transform" && selected.type === "camera" && (
                   <CameraTrackingControl
                     camera={selected}

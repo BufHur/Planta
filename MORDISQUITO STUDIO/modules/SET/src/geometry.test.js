@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alignAttachedDoors, buildWallRuns, cameraRotationTowards, constrainPointToAngles, contentBounds, doorPlacementOnWall, isClosingWallChain, isFreeWallEndpoint, moveObject, nearestWallParameter, openingPlacementOnNetwork, openingPlacementOnWall, orientTrackedCameras, quadraticPoint, snapPoint, snapWallNode, splitWallAndOpenings, splitWallGeometry, wallLength, wallNetworkIds, wallNodeUpdates, wallSegmentMoveUpdates, wallStructureSelectionIds } from "./geometry.js";
+import { alignAttachedDoors, buildWallRuns, cameraRotationTowards, constrainPointToAngles, contentBounds, doorPlacementOnWall, isClosingWallChain, isFreeWallEndpoint, moveObject, nearestWallParameter, openingPlacementOnNetwork, openingPlacementOnWall, orientTrackedCameras, quadraticPoint, snapPoint, snapWallNode, splitWallAndOpenings, splitWallGeometry, wallLength, wallNetworkIds, wallNodeUpdates, wallSegmentMoveUpdates, wallStructureSelectionIds, wallHatchPath } from "./geometry.js";
 import { PROJECT_VERSION, createObject, createProject, createWall, normalizeProject, reorderObjects, selectionWithGroups } from "./projectModel.js";
 
 test("export bounds contain wide visible beams and ignore hidden beams", () => {
@@ -467,4 +467,35 @@ test("changes visual order without mutating or losing layers", () => {
   assert.deepEqual(reordered.map((object) => object.id), ["camera-1", "light-1", "person-1"]);
   assert.deepEqual(objects.map((object) => object.id), ["camera-1", "person-1", "light-1"]);
   assert.equal(reorderObjects(objects, "camera-1", -1), objects);
+});
+
+test("export bounds include visible trajectories", async () => {
+  const { trajectoryPoints } = await import("./geometry.js");
+  const person = createObject("person", "Ana", { id: "p1", x: 0, y: 0 });
+  const hidden = createObject("person", "Luis", { id: "p2", x: 0, y: 0, showTrajectory: false });
+  const timeline = { duration: 10, tracks: {
+    p1: [{ id: "a", time: 0, values: { x: 0, y: 0 } }, { id: "b", time: 5, values: { x: 900, y: 0 } }],
+    p2: [{ id: "c", time: 0, values: { x: 0, y: 0 } }, { id: "d", time: 5, values: { x: -900, y: 0 } }],
+  } };
+  const points = trajectoryPoints([person, hidden], timeline);
+  assert.deepEqual(points, [{ x: 0, y: 0 }, { x: 900, y: 0 }]);
+  const bounds = contentBounds([person, hidden], 0, points);
+  assert.ok(bounds.maxX >= 930);
+  assert.ok(bounds.minX > -200);
+});
+
+test("la trama de un muro va a 45° respecto al muro en cualquier orientación", () => {
+  const slopes = [0, 30, 90].map((degrees) => {
+    const radians = degrees * Math.PI / 180;
+    const wall = { x1: 0, y1: 0, x2: Math.cos(radians) * 200, y2: Math.sin(radians) * 200, controlX: Math.cos(radians) * 100, controlY: Math.sin(radians) * 100 };
+    const [x1, y1, x2, y2] = wallHatchPath([wall], 12).split(" M ")[3].replace("M ", "").split(" L ").join(" ").split(" ").map(Number);
+    return Math.round(Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI - degrees);
+  });
+  assert.deepEqual(slopes, [45, 45, 45]);
+});
+
+test("la trama de un muro no depende del sentido en que se dibujó", () => {
+  const forward = { x1: 0, y1: 0, x2: 160, y2: -90, controlX: 80, controlY: -45 };
+  const backward = { x1: 160, y1: -90, x2: 0, y2: 0, controlX: 80, controlY: -45 };
+  assert.equal(wallHatchPath([backward], 12), wallHatchPath([forward], 12));
 });

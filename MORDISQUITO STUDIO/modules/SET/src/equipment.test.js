@@ -7,6 +7,7 @@ import {
   fieldOfViewFromFocal,
   focalFromFieldOfView,
   fullFrameEquivalent,
+  heightAngleStrokes,
   shotListRows,
   variantOverrides,
 } from "./equipment.js";
@@ -64,4 +65,25 @@ test("los proyectos antiguos reciben los campos nuevos de cámara sin cambiar su
   assert.equal(camera.cameraSensorWidth, 36);
   assert.equal(camera.shotDescription, "");
   assert.throws(() => normalizeProject({ objects: [{ id: "c2", type: "camera", cameraSensorWidth: -1 }] }));
+});
+
+test("dibuja la «I» de altura y angulación según la convención", () => {
+  assert.deepEqual(heightAngleStrokes("", ""), []);
+  const eyeY = (strokes) => strokes[3][1];
+  const rayEnd = (strokes) => [strokes[3][2], strokes[3][3], strokes[4][2], strokes[4][3]];
+  const normal = heightAngleStrokes("Normal", "Normal");
+  assert.deepEqual(normal.slice(0, 3), [[0.22, 0, 0.22, 1], [0.04, 0, 0.4, 0], [0.04, 1, 0.4, 1]]);
+  assert.equal(eyeY(normal), 0.5);
+  assert.ok(eyeY(heightAngleStrokes("Alta", "Normal")) < 0.2);
+  assert.ok(eyeY(heightAngleStrokes("Baja", "Normal")) > 0.8);
+  // Picado: los dos rayos bajan; contrapicado: suben; cenital: ojo arriba mirando abajo.
+  const [, picadoY1, , picadoY2] = rayEnd(heightAngleStrokes("Normal", "Picado"));
+  assert.ok(picadoY1 > 0.5 && picadoY2 > 0.5);
+  const [, contraY1, , contraY2] = rayEnd(heightAngleStrokes("Normal", "Contrapicado"));
+  assert.ok(contraY1 < 0.5 && contraY2 < 0.5);
+  const cenital = heightAngleStrokes("Alta", "Cenital");
+  assert.ok(eyeY(cenital) < 0.1 && rayEnd(cenital)[1] > 0.4);
+  assert.equal(heightAngleStrokes("Normal", "Holandés").length, normal.length + 1);
+  const [row] = shotListRows([createObject("camera", "CAM A", { shotHeight: "Alta", shotAngle: "Picado" })]);
+  assert.deepEqual([row.height, row.cameraAngle], ["Alta", "Picado"]);
 });

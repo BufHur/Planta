@@ -21,8 +21,11 @@ const TYPE_DEFAULTS = {
     shotNumber: "",
     shotSize: "",
     shotAngle: "",
+    shotHeight: "",
     shotMovement: "",
     shotDescription: "",
+    // Posiciones siguientes (2, 3…) de un travelling; la posición 1 es la propia cámara.
+    positions: [],
     // Eje de acción de referencia: null = automático (según quién está en cuadro), "none" = no comprobar.
     axisId: null,
   },
@@ -32,6 +35,10 @@ const TYPE_DEFAULTS = {
     lookDirectionVisible: true,
     movementArrowVisible: false,
     actionText: "",
+    // Posiciones siguientes (2, 3…) del personaje; la posición 1 es el propio personaje.
+    positions: [],
+    // La trayectoria pasa en curva por las posiciones salvo que se pida recta.
+    straightTrajectory: false,
     movementMode: "fixed",
     showTrajectory: true,
     positionPath: null,
@@ -133,6 +140,7 @@ export function createObject(type, name, overrides = {}) {
     object.positionPath = normalizePositionPath(object.positionPath);
     object.movementMode = object.positionPath ? object.movementMode ?? "path" : object.movementMode ?? "fixed";
     object.showTrajectory = object.showTrajectory !== false;
+    object.positions = normalizePositions(object.positions);
   }
   if (type === "drawing") {
     object.drawingKind = object.drawingKind === "vector" ? "vector" : "freehand";
@@ -157,6 +165,19 @@ function normalizeDrawingPoints(points) {
       y: Number(point.y),
       ...(Number.isFinite(Number(point.inX)) && Number.isFinite(Number(point.inY)) ? { inX: Number(point.inX), inY: Number(point.inY) } : {}),
       ...(Number.isFinite(Number(point.outX)) && Number.isFinite(Number(point.outY)) ? { outX: Number(point.outX), outY: Number(point.outY) } : {}),
+    }));
+}
+
+function normalizePositions(positions) {
+  if (!Array.isArray(positions)) return [];
+  return positions
+    .filter((position) => Number.isFinite(Number(position?.x)) && Number.isFinite(Number(position?.y)))
+    .map((position) => ({
+      id: position.id ?? crypto.randomUUID(),
+      x: Number(position.x),
+      y: Number(position.y),
+      rotation: Number.isFinite(Number(position.rotation)) && position.rotation !== null ? Number(position.rotation) : null,
+      corner: Boolean(position.corner),
     }));
 }
 
