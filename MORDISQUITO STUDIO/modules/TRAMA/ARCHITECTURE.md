@@ -53,7 +53,7 @@ TRAMA no debe inventar un formato aislado para SET. El puente entre modulos se h
 mediante:
 
 ```text
-core/shared-data/studioProjectSchema.js
+core/shared-data/studioProject.js (contrato comun v2)
 ```
 
 El adaptador de TRAMA vive en:

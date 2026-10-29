@@ -33,10 +33,13 @@ Contiene decisiones de arquitectura, criterios de producto y acuerdos de estruct
 
 ## Flujo previsto
 
+Todos los modulos comparten un unico proyecto con el contrato comun v2
+(`core/shared-data`, ver su README): un proyecto en el centro, varias puertas.
+
 ```text
-TRAMA -> core/scenes + core/characters + core/locations
-core/shared-data -> SET
-SET -> plantas de camara por escena
+TRAMA -> secuencias, escenas, personajes y localizaciones (ids estables)
+SET   -> escenarios y plantas por escena (modules.SET)
+ORDEN -> dias y orden de rodaje, agrupando escenas por localizacion (modules.ORDEN)
 ```
 
 Este flujo debe ampliarse despues hacia CORTE, ORDEN, MOTOR, FONDO, ENCUADRE y RACCORD.

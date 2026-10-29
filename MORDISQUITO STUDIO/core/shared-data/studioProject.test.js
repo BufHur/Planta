@@ -1,0 +1,125 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  LEGACY_SCHEMA_V1,
+  createStudioProject,
+  importModuleData,
+  normalizeStudioProject,
+  sceneCode,
+  scenesByLocation,
+  setModuleData,
+} from "./studioProject.js";
+
+// Guion de TRAMA con dos secuencias: el robo en el banco y la comisaría.
+const tramaScript = (overrides = {}) => ({
+  work: { title: "La noche del robo" },
+  sequences: [
+    { ref: "seq-1", number: "3", title: "El robo" },
+    { ref: "seq-2", number: "4", title: "La huida" },
+  ],
+  locations: [{ ref: "banco", name: "Banco" }, { ref: "comisaria", name: "Comisaría" }],
+  characters: [{ ref: "lucia", name: "Lucía" }, { ref: "toni", name: "Toni" }],
+  scenes: [
+    { ref: "b1", sequenceRef: "seq-1", letter: "A", locationRef: "banco", intExt: "INT.", timeOfDay: "DÍA", characterRefs: ["lucia", "toni"] },
+    { ref: "b2", sequenceRef: "seq-1", letter: "B", locationRef: "comisaria", intExt: "INT.", timeOfDay: "DÍA", characterRefs: ["lucia"] },
+    { ref: "b3", sequenceRef: "seq-2", letter: "A", locationRef: "banco", intExt: "EXT.", timeOfDay: "NOCHE", characterRefs: ["toni"] },
+  ],
+  ...overrides,
+});
+
+test("los ids son estables: renombrar o renumerar no los cambia", () => {
+  const first = importModuleData(createStudioProject(), "TRAMA", tramaScript());
+  const lucia = first.project.characters.find((item) => item.name === "Lucía");
+  const scene = first.project.scenes.find((item) => item.origin.ref === "b2");
+  assert.match(lucia.id, /^chr_[a-z0-9]+$/);
+  assert.equal(sceneCode(first.project, scene), "3B");
+
+  const renamed = tramaScript();
+  renamed.characters[0] = { ref: "lucia", name: "Lucía Martín" };
+  renamed.sequences[0] = { ref: "seq-1", number: "5", title: "El robo" };
+  const second = importModuleData(first.project, "TRAMA", renamed).project;
+  assert.equal(second.characters.find((item) => item.id === lucia.id).name, "Lucía Martín");
+  assert.equal(sceneCode(second, second.scenes.find((item) => item.id === scene.id)), "5B");
+});
+
+test("reimportar conserva lo de otros módulos y marca las escenas desaparecidas sin borrarlas", () => {
+  const { project } = importModuleData(createStudioProject(), "TRAMA", tramaScript());
+  const comisaria = project.scenes.find((item) => item.origin.ref === "b2");
+  const withPlans = setModuleData(project, "SET", { plans: [{ id: "plan-1", sceneId: comisaria.id }] });
+  const shorter = tramaScript({ scenes: tramaScript().scenes.filter((scene) => scene.ref !== "b2") });
+  const result = importModuleData(withPlans, "TRAMA", shorter);
+  const kept = result.project.scenes.find((item) => item.id === comisaria.id);
+  assert.equal(kept.status, "missing");
+  assert.deepEqual(result.report.missing, [{ kind: "scenes", id: comisaria.id }]);
+  assert.deepEqual(result.project.modules.SET.plans, [{ id: "plan-1", sceneId: comisaria.id }]);
+  // Si vuelve al guion, recupera su id y deja de estar desaparecida.
+  const back = importModuleData(result.project, "TRAMA", tramaScript());
+  assert.equal(back.project.scenes.find((item) => item.id === comisaria.id).status, "active");
+  assert.deepEqual(back.report.restored, [{ kind: "scenes", id: comisaria.id }]);
+});
+
+test("SET suelta crea escenas provisionales y TRAMA las adopta sin cambiar sus ids", () => {
+  const alone = importModuleData(createStudioProject({ title: "Corto" }), "SET", {
+    sequences: [{ ref: "s3", number: "3", title: "Robo" }],
+    locations: [{ ref: "l1", name: "comisaria" }],
+    scenes: [{ ref: "e1", sequenceRef: "s3", letter: "b", locationRef: "l1", intExt: "INT." }],
+    data: { plans: [{ id: "plan-1", sceneRef: "e1" }] },
+  });
+  const provisional = alone.project.scenes[0];
+  assert.equal(provisional.provisional, true);
+  assert.equal(alone.refs.scenes.e1, provisional.id);
+
+  const adopted = importModuleData(alone.project, "TRAMA", tramaScript());
+  const scene = adopted.project.scenes.find((item) => item.id === provisional.id);
+  assert.equal(scene.provisional, false);
+  assert.deepEqual(scene.origin, { module: "TRAMA", ref: "b2" });
+  assert.equal(adopted.project.locations.filter((item) => item.name === "Comisaría").length, 1, "la localización se reconoce por nombre");
+  assert.equal(adopted.project.scenes.length, 3);
+  assert.ok(adopted.report.adopted.some((entry) => entry.id === provisional.id));
+  assert.deepEqual(adopted.project.modules.SET, { plans: [{ id: "plan-1", sceneRef: "e1" }] });
+});
+
+test("un módulo que no es dueño no modifica los datos del dueño", () => {
+  const { project } = importModuleData(createStudioProject(), "TRAMA", tramaScript());
+  const result = importModuleData(project, "SET", { characters: [{ ref: "x", name: "Lucía", aliases: ["Lu"] }] });
+  const lucia = result.project.characters.find((item) => item.name === "Lucía");
+  assert.deepEqual(lucia.aliases, []);
+  assert.equal(result.report.ignored.length, 1);
+});
+
+test("las escenas se agrupan por escenario en orden de guion para el plan de rodaje", () => {
+  const { project } = importModuleData(createStudioProject(), "TRAMA", tramaScript());
+  const groups = scenesByLocation(project).map(({ location, scenes }) => [location.name, scenes.map((scene) => sceneCode(project, scene))]);
+  assert.deepEqual(groups, [["Banco", ["3A", "4A"]], ["Comisaría", ["3B"]]]);
+});
+
+test("migra la v1: ids nuevos, el antiguo como origen y cada escena en su secuencia provisional", () => {
+  const v1 = {
+    schemaVersion: LEGACY_SCHEMA_V1,
+    sourceModule: "TRAMA",
+    project: { title: "Antiguo" },
+    scenes: [{ id: "scene-012", number: 12, heading: "INT. COCINA - NOCHE", setting: "INT.", locationId: "location-cocina", timeOfDay: "NOCHE", characterIds: ["character-ana"], source: { module: "TRAMA", blockId: "blk-9" } }],
+    characters: [{ id: "character-ana", name: "Ana" }],
+    locations: [{ id: "location-cocina", name: "Cocina", settingTypes: ["INT."] }],
+    screenplay: { blocks: [] },
+  };
+  const project = normalizeStudioProject(v1);
+  assert.equal(project.schemaVersion, 2);
+  assert.equal(project.work.title, "Antiguo");
+  const [scene] = project.scenes;
+  assert.match(scene.id, /^scn_/);
+  assert.deepEqual(scene.origin, { module: "TRAMA", ref: "blk-9" });
+  assert.equal(sceneCode(project, scene), "12A");
+  assert.equal(project.sequences[0].provisional, true);
+  assert.deepEqual(scene.characterIds, [project.characters[0].id]);
+  assert.equal(scene.locationId, project.locations[0].id);
+  assert.deepEqual(project.modules.TRAMA, { screenplay: { blocks: [] } });
+});
+
+test("un proyecto v2 se normaliza conservando ids y apartados", () => {
+  const { project } = importModuleData(createStudioProject({ title: "Obra" }), "TRAMA", tramaScript());
+  const reopened = normalizeStudioProject(JSON.parse(JSON.stringify(setModuleData(project, "ORDEN", { days: [] }))));
+  assert.equal(reopened.id, project.id);
+  assert.deepEqual(reopened.scenes.map((item) => item.id), project.scenes.map((item) => item.id));
+  assert.deepEqual(reopened.modules.ORDEN, { days: [] });
+});

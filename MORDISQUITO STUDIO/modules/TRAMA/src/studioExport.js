@@ -1,34 +1,60 @@
 import {
-  createCharacterId,
-  createLocationId,
-  createSceneId,
   createStudioProject,
-} from "../../../core/shared-data/studioProjectSchema.js";
+  importModuleData,
+  nameKey,
+} from "../../../core/shared-data/studioProject.js";
 import {
   deriveCharacters,
   deriveScenes,
   parseSceneHeading,
 } from "./screenplayRules.js";
 
-export function buildStudioProjectFromTrama(blocks, title) {
-  const scenes = deriveStudioScenes(blocks);
-  const characters = deriveStudioCharacters(blocks, scenes);
-  const locations = deriveStudioLocations(scenes);
-
-  return createStudioProject({
-    sourceModule: "TRAMA",
-    title,
-    scenes,
-    characters,
-    locations,
-    screenplay: {
-      blocks: blocks.map((block) => ({
-        id: block.id,
-        type: block.type,
-        text: block.text,
-      })),
-    },
+// Datos del guion para el contrato común v2. TRAMA es dueña de secuencias, escenas,
+// personajes y localizaciones; las refs son las suyas (id de bloque para las escenas y el
+// nombre normalizado para personajes y localizaciones) y el contrato les da ids estables.
+// TRAMA aún no marca secuencias: cada escena abre una secuencia provisional con su número y
+// la letra A, que se sustituirá cuando el editor las distinga.
+export function tramaStudioData(blocks, title) {
+  const scenes = deriveScenes(blocks);
+  const locations = new Map();
+  const studioScenes = scenes.map((scene) => {
+    const parsed = parseSceneHeading(scene.title);
+    const locationName = parsed.location || scene.location;
+    if (locationName) {
+      const key = nameKey(locationName);
+      if (!locations.has(key)) locations.set(key, { ref: key, name: locationName, settingTypes: new Set() });
+      if (parsed.setting) locations.get(key).settingTypes.add(parsed.setting);
+    }
+    return {
+      ref: scene.id,
+      sequenceRef: `sequence-${scene.id}`,
+      letter: "A",
+      heading: scene.title,
+      locationRef: locationName ? nameKey(locationName) : null,
+      intExt: parsed.setting || "",
+      timeOfDay: parsed.time || scene.time || "",
+      characterRefs: scene.characters.map((name) => nameKey(name)),
+      summary: firstActionAfterScene(blocks, scene.id),
+    };
   });
+  return {
+    work: { title },
+    sequences: scenes.map((scene, index) => ({ ref: `sequence-${scene.id}`, number: String(scene.number), order: index, provisional: true })),
+    characters: deriveCharacters(blocks).map((character) => ({ ref: nameKey(character.name), name: character.name })),
+    locations: [...locations.values()].map((location) => ({ ...location, settingTypes: [...location.settingTypes] })),
+    scenes: studioScenes,
+    data: {
+      screenplay: {
+        blocks: blocks.map((block) => ({ id: block.id, type: block.type, text: block.text })),
+      },
+    },
+  };
+}
+
+// Proyecto común con el guion. Si se pasa un proyecto existente, el guion se reimporta en
+// él sin perder lo de otros módulos (plantas de SET, fichas de la biblia, días de ORDEN).
+export function buildStudioProjectFromTrama(blocks, title, project = createStudioProject({ title, createdBy: "TRAMA" })) {
+  return importModuleData(project, "TRAMA", tramaStudioData(blocks, title)).project;
 }
 
 export function downloadStudioProjectJson(blocks, title) {
@@ -42,78 +68,6 @@ export function downloadStudioProjectJson(blocks, title) {
   anchor.download = `${title || "proyecto"}-mordisquito-studio.json`;
   anchor.click();
   URL.revokeObjectURL(url);
-}
-
-function deriveStudioScenes(blocks) {
-  const tramaScenes = deriveScenes(blocks);
-  return tramaScenes.map((scene) => {
-    const parsed = parseSceneHeading(scene.title);
-    const sceneId = createSceneId(scene.number);
-    const characterIds = scene.characters.map((name) => createCharacterId(name));
-    return {
-      id: sceneId,
-      number: scene.number,
-      heading: scene.title,
-      setting: parsed.setting || "",
-      locationId: createLocationId(parsed.location || scene.location),
-      locationName: parsed.location || scene.location,
-      timeOfDay: parsed.time || scene.time,
-      characterIds,
-      summary: firstActionAfterScene(blocks, scene.id),
-      source: {
-        module: "TRAMA",
-        blockId: scene.id,
-      },
-    };
-  });
-}
-
-function deriveStudioCharacters(blocks, scenes) {
-  const sceneIdsByCharacter = new Map();
-
-  scenes.forEach((scene) => {
-    scene.characterIds.forEach((characterId) => {
-      if (!sceneIdsByCharacter.has(characterId)) {
-        sceneIdsByCharacter.set(characterId, new Set());
-      }
-      sceneIdsByCharacter.get(characterId).add(scene.id);
-    });
-  });
-
-  return deriveCharacters(blocks).map((character) => {
-    const id = createCharacterId(character.name);
-    return {
-      id,
-      name: character.name,
-      sceneIds: Array.from(sceneIdsByCharacter.get(id) || []),
-      dialogueBlocks: character.count,
-    };
-  });
-}
-
-function deriveStudioLocations(scenes) {
-  const locations = new Map();
-
-  scenes.forEach((scene) => {
-    if (!scene.locationName) return;
-    const id = scene.locationId;
-    if (!locations.has(id)) {
-      locations.set(id, {
-        id,
-        name: scene.locationName,
-        sceneIds: [],
-        settingTypes: new Set(),
-      });
-    }
-    const location = locations.get(id);
-    location.sceneIds.push(scene.id);
-    if (scene.setting) location.settingTypes.add(scene.setting);
-  });
-
-  return Array.from(locations.values()).map((location) => ({
-    ...location,
-    settingTypes: Array.from(location.settingTypes),
-  }));
 }
 
 function firstActionAfterScene(blocks, sceneBlockId) {

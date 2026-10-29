@@ -1,0 +1,9 @@
+{
+  "name": "@mordisquito-studio/core",
+  "private": true,
+  "type": "module",
+  "description": "Núcleo compartido de MORDISQUITO STUDIO: contrato común de proyecto.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

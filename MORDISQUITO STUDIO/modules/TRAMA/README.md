@@ -13,7 +13,7 @@ TRAMA puede exportar un JSON de MORDISQUITO STUDIO desde el boton `Studio`.
 Ese archivo usa el contrato:
 
 ```text
-core/shared-data/studioProjectSchema.js
+core/shared-data/studioProject.js (contrato comun v2)
 ```
 
 Incluye:

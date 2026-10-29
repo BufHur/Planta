@@ -1,0 +1,259 @@
+// Contrato común de MORDISQUITO STUDIO, versión 2: «un proyecto en el centro, varias puertas».
+//
+// Un único proyecto guarda la obra y su estructura narrativa (episodios, secuencias, escenas,
+// personajes, localizaciones y planos) con identificadores estables, y un apartado por
+// módulo (TRAMA, BIBLIA, SET, ORDEN…) donde cada app guarda lo suyo sin tocar lo demás.
+// Cada app puede abrirse sola: crea por debajo un proyecto sencillo con este mismo formato.
+//
+// Vocabulario: la escena es todo lo que ocurre en un mismo espacio y tiempo; la secuencia es
+// la unidad dramática que agrupa una o varias escenas. Las escenas se numeran con la
+// secuencia y una letra, siempre: ESC. 3A, ESC. 3B…
+
+export const STUDIO_SCHEMA = "mordisquito-studio-project";
+export const STUDIO_SCHEMA_VERSION = 2;
+export const LEGACY_SCHEMA_V1 = "mordisquito-studio-project-v1";
+
+export const COLLECTIONS = ["episodes", "sequences", "scenes", "characters", "locations", "shots"];
+// Orden de importación: primero lo que otros datos referencian.
+const IMPORT_ORDER = ["episodes", "sequences", "characters", "locations", "scenes", "shots"];
+
+// Dueño de cada colección compartida. Solo el dueño la define; los demás la leen y, si el
+// dato aún no existe, pueden crearlo como provisional (p. ej. SET usada sin guion). Cuando
+// llega el dueño, reconoce el provisional y se queda con él sin cambiar su id.
+// Las fichas de personaje (BIBLIA), las plantas (SET) y los días de rodaje (ORDEN) viven en
+// el apartado de cada módulo, dentro de `modules`.
+export const OWNERSHIP = {
+  episodes: "TRAMA",
+  sequences: "TRAMA",
+  scenes: "TRAMA",
+  characters: "TRAMA",
+  locations: "TRAMA",
+  shots: "SET",
+};
+
+const PREFIX = { project: "prj", episodes: "epi", sequences: "seq", scenes: "scn", characters: "chr", locations: "loc", shots: "sht" };
+
+// Campos que describe cada colección (además de id, origin, provisional y status) y cómo
+// apuntan a otras colecciones: las referencias llegan como `ref` del módulo y se guardan como id.
+const FIELDS = {
+  episodes: { number: "", title: "", order: 0 },
+  sequences: { episodeId: null, number: "", title: "", order: 0 },
+  scenes: { sequenceId: null, letter: "", heading: "", locationId: null, intExt: "", timeOfDay: "", characterIds: [], summary: "", order: 0 },
+  characters: { name: "", aliases: [] },
+  locations: { name: "", settingTypes: [] },
+  shots: { sceneId: null, number: "", description: "", size: "", movement: "", order: 0 },
+};
+const LINKS = {
+  sequences: { episodeRef: ["episodeId", "episodes"] },
+  scenes: { sequenceRef: ["sequenceId", "sequences"], locationRef: ["locationId", "locations"], characterRefs: ["characterIds", "characters"] },
+  shots: { sceneRef: ["sceneId", "scenes"] },
+};
+
+export function createId(kind) {
+  const random = globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 16)
+    : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  return `${PREFIX[kind] ?? kind}_${random}`;
+}
+
+const now = () => new Date().toISOString();
+const text = (value) => String(value ?? "").trim();
+export const nameKey = (value) => text(value).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ");
+
+export function createStudioProject({ title = "", createdBy = null } = {}) {
+  const stamp = now();
+  return {
+    schema: STUDIO_SCHEMA,
+    schemaVersion: STUDIO_SCHEMA_VERSION,
+    id: createId("project"),
+    createdAt: stamp,
+    updatedAt: stamp,
+    createdBy,
+    work: { title: text(title), production: "", direction: "" },
+    episodes: [],
+    sequences: [],
+    scenes: [],
+    characters: [],
+    locations: [],
+    shots: [],
+    modules: {},
+  };
+}
+
+function normalizeEntity(kind, entity) {
+  const base = { ...FIELDS[kind] };
+  Object.keys(base).forEach((key) => {
+    if (entity?.[key] === undefined) return;
+    base[key] = Array.isArray(base[key]) ? [...(entity[key] ?? [])] : entity[key];
+  });
+  return {
+    id: entity?.id || createId(kind),
+    ...base,
+    origin: entity?.origin?.module ? { module: entity.origin.module, ref: String(entity.origin.ref ?? "") } : null,
+    provisional: Boolean(entity?.provisional),
+    status: entity?.status === "missing" ? "missing" : "active",
+  };
+}
+
+// Acepta un proyecto v2 (completando lo que falte) o uno v1 (migrándolo).
+export function normalizeStudioProject(input) {
+  if (input?.schemaVersion === LEGACY_SCHEMA_V1) return migrateV1(input);
+  const project = createStudioProject();
+  return {
+    ...project,
+    ...Object.fromEntries(["id", "createdAt", "updatedAt", "createdBy"].filter((key) => input?.[key]).map((key) => [key, input[key]])),
+    work: { ...project.work, ...(input?.work ?? {}) },
+    ...Object.fromEntries(COLLECTIONS.map((kind) => [kind, (input?.[kind] ?? []).map((entity) => normalizeEntity(kind, entity))])),
+    modules: { ...(input?.modules ?? {}) },
+  };
+}
+
+// v1 derivaba los ids del número o del nombre (scene-012, character-lucia). Se generan ids
+// nuevos y el antiguo queda como referencia de origen. Sin secuencias en v1, cada escena
+// abre su propia secuencia provisional con su número y la letra A.
+export function migrateV1(v1) {
+  const module = v1?.sourceModule || "TRAMA";
+  const { project } = importModuleData(createStudioProject({ title: v1?.project?.title }), module, {
+    complete: false,
+    sequences: (v1?.scenes ?? []).map((scene) => ({ ref: `sequence-of-${scene.id}`, number: String(scene.number ?? ""), provisional: true })),
+    scenes: (v1?.scenes ?? []).map((scene) => ({
+      ref: scene.source?.blockId ?? scene.id,
+      sequenceRef: `sequence-of-${scene.id}`,
+      letter: "A",
+      heading: scene.heading ?? "",
+      locationRef: scene.locationId ?? null,
+      intExt: scene.setting ?? "",
+      timeOfDay: scene.timeOfDay ?? "",
+      characterRefs: scene.characterIds ?? [],
+      summary: scene.summary ?? "",
+    })),
+    characters: (v1?.characters ?? []).map((character) => ({ ref: character.id, name: character.name })),
+    locations: (v1?.locations ?? []).map((location) => ({ ref: location.id, name: location.name, settingTypes: location.settingTypes ?? [] })),
+    data: v1?.screenplay ? { screenplay: v1.screenplay } : undefined,
+  });
+  return project;
+}
+
+// Clave para reconocer un dato que llega sin origen conocido.
+function matchKey(kind, entity, project) {
+  if (kind === "characters" || kind === "locations") return nameKey(entity.name);
+  if (kind === "episodes" || kind === "sequences") return text(entity.number) && `${entity.episodeId ?? ""}#${text(entity.number)}`;
+  if (kind === "scenes") {
+    const sequence = project.sequences.find((item) => item.id === entity.sequenceId);
+    return sequence && text(entity.letter) ? `${sequence.id}#${text(entity.letter).toUpperCase()}` : "";
+  }
+  if (kind === "shots") return entity.sceneId && text(entity.number) ? `${entity.sceneId}#${text(entity.number)}` : "";
+  return "";
+}
+
+// Importa los datos de un módulo en el proyecto sin perder nada de los demás:
+// - Reconoce cada dato por su origen (módulo + ref) o, si no, por número o nombre.
+// - El dueño de una colección actualiza sus datos y adopta los provisionales; un módulo que
+//   no es dueño solo crea provisionales y solo modifica los que creó él.
+// - Con `complete` (por defecto para el dueño), lo que el dueño dejó de enviar se marca como
+//   «missing» en lugar de borrarse: sus plantas, planos y días siguen ahí.
+// - `data` sustituye solo el apartado propio del módulo en `modules`.
+// Devuelve el proyecto nuevo, el mapa ref → id de cada colección y un informe de cambios.
+export function importModuleData(project, module, incoming = {}) {
+  const next = { ...project, work: { ...project.work }, modules: { ...project.modules } };
+  const refs = {};
+  const report = { added: [], updated: [], adopted: [], missing: [], restored: [], ignored: [] };
+
+  Object.entries(incoming.work ?? {}).forEach(([key, value]) => {
+    if (text(value)) next.work[key] = text(value);
+  });
+
+  IMPORT_ORDER.forEach((kind) => {
+    const items = incoming[kind];
+    refs[kind] = {};
+    if (!Array.isArray(items)) return;
+    const owner = OWNERSHIP[kind] === module;
+    const list = [...next[kind]];
+    const seen = new Set();
+    items.forEach((raw) => {
+      const resolved = { ...raw };
+      Object.entries(LINKS[kind] ?? {}).forEach(([refKey, [field, target]]) => {
+        if (!(refKey in raw)) return;
+        resolved[field] = Array.isArray(raw[refKey])
+          ? raw[refKey].map((ref) => refs[target]?.[ref] ?? lookupByOrigin(next, target, module, ref)).filter(Boolean)
+          : refs[target]?.[raw[refKey]] ?? lookupByOrigin(next, target, module, raw[refKey]) ?? null;
+      });
+      const ref = String(raw.ref ?? "");
+      let index = ref ? list.findIndex((entity) => entity.origin?.module === module && entity.origin.ref === ref) : -1;
+      if (index < 0) {
+        const key = matchKey(kind, resolved, next);
+        index = key ? list.findIndex((entity) => !seen.has(entity.id) && matchKey(kind, entity, next) === key) : -1;
+      }
+      if (index < 0) {
+        const entity = normalizeEntity(kind, { ...resolved, id: undefined, origin: ref ? { module, ref } : null, provisional: !owner || Boolean(raw.provisional) });
+        list.push(entity);
+        refs[kind][ref] = entity.id;
+        seen.add(entity.id);
+        report.added.push({ kind, id: entity.id });
+        return;
+      }
+      const current = list[index];
+      seen.add(current.id);
+      refs[kind][ref] = current.id;
+      const mine = current.origin?.module === module;
+      if (!owner && !(current.provisional && mine)) {
+        if (!mine) report.ignored.push({ kind, id: current.id });
+        return;
+      }
+      const adopted = owner && current.provisional && !raw.provisional;
+      const updated = normalizeEntity(kind, { ...current, ...pickFields(kind, resolved), id: current.id, origin: ref ? { module, ref } : current.origin, provisional: owner ? Boolean(raw.provisional) : current.provisional, status: "active" });
+      if (current.status === "missing") report.restored.push({ kind, id: current.id });
+      if (adopted) report.adopted.push({ kind, id: current.id });
+      report.updated.push({ kind, id: current.id });
+      list[index] = updated;
+    });
+    if (owner && incoming.complete !== false) {
+      list.forEach((entity, index) => {
+        if (seen.has(entity.id) || entity.origin?.module !== module || entity.status === "missing") return;
+        list[index] = { ...entity, status: "missing" };
+        report.missing.push({ kind, id: entity.id });
+      });
+    }
+    next[kind] = list;
+  });
+
+  if (incoming.data !== undefined) next.modules[module] = incoming.data;
+  next.updatedAt = now();
+  return { project: next, refs, report };
+}
+
+function pickFields(kind, entity) {
+  return Object.fromEntries(Object.keys(FIELDS[kind]).filter((key) => entity[key] !== undefined).map((key) => [key, entity[key]]));
+}
+
+function lookupByOrigin(project, kind, module, ref) {
+  if (ref === null || ref === undefined || ref === "") return null;
+  return project[kind]?.find((entity) => entity.origin?.module === module && entity.origin.ref === String(ref))?.id ?? null;
+}
+
+// Guarda el apartado de un módulo sin tocar nada más.
+export function setModuleData(project, module, data) {
+  return { ...project, modules: { ...project.modules, [module]: data }, updatedAt: now() };
+}
+
+// «3B» a partir de la secuencia y la letra de la escena; vacío si falta alguno.
+export function sceneCode(project, scene) {
+  const sequence = project.sequences.find((item) => item.id === scene?.sequenceId);
+  const number = text(sequence?.number);
+  const letter = text(scene?.letter).toUpperCase();
+  return number && letter ? `${number}${letter}` : "";
+}
+
+// Escenas agrupadas por localización (escenario), en orden de guion: la base de un plan de
+// rodaje que no vuelve dos veces al mismo sitio.
+export function scenesByLocation(project) {
+  const order = (scene) => {
+    const sequence = project.sequences.find((item) => item.id === scene.sequenceId);
+    return [sequence?.order ?? 0, Number.parseFloat(sequence?.number) || 0, scene.order ?? 0, text(scene.letter)];
+  };
+  const compare = (a, b) => order(a).reduce((result, value, index) => result || (value < order(b)[index] ? -1 : value > order(b)[index] ? 1 : 0), 0);
+  return project.locations.map((location) => ({
+    location,
+    scenes: project.scenes.filter((scene) => scene.locationId === location.id && scene.status !== "missing").sort(compare),
+  }));
+}
