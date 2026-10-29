@@ -1,5 +1,9 @@
 # Lanzador de MORDISQUITO STUDIO
 
+> **Congelado (29-10-2026).** Por decisión de Juan, tras el estudio de mercado: primero se
+> termina SET. El lanzador se queda como prototipo y no se conecta a ninguna app hasta que
+> haya al menos dos apps que aporten valor juntas. Las apps no deben depender de él.
+
 La pantalla de inicio de la suite: proyectos → apps. Sigue el principio «un proyecto en el
 centro, varias puertas».
 

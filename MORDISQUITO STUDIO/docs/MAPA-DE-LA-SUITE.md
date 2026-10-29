@@ -57,18 +57,21 @@ guion), y el dueño los adopta después; lo que desaparece se marca, no se borra
 3. BIBLIA sin carpeta (ver arriba).
 4. El design-system está vacío: cada app tiene hoy su propio estilo.
 
-## Orden de desarrollo recomendado
+## Orden de desarrollo (decidido el 29-10-2026, tras el estudio de mercado)
 
-1. **Cerrar el puente TRAMA → SET**: que SET abra un proyecto v2 exportado por TRAMA.
-   Es lo que demuestra que la suite existe. (Chat de SET + chat de TRAMA.)
-2. **Lanzador mínimo**: pantalla de proyectos que abre TRAMA y SET sobre el mismo proyecto.
-   (Este chat central.)
-3. **ORDEN**: el contrato ya lo prevé y tiene `scenesByLocation`; es el siguiente paso
-   natural para un rodaje real.
-4. **CORTE**: el desglose alimenta a ORDEN y MOTOR.
-5. **RACCORD**: se apoya en los planos de SET.
-6. **MOTOR y FONDO**: producción y presupuesto, cuando haya desglose y plan de rodaje.
-7. **ENCUADRE**: independiente; puede hacerse cuando apetezca.
+1. **Terminar SET del todo.** Es la puerta de entrada. Antes de lanzar: proyecto de ejemplo,
+   español claro, deshacer, guardar en archivo y recuperar sin pérdidas, PDF legible con
+   leyenda y lista de planos. (Chat de SET.)
+2. **Archivo de proyecto** en el ordenador (no solo en el navegador), con el formato v2.
+   Lo necesita SET para guardar con confianza y la futura app de escritorio. (Este chat.)
+3. **Importar guiones** de otras herramientas (.fdx de Final Draft/Celtx, .fountain) para no
+   obligar a escribir en TRAMA.
+4. **ORDEN**: pasar escenas y planos de SET al plan de rodaje (`scenesByLocation` ya existe).
+5. **TRAMA**, **CORTE**, **RACCORD**, **MOTOR**, **FONDO**, **ENCUADRE**: solo cuando el uso
+   real lo pida.
+
+El **lanzador** (`launcher/`) queda congelado como prototipo hasta que dos apps aporten valor
+juntas. Fuente: estudio de mercado de 29-10-2026 (en Descargas de Juan).
 
 Antes de empezar cada app nueva: añadir sus datos a la tabla OWNERSHIP del contrato
 (este chat) y luego abrirle su propio chat.
