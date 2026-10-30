@@ -33,7 +33,7 @@ export function createExampleProject() {
     y: 0,
     rotation: 90,
     actionText: "Cena; se levanta y va a la ventana",
-    positions: [{ x: -60, y: -120, rotation: null }, { x: 60, y: -180, rotation: 0 }],
+    positions: [{ x: -60, y: -120, rotation: null }, { x: 60, y: -180, rotation: null }],
   });
   const toni = createObject("person", "Toni", { color: "#36586B", x: 115, y: 0, rotation: 270, actionText: "Cena; no contesta" });
 

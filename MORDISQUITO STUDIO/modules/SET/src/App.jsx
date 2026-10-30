@@ -1452,6 +1452,9 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
                           onClick={() => onUpdate({ positions: object.positions.map((item) => item.id === position.id ? { ...item, corner: !item.corner } : item) })}
                         >{position.corner ? "Esquina" : "Curva"}</button>
                       )}
+                      {index > 0 && object.positions.find((item) => item.id === position.id)?.rotation != null && (
+                        <button type="button" title="Vuelve a mirar hacia donde llega el recorrido" onClick={() => onUpdate({ positions: object.positions.map((item) => item.id === position.id ? { ...item, rotation: null } : item) })}>Mirada auto</button>
+                      )}
                       {index > 0 && <button type="button" onClick={() => onUpdate({ positions: object.positions.filter((item) => item.id !== position.id) })}>Quitar</button>}
                     </li>
                   ))}
@@ -1465,8 +1468,8 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
                 <Plus size={15} /> Añadir posición
               </button>
               {positions.length > 0 && <p className="property-hint">{isCurvedTrajectory(object)
-                ? "Arrastra cada figura atenuada para colocarla; doble clic en una para que el recorrido gire en seco (esquina). Animar recorre las posiciones en orden."
-                : "Arrastra cada figura atenuada para colocarla. Animar recorre las posiciones en orden."}</p>}
+                ? "Arrastra cada figura atenuada para colocarla y su punto rojo para orientarla; doble clic en una para que el recorrido gire en seco (esquina). Animar recorre las posiciones en orden."
+                : "Arrastra cada figura atenuada para colocarla y su punto rojo para orientarla. Animar recorre las posiciones en orden."}</p>}
             </section>
           )}
           {object.type === "light" && (

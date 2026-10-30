@@ -1132,7 +1132,8 @@ function trajectoryGeometry(object, frames) {
     // Posiciones numeradas: el recorrido (curvo o recto) empieza y acaba en el borde de las figuras.
     const samples = positionSamples(object);
     const total = samples.at(-1).distance;
-    const inset = Math.min(total / 3, Math.max(object.width, object.height) / 2 + 4);
+    // La flecha llega al borde de la figura: el cuerpo de un personaje es su ancho; el de una cámara, algo más.
+    const inset = Math.min(total / 3, object.type === "person" ? object.width / 2 + 1 : Math.max(object.width, object.height) / 2 + 4);
     const trimmed = samples.filter((sample) => sample.distance >= inset && sample.distance <= total - inset);
     if (trimmed.length < 2) return null;
     const end = trimmed.at(-1);
@@ -1938,6 +1939,14 @@ export default function EditorCanvas({
     onUpdate(object.id, { positions: object.positions.map((position) => position.id === positionId ? { ...position, corner: !position.corner } : position) });
   };
 
+  const startPositionRotate = (event, object, point) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onInteractionStart();
+    dragRef.current = { kind: "position-rotate", id: object.id, positionId: point.id, original: object, center: { x: point.x, y: point.y } };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
   const continueWallFromEndpoint = (event, wall, side) => {
     event.preventDefault();
     event.stopPropagation();
@@ -2374,6 +2383,13 @@ export default function EditorCanvas({
     }
     if (drag.kind === "camera-link") {
       setLinkPreview({ cameraId: original.id, point });
+      return;
+    }
+
+    if (drag.kind === "position-rotate") {
+      const raw = Math.atan2(point.y - drag.center.y, point.x - drag.center.x) * 180 / Math.PI - FACING_OFFSET[drag.original.type];
+      const rotation = ((Math.round(event.shiftKey ? Math.round(raw / 15) * 15 : raw) % 360) + 360) % 360;
+      onUpdate(drag.id, { positions: drag.original.positions.map((position) => position.id === drag.positionId ? { ...position, rotation } : position) });
       return;
     }
 
@@ -2903,6 +2919,10 @@ export default function EditorCanvas({
                   && !(selected.type === "camera" && selected.trackingTargetId) && (
                   <AimHandle object={selected} onHandleDown={startHandleInteraction} />
                 )}
+                {/* Cada posición del recorrido se orienta igual que la figura real, con su propio punto. */}
+                {!animationEditing && !animationMode && tool === "select" && hasPositions(selected) && !selected.locked && positionChain(selected).slice(1).map((point) => (
+                  <AimHandle key={`aim-${point.id}`} object={{ ...selected, x: point.x, y: point.y, rotation: point.rotation }} onHandleDown={(event) => startPositionRotate(event, selected, point)} />
+                ))}
                 {!animationEditing && tool === "transform" && selected.type === "camera" && (
                   <CameraTrackingControl
                     camera={selected}
