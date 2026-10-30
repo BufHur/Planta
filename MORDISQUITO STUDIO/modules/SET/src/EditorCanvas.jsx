@@ -56,32 +56,32 @@ import cameraActivePng from "./assets/planta-camara-activo.png";
 import cameraDefaultPng from "./assets/planta-camara-defecto.png";
 import personActivePng from "./assets/planta-personaje-activo.png";
 import personDefaultPng from "./assets/planta-personaje-defecto.png";
-import chairPng from "./assets/atrezo-silla.png";
-import squareTablePng from "./assets/atrezo-mesa-cuadrada.png";
-import rectangularTablePng from "./assets/atrezo-mesa-rectangular.png";
-import roundTablePng from "./assets/atrezo-mesa-redonda.png";
-import ovalTablePng from "./assets/atrezo-mesa-ovalada.png";
-import sofaSvg from "./assets/prop-sofa.svg";
-import bedSvg from "./assets/prop-bed.svg";
-import wardrobeSvg from "./assets/prop-wardrobe.svg";
-import carSvg from "./assets/prop-car.svg";
-import bicycleSvg from "./assets/prop-bicycle.svg";
-import suitcaseSvg from "./assets/prop-suitcase.svg";
-import crateSvg from "./assets/prop-crate.svg";
-import laptopSvg from "./assets/prop-laptop.svg";
-import phoneSvg from "./assets/prop-phone.svg";
-import bookSvg from "./assets/prop-book.svg";
-import cupSvg from "./assets/prop-cup.svg";
-import bottleSvg from "./assets/prop-bottle.svg";
-import clapperboardSvg from "./assets/prop-clapperboard.svg";
-import radioSvg from "./assets/prop-radio.svg";
-import monitorSvg from "./assets/prop-monitor.svg";
-import floorLampSvg from "./assets/prop-floor-lamp.svg";
-import coatRackSvg from "./assets/prop-coat-rack.svg";
-import mirrorSvg from "./assets/prop-mirror.svg";
-import directorChairSvg from "./assets/prop-director-chair.svg";
-import boomMicSvg from "./assets/prop-boom-mic.svg";
-import plantSvg from "./assets/prop-plant.svg";
+import chairSvg from "./assets/prop-chair.svg?raw";
+import squareTableSvg from "./assets/prop-table-square.svg?raw";
+import rectangularTableSvg from "./assets/prop-table-rectangular.svg?raw";
+import roundTableSvg from "./assets/prop-table-round.svg?raw";
+import ovalTableSvg from "./assets/prop-table-oval.svg?raw";
+import sofaSvg from "./assets/prop-sofa.svg?raw";
+import bedSvg from "./assets/prop-bed.svg?raw";
+import wardrobeSvg from "./assets/prop-wardrobe.svg?raw";
+import carSvg from "./assets/prop-car.svg?raw";
+import bicycleSvg from "./assets/prop-bicycle.svg?raw";
+import suitcaseSvg from "./assets/prop-suitcase.svg?raw";
+import crateSvg from "./assets/prop-crate.svg?raw";
+import laptopSvg from "./assets/prop-laptop.svg?raw";
+import phoneSvg from "./assets/prop-phone.svg?raw";
+import bookSvg from "./assets/prop-book.svg?raw";
+import cupSvg from "./assets/prop-cup.svg?raw";
+import bottleSvg from "./assets/prop-bottle.svg?raw";
+import clapperboardSvg from "./assets/prop-clapperboard.svg?raw";
+import radioSvg from "./assets/prop-radio.svg?raw";
+import monitorSvg from "./assets/prop-monitor.svg?raw";
+import floorLampSvg from "./assets/prop-floor-lamp.svg?raw";
+import coatRackSvg from "./assets/prop-coat-rack.svg?raw";
+import mirrorSvg from "./assets/prop-mirror.svg?raw";
+import directorChairSvg from "./assets/prop-director-chair.svg?raw";
+import boomMicSvg from "./assets/prop-boom-mic.svg?raw";
+import plantSvg from "./assets/prop-plant.svg?raw";
 
 const GRID_SIZE = 20;
 const CAMERA_ICON_SIZE = 68;
@@ -420,11 +420,11 @@ function LightShape({ object, active = false }) {
 }
 
 const PROP_IMAGES = {
-  chair: chairPng,
-  "table-square": squareTablePng,
-  "table-rectangular": rectangularTablePng,
-  "table-round": roundTablePng,
-  "table-oval": ovalTablePng,
+  chair: chairSvg,
+  "table-square": squareTableSvg,
+  "table-rectangular": rectangularTableSvg,
+  "table-round": roundTableSvg,
+  "table-oval": ovalTableSvg,
   sofa: sofaSvg,
   bed: bedSvg,
   wardrobe: wardrobeSvg,
@@ -448,8 +448,25 @@ const PROP_IMAGES = {
   plant: plantSvg,
 };
 
+// El atrezo se dibuja en planta cenital y dentro del plano (no como imagen) para que su trazo
+// tenga el mismo grosor en todo el mobiliario, sea cual sea el tamaño del objeto.
+const lineIcons = new Map();
+function lineIcon(source) {
+  if (!lineIcons.has(source)) {
+    lineIcons.set(source, { viewBox: source.match(/viewBox="([^"]+)"/)?.[1], fit: source.match(/preserveAspectRatio="([^"]+)"/)?.[1] ?? "xMidYMid meet", body: source.slice(source.indexOf(">") + 1, source.lastIndexOf("</svg>")) });
+  }
+  return lineIcons.get(source);
+}
+
 function PropShape({ object }) {
-  return <image className="prop-png-icon" href={PROP_IMAGES[object.propKind] ?? chairPng} x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} preserveAspectRatio="xMidYMid meet" opacity={object.opacity ?? 1} />;
+  const icon = lineIcon(PROP_IMAGES[object.propKind] ?? chairSvg);
+  const box = { x: -object.width / 2, y: -object.height / 2, width: object.width, height: object.height };
+  return (
+    <g className="prop-line-icon" opacity={object.opacity ?? 1}>
+      <rect className="prop-hit" {...box} />
+      <svg {...box} viewBox={icon.viewBox} preserveAspectRatio={icon.fit} overflow="visible" dangerouslySetInnerHTML={{ __html: icon.body }} />
+    </g>
+  );
 }
 
 function VectorShape({ object }) {
@@ -565,16 +582,13 @@ function TextShape({ object }) {
 }
 
 function DoorShape({ object }) {
-  // El rótulo ADENTRO/AFUERA gira con la puerta; si quedaría cabeza abajo, se le da la vuelta.
-  const turn = (((object.rotation || 0) % 360) + 360) % 360;
-  const upright = (y) => (turn > 90 && turn < 270 ? `rotate(180 0 ${y})` : undefined);
+  // Sin rótulo ADENTRO/AFUERA: el arco de apertura ya dice hacia dónde abre.
   const width = Math.max(40, object.width ?? 90);
   const halfWidth = width / 2;
   const hingeX = object.hingeSide === "right" ? halfWidth : -halfWidth;
   const closedX = -hingeX;
   const swingSign = object.swingDirection === "out" ? -1 : 1;
   const openY = swingSign * width;
-  const labelY = swingSign * (width + 16);
   const openingDepth = Math.max(18, object.wallThickness ?? object.height ?? 18) + 6;
   const frameWidth = Math.min(10, Math.max(6, openingDepth * 0.28));
   const frames = <>
@@ -600,7 +614,6 @@ function DoorShape({ object }) {
         {frames}
         <path className="door-swing" d={`M 0 0 Q ${-halfWidth} ${openY / 2} ${-halfWidth} ${swingSign * leaf} M 0 0 Q ${halfWidth} ${openY / 2} ${halfWidth} ${swingSign * leaf}`} />
         <path className="door-leaf" d={`M ${-halfWidth} 0 V ${swingSign * leaf} M ${halfWidth} 0 V ${swingSign * leaf}`} />
-        <text className="door-direction-label" x="0" y={swingSign * (leaf + 16)} transform={upright(swingSign * (leaf + 16))}>{object.swingDirection === "out" ? "AFUERA" : "ADENTRO"}</text>
       </>
     );
   }
@@ -610,9 +623,6 @@ function DoorShape({ object }) {
       {frames}
       <path className="door-swing" d={`M ${closedX} 0 Q ${closedX} ${openY} ${hingeX} ${openY}`} />
       <path className="door-leaf" d={`M ${hingeX} 0 L ${hingeX} ${openY}`} />
-      <text className="door-direction-label" x="0" y={labelY} transform={upright(labelY)}>
-        {object.swingDirection === "out" ? "AFUERA" : "ADENTRO"}
-      </text>
     </>
   );
 }

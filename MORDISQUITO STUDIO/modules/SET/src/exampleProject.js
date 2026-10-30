@@ -22,8 +22,8 @@ export function createExampleProject() {
   const window = opening("window", { x: 60, y: -225 }, { windowKind: "sliding", width: 160 });
   const room = createObject("text", "Salón", { text: "Salón", textRole: "room", fontFamily: "Cormorant Garamond", fontSize: 30, fill: "#6f6f6f", width: 280, height: 50, x: 165, y: 188 });
   const table = createObject("prop", "Mesa", { ...variantOverrides("prop", "table-rectangular"), x: 0, y: 0 });
-  const chairLucia = createObject("prop", "Silla", { ...variantOverrides("prop", "chair"), x: -100, y: 0, rotation: 90 });
-  const chairToni = createObject("prop", "Silla", { ...variantOverrides("prop", "chair"), x: 100, y: 0, rotation: 270 });
+  const chairLucia = createObject("prop", "Silla", { ...variantOverrides("prop", "chair"), x: -100, y: 0, rotation: 270 });
+  const chairToni = createObject("prop", "Silla", { ...variantOverrides("prop", "chair"), x: 100, y: 0, rotation: 90 });
   const sofa = createObject("prop", "Sofá", { ...variantOverrides("prop", "sofa"), x: 170, y: -170 });
 
   // Lucía y Toni cenan frente a frente; al final ella se levanta y va a la ventana.

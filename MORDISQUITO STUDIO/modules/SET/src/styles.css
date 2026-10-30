@@ -625,8 +625,15 @@ button { border: 0; cursor: pointer; }
 .canvas-object .equipment-body .direction-marker { fill: currentColor; }
 .canvas-object > path.freehand-stroke { fill: none; }
 .canvas-object .direction-marker { fill: currentColor; stroke: currentColor; }
-.canvas-object .camera-cone { fill: rgba(139, 46, 35, 0.045); stroke: rgba(139, 46, 35, 0.48); stroke-dasharray: 5 5; pointer-events: none; }
-.canvas-object .light-beam { fill: rgba(139, 46, 35, 0.045); stroke: rgba(139, 46, 35, 0.42); stroke-dasharray: 5 5; pointer-events: none; }
+/* Conos y haces en gris neutro: el rojo queda para el eje y para lo seleccionado. La cámara
+   lleva borde continuo y la luz discontinuo, para distinguirlos también en blanco y negro. */
+.canvas-object .camera-cone { fill: rgba(17, 17, 17, 0.028); stroke: rgba(17, 17, 17, 0.3); stroke-width: 1; pointer-events: none; }
+.canvas-object .light-beam { fill: rgba(17, 17, 17, 0.022); stroke: rgba(17, 17, 17, 0.26); stroke-width: 1; stroke-dasharray: 4 4; pointer-events: none; }
+.canvas-object.is-selected .camera-cone,
+.canvas-object.is-selected .light-beam { fill: rgba(139, 46, 35, 0.06); stroke: rgba(139, 46, 35, 0.6); }
+/* Atrezo de línea: trazo fino y fijo, por debajo de muros, personajes y cámaras. */
+.canvas-object .prop-line-icon * { fill: none; stroke: currentColor; stroke-width: 1.1; stroke-opacity: 0.82; vector-effect: non-scaling-stroke; }
+.canvas-object .prop-line-icon .prop-hit { fill: transparent; stroke: none; }
 .person-identity circle { stroke: var(--papel-claro); stroke-width: 1.5; }
 .person-identity text {
   fill: var(--papel-claro);
@@ -728,9 +735,9 @@ button { border: 0; cursor: pointer; }
   fill: var(--papel-claro); stroke: none;
 }
 .canvas-object .door-frame {
-  fill: currentColor;
-  stroke: var(--papel-claro);
-  stroke-width: 0.8;
+  fill: var(--papel-claro);
+  stroke: currentColor;
+  stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 .canvas-object .door-jambs,
@@ -739,10 +746,6 @@ button { border: 0; cursor: pointer; }
   fill: none; stroke: currentColor; stroke-width: 1.25; vector-effect: non-scaling-stroke;
 }
 .canvas-object .door-swing { stroke-dasharray: 3 2; }
-.canvas-object .door-direction-label {
-  fill: currentColor; stroke: none; font: 600 7px "Manrope", sans-serif;
-  letter-spacing: 0.1em; text-anchor: middle; pointer-events: none;
-}
 .canvas-object .window-opening { fill: var(--papel-claro); stroke: none; }
 .canvas-object .window-jambs,
 .canvas-object .window-symbol {
@@ -1144,13 +1147,14 @@ button { border: 0; cursor: pointer; }
 /* Eje de acción (180°) y avisos de encuadre. Texto en unidades del plano: se exporta tal cual. */
 .action-axis-side { fill: rgba(139, 46, 35, 0.035); stroke: none; }
 .action-axis-line { fill: none; stroke: var(--mordisco); stroke-width: 1.6; stroke-dasharray: 14 6 3 6; vector-effect: non-scaling-stroke; }
-.action-axis-label { fill: var(--mordisco); font: 600 11px "Manrope", sans-serif; letter-spacing: 0.12em; text-anchor: middle; dominant-baseline: middle; }
+/* Los rótulos llevan un halo de papel para que la línea del eje no los tache. */
+.action-axis-label { fill: var(--mordisco); font: 600 11px "Manrope", sans-serif; letter-spacing: 0.12em; text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: var(--papel-claro); stroke-width: 5px; stroke-linejoin: round; }
 .action-axis-marker circle { fill: var(--papel-claro); stroke: var(--piedra); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .action-axis-marker text { fill: var(--piedra); font: 600 11px "Manrope", sans-serif; text-anchor: middle; dominant-baseline: middle; }
 .action-axis-marker.is-camera-side circle { fill: var(--mordisco); stroke: var(--mordisco); }
 .action-axis-marker.is-camera-side text { fill: var(--papel-claro); }
 .axis-jump-warning { fill: var(--piedra); font: italic 600 10px "Manrope", sans-serif; letter-spacing: 0.02em; text-anchor: middle; pointer-events: none; }
-.action-axis-camera-side { fill: var(--mordisco); font: 600 9px "Manrope", sans-serif; letter-spacing: 0.14em; text-anchor: middle; dominant-baseline: middle; }
+.action-axis-camera-side { fill: var(--piedra); font: 600 9px "Manrope", sans-serif; letter-spacing: 0.14em; text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: var(--papel-claro); stroke-width: 4px; stroke-linejoin: round; }
 .axis-help small { display: block; margin: 4px 0 6px; color: var(--piedra); font-size: 11.5px; line-height: 1.4; }
 .framing-readout { display: grid; gap: 4px; margin: 0 0 13px; padding: 9px 10px; background: var(--control); border-left: 2px solid var(--linea); font-size: 12px; }
 .framing-readout > span { color: var(--piedra); font-size: 11px; }

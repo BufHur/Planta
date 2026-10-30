@@ -1427,9 +1427,9 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
               {cameraChecks.some((check) => check.jumps) && (
                 <div className="framing-readout axis-help">
                   <span>{cameraChecks.filter((check) => check.jumps).map((check) => `${check.label} · ${check.names}`).join(" · ")}</span>
-                  <strong>Esta cámara está al otro lado del eje.</strong>
+                  <strong>Esta cámara salta el eje.</strong>
                   <small>En este plano los personajes se verán con las posiciones cambiadas respecto a las cámaras del otro lado. A veces se busca (un cambio de punto de vista, un giro de la escena); si es tu caso, márcalo.</small>
-                  <ToggleField label="Cruce intencionado" checked={object.axisCrossingIntended} onChange={(axisCrossingIntended) => onUpdate({ axisCrossingIntended }, { baseOnly: true })} />
+                  <ToggleField label="Salto intencionado" checked={object.axisCrossingIntended} onChange={(axisCrossingIntended) => onUpdate({ axisCrossingIntended }, { baseOnly: true })} />
                 </div>
               )}
             </section>
@@ -1761,7 +1761,7 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
                         <p className="property-hint">{!report?.cameras.length
                           ? "Ninguna cámara tiene a estos personajes en cuadro."
                           : jumping.length
-                            ? `Al otro lado: ${jumping.map((camera) => camera.name).join(", ")}.`
+                            ? `Saltan el eje: ${jumping.map((camera) => camera.name).join(", ")}.`
                             : `Lo respetan ${report.cameras.length === 1 ? "la cámara" : `las ${report.cameras.length} cámaras`} que lo usan.`}</p>
                         <div className="axis-card-actions">
                           {!report?.primary && <button onClick={() => onActionAxes((list) => [axis, ...list.filter((item) => item.id !== axis.id)])}>Hacer principal</button>}

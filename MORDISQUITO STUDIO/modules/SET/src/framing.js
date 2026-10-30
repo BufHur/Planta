@@ -137,14 +137,14 @@ export function axesReport(axes, objects) {
   return { axes: report, cameras: byCamera };
 }
 
-// Aviso para una cámara que queda al otro lado de uno o varios ejes: «Al otro lado del eje 2»
-// o «Al otro lado de los ejes 1 y 3». Cruzar el eje no es un error (a veces se busca), así que
-// es una ayuda neutra; con `intended` (cruce intencionado) se anota en lugar de avisar.
+// Aviso para una cámara que salta uno o varios ejes: «Salto del eje 2» o «Salto de los ejes 1
+// y 3». Saltar el eje no es siempre un error (a veces se busca); con `intended` (salto
+// intencionado) se anota como tal: «Salto intencionado del eje 2».
 export function axisJumpLabel(checks, { intended = false } = {}) {
   const numbers = (checks ?? []).filter((check) => check.jumps).map((check) => check.label.replace("Eje ", ""));
   if (!numbers.length) return "";
   const list = numbers.length === 1 ? `del eje ${numbers[0]}` : `de los ejes ${numbers.slice(0, -1).join(", ")} y ${numbers.at(-1)}`;
-  return intended ? `Cruza a propósito ${list.replace(/^de(l)? /, (match) => (match === "del " ? "el " : ""))}` : `Al otro lado ${list}`;
+  return intended ? `Salto intencionado ${list}` : `Salto ${list}`;
 }
 
 // Lista de ejes válida: sin personajes inexistentes ni parejas repetidas.

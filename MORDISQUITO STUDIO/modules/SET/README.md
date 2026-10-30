@@ -32,8 +32,9 @@ Esta copia parte de SET 0.1.0-beta.3 e incorpora material de las ramas PLANTA-de
 - **Proyecto de ejemplo**: Archivo › Abrir el ejemplo (o el botón de la planta vacía) abre «Ejemplo · La cena»: un salón con dos personajes, tres cámaras numeradas, el eje y la lista de planos, para enseñar SET sin dibujar nada antes.
 - **Guardar en archivo**: además del guardado automático en el navegador, «Guardar en archivo» (Ctrl+S) crea una copia independiente del proyecto completo (escenas, escenarios e imágenes) que se puede llevar a otro ordenador y abrir con «Abrir proyecto…». La cabecera indica si el proyecto solo está en el navegador o ya tiene copia en archivo.
 - **Altura y angulación**: el dato se guarda siempre y aparece en la lista de planos; en Configurar exportación se elige cómo se ve en la planta (nada, texto «ALTA · PICADO» o el símbolo «I» de los apuntes) y la leyenda lo explica.
-- **Eje de 180°**: una sola marca, «LADO DE CÁMARA». Una cámara al otro lado no se da por error: lleva un aviso neutro («Al otro lado del eje 1») con su explicación en el inspector, y se puede marcar como «Cruce intencionado».
+- **Eje de 180°**: una sola marca, «LADO DE CÁMARA». Una cámara al otro lado lleva el aviso «Salto del eje 1» con su explicación en el inspector; si el salto se busca, se marca como «Salto intencionado».
 - **PDF más legible**: la planta ocupa más espacio en su hoja (el encuadre usa la forma real de conos y haces) y se lee en blanco y negro (cada personaje con su propia línea discontinua).
+- **Trazo más equilibrado**: el atrezo de línea (sofá, cama, coche…) tiene el mismo trazo fino sea cual sea su tamaño; los conos de cámara y los haces de luz pasan a gris (continuo la cámara, discontinuo la luz) y solo se tiñen de rojo al seleccionarlos, de modo que el rojo queda para el eje; los rótulos del eje llevan un halo para que la línea no los tache y las jambas de la puerta ya no pesan más que el muro.
 
 Los proyectos anteriores se abren sin cambios (cada uno se convierte en un escenario con una escena): sus cámaras conservan el ángulo y reciben sensor Full Frame por defecto.
 
