@@ -1,6 +1,7 @@
 import { normalizeSceneInfo } from "./sceneInfo.js";
 import { normalizeTimeline } from "./timeline.js";
 import { normalizeActionAxes } from "./framing.js";
+import { cameraVariant } from "./equipment.js";
 import { activatePlan, commitWorkspace, createWorkspace, metadataForPlan, normalizeWorkspace } from "./workspace.js";
 
 // 11: varias escenas por escenario sobre el contrato común v2 (workspace).
@@ -20,6 +21,8 @@ const TYPE_DEFAULTS = {
     showTrajectory: true,
     positionPath: null,
     cameraSubtype: null,
+    // Nota libre del equipo (modelo, soporte, accesorios); no cambia el dibujo.
+    cameraEquipment: "",
     cameraSensorWidth: 36,
     shotNumber: "",
     shotSize: "",
@@ -289,7 +292,11 @@ export function normalizeObjects(input, { removeDemo = false } = {}) {
       return createWall(object.wallKind === "mobile" ? "mobile" : "fixed", object);
     }
     const name = object.name || object.label || nextAutomaticName(supported.slice(0, index), object.type);
-    return createObject(object.type, name, { ...object, name, label: name });
+    // Las cámaras de antes de «Equipo» pasan su tipo a esa nota para no perder el dato.
+    const equipment = object.type === "camera" && object.cameraEquipment == null && object.cameraSubtype
+      ? { cameraEquipment: cameraVariant(object.cameraSubtype).label }
+      : {};
+    return createObject(object.type, name, { ...object, ...equipment, name, label: name });
   });
 }
 

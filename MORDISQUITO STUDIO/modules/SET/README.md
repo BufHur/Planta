@@ -6,7 +6,7 @@ SET es el editor web de plantas de cámara de El Mordisquito Films. Esta versió
 
 Esta copia parte de SET 0.1.0-beta.3 e incorpora material de las ramas PLANTA-desarrollo y PLANTA-experimentos:
 
-- **Cámaras**: nueve tipos además de la cámara por defecto (cine compacta, modular y analógica, ENG, broadcast, videocámara, DSLR/mirrorless, PTZ y smartphone).
+- **Cámaras**: una sola «Cámara» en la biblioteca; el modelo, el soporte o los accesorios se anotan en el campo libre «Equipo» del inspector, que sale en la lista de planos y el PDF. Las cámaras de proyectos antiguos conservan su dibujo y su tipo pasa a «Equipo».
 - **Iluminación**: Fresnel, PAR, panel LED, softbox, tubo LED y reflector, además del foco original. Las fuentes amplias proyectan un haz con la anchura del emisor.
 - **Atrezzo**: los 26 objetos que ya incluía el código (mobiliario, objetos, vehículos y material de rodaje) aparecen ahora en la biblioteca.
 - **Óptica**: sensor y focal en el inspector. El ángulo del cono se calcula a partir de ellos, se muestra el equivalente Full Frame y cambiar de sensor conserva la focal.
@@ -35,6 +35,7 @@ Esta copia parte de SET 0.1.0-beta.3 e incorpora material de las ramas PLANTA-de
 - **Eje de 180°**: una sola marca, «LADO DE CÁMARA». Una cámara al otro lado lleva el aviso «Salto del eje 1» con su explicación en el inspector; si el salto se busca, se marca como «Salto intencionado».
 - **PDF más legible**: la planta ocupa más espacio en su hoja (el encuadre usa la forma real de conos y haces) y se lee en blanco y negro (cada personaje con su propia línea discontinua).
 - **Trazo más equilibrado**: el atrezo de línea (sofá, cama, coche…) tiene el mismo trazo fino sea cual sea su tamaño; los conos de cámara y los haces de luz pasan a gris (continuo la cámara, discontinuo la luz) y solo se tiñen de rojo al seleccionarlos, de modo que el rojo queda para el eje; los rótulos del eje llevan un halo para que la línea no los tache y las jambas de la puerta ya no pesan más que el muro.
+- **Una sola familia de dibujo**: cámara, foco, personaje, silla y mesas se dibujan en planta cenital y en vectorial, con el mismo trazo que el resto del plano (antes eran ilustraciones en gris, algunas vistas de frente o de lado). La cámara es un único símbolo, cuerpo y objetivo en trapecio, como en los apuntes; se imprime nítida a cualquier tamaño y el archivo de la app pasa de 0,97 a 0,79 MB.
 
 Los proyectos anteriores se abren sin cambios (cada uno se convierte en un escenario con una escena): sus cámaras conservan el ángulo y reciben sensor Full Frame por defecto.
 

@@ -47,15 +47,9 @@ import {
 } from "./geometry";
 import { hasPositions, isCurvedTrajectory, positionChain, positionSamples, trajectoryDash } from "./positions";
 import { createWall, nextAutomaticName } from "./projectModel";
-import { cameraVariant, heightAngleStrokes, heightAngleText, lightVariant, movementMark, variantOverrides } from "./equipment";
+import { heightAngleStrokes, heightAngleText, lightVariant, movementMark, variantOverrides } from "./equipment";
 import { CAMERA_OPTICAL_Y, axesReport, axisJumpLabel } from "./framing";
 import { spatialHandles } from "./timeline";
-import lightActivePng from "./assets/planta-iluminacion-foco-activo.png";
-import lightDefaultPng from "./assets/planta-iluminacion-foco-defecto.png";
-import cameraActivePng from "./assets/planta-camara-activo.png";
-import cameraDefaultPng from "./assets/planta-camara-defecto.png";
-import personActivePng from "./assets/planta-personaje-activo.png";
-import personDefaultPng from "./assets/planta-personaje-defecto.png";
 import chairSvg from "./assets/prop-chair.svg?raw";
 import squareTableSvg from "./assets/prop-table-square.svg?raw";
 import rectangularTableSvg from "./assets/prop-table-rectangular.svg?raw";
@@ -250,85 +244,32 @@ function ActionAxisLayer({ report }) {
 }
 
 function selectionSize(object) {
-  if (object.type === "camera") return { width: Math.max(CAMERA_ICON_SIZE, cameraVariant(object.cameraSubtype).width ?? 0), height: CAMERA_ICON_SIZE };
+  if (object.type === "camera") return { width: CAMERA_ICON_SIZE, height: CAMERA_ICON_SIZE };
   return { width: object.width, height: object.height };
 }
 
-// Cuerpos de cámara en planta (objetivo hacia -X), recuperados de PLANTA-desarrollo.
-const CAMERA_BODIES = {
-  "cine-compacta": <>
-    <path d="M -36 -13 L -28 -7 V7 L -36 13 Z M -28 -11 H -20 V11 H -28" />
-    <rect x="-20" y="-18" width="48" height="36" rx="5" />
-    <path className="shape-line" d="M -11 -18 V-25 H18 V-18 M28 -11 H36 V11 H28 M -12 -10 H20 M -12 0 H20 M -12 10 H20" />
-  </>,
-  "cine-modular": <>
-    <path d="M -46 -13 L -37 -7 V7 L -46 13 Z M -37 -11 H -28 V11 H -37" />
-    <rect x="-28" y="-20" width="57" height="40" rx="3" />
-    <path className="shape-line" d="M -20 -20 V-28 H20 V-20 M29 -13 H44 V13 H29 M -21 -12 H20 M -21 -4 H20 M -21 4 H20 M -21 12 H10" />
-  </>,
-  "cine-analogica": <>
-    <circle className="shape-detail" cx="-7" cy="-23" r="12" />
-    <circle className="shape-detail" cx="12" cy="-23" r="12" />
-    <path d="M -44 -12 L -34 -7 V7 L -44 12 Z M -34 -10 H -25 V10 H -34" />
-    <rect x="-25" y="-17" width="56" height="34" rx="3" />
-    <path className="shape-line" d="M -18 17 V24 H23 V17 M31 -9 H42 V9 H31" />
-  </>,
-  eng: <>
-    <path d="M -31 -12 L -21 -7 V7 L -31 12 Z" />
-    <path d="M -21 -9 H -14 V9 H -21" />
-    <rect x="-14" y="-17" width="37" height="34" rx="4" />
-    <path className="shape-line" d="M -2 -17 V-22 H11 V-17 M23 -9 H30 V9 H23" />
-  </>,
-  broadcast: <>
-    <path d="M -42 -13 L -34 -7 V7 L -42 13 Z M -34 -11 H -25 V11 H -34" />
-    <rect x="-25" y="-18" width="52" height="36" rx="4" />
-    <path className="shape-line" d="M -17 -18 V-25 H18 V-18 M27 -12 H42 V12 H27 M -18 -10 H18 M -18 10 H18 M -8 18 V25 H25" />
-  </>,
-  videocamara: <>
-    <path d="M -32 -12 L -24 -7 V7 L -32 12 Z M -24 -9 H -17 V9 H -24" />
-    <rect x="-17" y="-15" width="45" height="30" rx="6" />
-    <path className="shape-line" d="M -7 -15 L0 -23 H20 V-18 H3 L0 -15 M28 -9 H34 V9 H28" />
-  </>,
-  dslr: <>
-    <path d="M -29 -10 H -18 V10 H -29 Z M -18 -14 H -10 V14 H -18" />
-    <path d="M -10 -18 H14 Q26 -18 26 -7 V12 H16 V18 H -10 V13 H -15 V-10 H -10 Z M -5 -18 L1 -25 H12 L18 -18" />
-    <circle className="shape-detail" cx="17" cy="-6" r="4" />
-  </>,
-  ptz: <>
-    <rect x="-8" y="-22" width="30" height="44" rx="4" />
-    <circle cx="0" r="15" />
-    <circle className="shape-detail" cx="-6" r="8" />
-    <path d="M -22 -6 H -14 V6 H -22 Z" />
-  </>,
-  smartphone: <>
-    <rect x="-35" y="-16" width="62" height="32" rx="6" />
-    <circle className="shape-detail" cx="-24" cy="0" r="6" />
-    <circle className="shape-detail" cx="-24" cy="0" r="2.5" />
-    <path className="shape-line" d="M 20 -8 V8" />
-  </>,
-};
+// Símbolo único de cámara en planta, como en los apuntes: cuerpo rectangular y objetivo en
+// trapecio abierto hacia el encuadre (hacia -X). El modelo de cámara se anota en «Equipo».
+const CAMERA_FRONT = 31;
 
-function CameraShape({ object, active = false }) {
+function CameraShape({ object }) {
   const distance = object.fieldOfViewDistance ?? 220;
   const width = Math.tan(((object.fieldOfViewAngle ?? 54) * Math.PI) / 360) * distance;
-  const variant = cameraVariant(object.cameraSubtype);
-  const body = variant.id ? CAMERA_BODIES[variant.id] : null;
   return (
     <>
-      {object.fieldOfViewVisible && <path className="camera-cone" d={`M ${-variant.front} ${CAMERA_OPTICAL_Y} L ${-distance} ${CAMERA_OPTICAL_Y - width} L ${-distance} ${CAMERA_OPTICAL_Y + width} Z`} />}
-      {body ? (
-        <g className="equipment-body" transform={`translate(0 ${CAMERA_OPTICAL_Y})`}>
-          {body}
-          <path className="direction-marker" d={`M ${-variant.front + 13} 0 L ${-variant.front + 21} -6 V6 Z`} />
-        </g>
-      ) : (
-        <image className="camera-png-icon" data-export-href={cameraDefaultPng} href={active ? cameraActivePng : cameraDefaultPng} x="-34" y="-34" width="68" height="68" preserveAspectRatio="xMidYMid meet" />
-      )}
+      {object.fieldOfViewVisible && <path className="camera-cone" d={`M ${-CAMERA_FRONT} ${CAMERA_OPTICAL_Y} L ${-distance} ${CAMERA_OPTICAL_Y - width} L ${-distance} ${CAMERA_OPTICAL_Y + width} Z`} />}
+      <g className="equipment-body" transform={`translate(0 ${CAMERA_OPTICAL_Y})`}>
+        <path d={`M ${-CAMERA_FRONT} -11 L -15 -6 V 6 L ${-CAMERA_FRONT} 11 Z`} />
+        <rect x="-15" y="-15" width="42" height="30" rx="3" />
+        <path className="shape-line" d="M 27 -5 H 32 V 5 H 27" />
+        <path className="direction-marker" d="M -9 0 L -1 -5 V 5 Z" />
+      </g>
     </>
   );
 }
 
-function PersonShape({ object, active = false }) {
+// Personaje visto desde arriba: hombros, cabeza y nariz hacia donde mira (-Y).
+function PersonShape({ object }) {
   const words = object.name.trim().split(/\s+/).filter(Boolean);
   const fallbackNumber = object.name.match(/\d+/)?.[0];
   const initials = words.length > 1 && !fallbackNumber
@@ -338,7 +279,11 @@ function PersonShape({ object, active = false }) {
       : (words[0]?.slice(0, 2) || "P").toUpperCase();
   return (
     <>
-      <image className="person-png-icon" data-export-href={personDefaultPng} href={active ? personActivePng : personDefaultPng} x="-25" y="-25" width="50" height="50" preserveAspectRatio="xMidYMid meet" />
+      <g className="equipment-body">
+        <rect x="-22.5" y="-3" width="45" height="15" rx="7.5" />
+        <circle cy="4.5" r="15" />
+        <path className="direction-marker" d="M 0 -17.5 L -6 -11.5 H 6 Z" />
+      </g>
       <g className="person-identity" transform="translate(0 4)" pointerEvents="none">
         <circle r="9" fill={object.color || "#36586B"} />
         <text x="0" y="0" textAnchor="middle">{initials}</text>
@@ -348,8 +293,14 @@ function PersonShape({ object, active = false }) {
   );
 }
 
-// Cuerpos de luz dibujados con el haz hacia +X y girados 90° para emitir hacia +Y.
+// Cuerpos de luz dibujados con el haz hacia +X y girados 90° para emitir hacia +Y. «Foco» es
+// el foco genérico: cuerpo, viseras abiertas hacia el haz y asa detrás.
 const LIGHT_BODIES = {
+  Foco: <>
+    <path className="shape-line" d="M -20 -6 H -26 V 6 H -20" />
+    <rect x="-20" y="-14" width="28" height="28" rx="3" />
+    <path d="M 8 -10 L 30 -18 V 18 L 8 10 Z" />
+  </>,
   Fresnel: <>
     <circle cx="-7" r="18" />
     <circle className="shape-detail" cx="-7" r="10" />
@@ -386,7 +337,7 @@ const LIGHT_BODIES = {
   </>,
 };
 
-function LightShape({ object, active = false }) {
+function LightShape({ object }) {
   const distance = object.lightBeamDistance ?? 190;
   const width = Math.tan(((object.lightBeamAngle ?? 45) * Math.PI) / 360) * distance;
   const variant = lightVariant(object.lightType);
@@ -405,16 +356,9 @@ function LightShape({ object, active = false }) {
   return (
     <>
       {object.lightBeamVisible && <path className="light-beam" d={`M 0 31 L ${-width} ${distance} L ${width} ${distance} Z`} />}
-      <image
-        className="light-png-icon"
-        data-export-href={lightDefaultPng}
-        href={active ? lightActivePng : lightDefaultPng}
-        x="-31"
-        y="-31"
-        width="62"
-        height="62"
-        preserveAspectRatio="xMidYMid meet"
-      />
+      <g className="equipment-body" transform="rotate(90)">
+        {LIGHT_BODIES.Foco}
+      </g>
     </>
   );
 }
@@ -649,9 +593,9 @@ function WindowShape({ object }) {
   );
 }
 
-function ObjectShape({ object, selected = false, cropEditing = false }) {
-  if (object.type === "camera") return <CameraShape object={object} active={selected} />;
-  if (object.type === "person") return <PersonShape object={object} active={selected} />;
+function ObjectShape({ object, cropEditing = false }) {
+  if (object.type === "camera") return <CameraShape object={object} />;
+  if (object.type === "person") return <PersonShape object={object} />;
   if (object.type === "door") return <DoorShape object={object} />;
   if (object.type === "window") return <WindowShape object={object} />;
   if (object.type === "prop") return <PropShape object={object} />;
@@ -659,7 +603,7 @@ function ObjectShape({ object, selected = false, cropEditing = false }) {
   if (object.type === "drawing") return <DrawingShape object={object} />;
   if (object.type === "image") return <ImageShape object={object} cropEditing={cropEditing} />;
   if (object.type === "text") return <TextShape object={object} />;
-  return <LightShape object={object} active={selected} />;
+  return <LightShape object={object} />;
 }
 
 function WallEndCap({ point, thickness }) {
@@ -1242,7 +1186,7 @@ function CameraMovementMarks({ objects, heightAngleStyle = "none" }) {
   return <g className="camera-movement-marks" pointerEvents="none">{objects.filter((object) => object.type === "camera").map((camera) => {
     const mark = movementMark(camera.shotMovement);
     if (!mark || (mark.kind === "dolly" && hasPositions(camera))) return null;
-    const front = cameraVariant(camera.cameraSubtype).front ?? 31;
+    const front = CAMERA_FRONT;
     const oy = CAMERA_OPTICAL_Y;
     if (mark.kind === "pan") {
       const radius = front + 20;

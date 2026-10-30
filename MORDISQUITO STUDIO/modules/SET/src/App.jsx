@@ -86,7 +86,6 @@ import { INT_EXT_OPTIONS, TIME_OF_DAY_OPTIONS, sceneCode, sceneHeading, sceneTim
 import { isCurvedTrajectory, nextPositionPoint, positionChain } from "./positions";
 import { axesReport, charactersInFrame, framingLabel, normalizeActionAxes } from "./framing";
 import {
-  CAMERA_VARIANTS,
   LIGHT_VARIANTS,
   PROP_CATALOG,
   SENSOR_FORMATS,
@@ -828,12 +827,9 @@ function CompactLibraryRail({ onAdd, onImportImage, onTool, onLayers }) {
           </div>
         </div>
       ))}
-      {paletteButton("cameras", "Cámaras", <CameraPlanIcon size={20} />, (
-        <div className="compact-palette list-palette">
-          <header><strong>Cámaras</strong><small>Elige el tipo de cámara</small></header>
-          {CAMERA_VARIANTS.map((variant) => <button key={variant.label} onClick={() => choose(() => onAdd("camera", undefined, variantOverrides("camera", variant.id)))}>{variant.label}</button>)}
-        </div>
-      ))}
+      <div className="compact-rail-slot" key="camera">
+        <button title="Cámara" aria-label="Cámara" onClick={() => choose(() => onAdd("camera"))}><CameraPlanIcon size={20} /></button>
+      </div>
       {paletteButton("lights", "Iluminación", <LightPlanIcon size={20} />, (
         <div className="compact-palette list-palette">
           <header><strong>Iluminación</strong><small>Elige el tipo de luz</small></header>
@@ -906,12 +902,10 @@ function Library({ onAdd, onCreateAxis, onImportImage, tool, onTool, activePanel
         <h2 className="catalog-section-title scene-title">Escena</h2>
         <section className="catalog-group catalog-group-direct scene-equipment">
           <div className="tool-list">
-            {(matches("Cámaras") || CAMERA_VARIANTS.some((variant) => matches(variant.label))) && (
-              <Family id="cameras" icon={<CameraPlanIcon size={19} />} title="Cámaras" summary="Cine, vídeo, foto y móvil" labels={["Cámaras", "Cámara", ...CAMERA_VARIANTS.map((variant) => variant.label)]}>
-                {CAMERA_VARIANTS.filter((variant) => matches(variant.label) || matches("Cámaras")).map((variant) => (
-                  <button key={variant.label} draggable onDragStart={(event) => beginDrag(event, `camera:${variant.id ?? ""}`)} onClick={() => onAdd("camera", undefined, variantOverrides("camera", variant.id))}><span>{variant.label}</span><b>+</b></button>
-                ))}
-              </Family>
+            {matches("Cámara") && (
+              <button className="tool-item" draggable onDragStart={(event) => beginDrag(event, "camera")} onClick={() => onAdd("camera")}>
+                <span className="tool-icon"><CameraPlanIcon size={20} /></span><span>Cámara</span><b>+</b>
+              </button>
             )}
             {(matches("Iluminación") || matches("Luz") || LIGHT_VARIANTS.some((variant) => matches(variant.label))) && (
               <Family id="lights" icon={<LightPlanIcon size={19} />} title="Iluminación" summary="Focos, LED, softbox y rebotes" labels={["Iluminación", "Luz", ...LIGHT_VARIANTS.map((variant) => variant.label)]}>
@@ -1627,7 +1621,7 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
               <>
                 <section className="property-section">
                   <h3>Equipo y óptica</h3>
-                <SelectField label="Tipo de cámara" value={object.cameraSubtype ?? ""} options={CAMERA_VARIANTS.map((variant) => [variant.id ?? "", variant.label])} onChange={(value) => onUpdate({ cameraSubtype: value || null })} />
+                <label className="field full"><span>Equipo</span><div><textarea rows="2" value={object.cameraEquipment ?? ""} placeholder="Modelo, soporte, accesorios… (opcional)" onChange={(event) => onUpdate({ cameraEquipment: event.target.value })} /></div></label>
                 <SelectField
                   label="Sensor"
                   value={String(object.cameraSensorWidth ?? 36)}

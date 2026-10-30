@@ -634,6 +634,8 @@ button { border: 0; cursor: pointer; }
 /* Atrezo de línea: trazo fino y fijo, por debajo de muros, personajes y cámaras. */
 .canvas-object .prop-line-icon * { fill: none; stroke: currentColor; stroke-width: 1.1; stroke-opacity: 0.82; vector-effect: non-scaling-stroke; }
 .canvas-object .prop-line-icon .prop-hit { fill: transparent; stroke: none; }
+/* El color del personaje va en su círculo con la inicial; la figura, en tinta como el resto. */
+.canvas-object.type-person:not(.is-selected):not(:hover) .equipment-body { color: var(--tinta); }
 .person-identity circle { stroke: var(--papel-claro); stroke-width: 1.5; }
 .person-identity text {
   fill: var(--papel-claro);

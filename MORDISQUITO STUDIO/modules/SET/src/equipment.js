@@ -236,7 +236,7 @@ export function shotListRows(objects, actionAxes = []) {
         id: camera.id,
         number: camera.shotNumber ?? "",
         name: camera.name,
-        equipment: cameraVariant(camera.cameraSubtype).label,
+        equipment: camera.cameraEquipment?.trim() ?? "",
         focal: Math.round(focalFromFieldOfView(camera.fieldOfViewAngle, sensor)),
         angle: Math.round(camera.fieldOfViewAngle ?? 54),
         sensor: sensorLabel(sensor),

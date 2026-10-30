@@ -47,11 +47,12 @@ test("la lista de planos ordena por número y después por nombre", () => {
     createObject("camera", "Cámara B", { shotNumber: "12B", fieldOfViewAngle: 39.6 }),
     createObject("person", "Ana"),
     createObject("camera", "Cámara C"),
-    createObject("camera", "Cámara A", { shotNumber: "12A", shotSize: "Plano medio", cameraSubtype: "dslr", cameraSensorWidth: 24.89 }),
+    createObject("camera", "Cámara A", { shotNumber: "12A", shotSize: "Plano medio", cameraEquipment: " Sony FX3 · gimbal ", cameraSensorWidth: 24.89 }),
   ];
   const rows = shotListRows(objects);
   assert.deepEqual(rows.map((row) => row.name), ["Cámara A", "Cámara B", "Cámara C"]);
-  assert.equal(rows[0].equipment, "DSLR / mirrorless");
+  assert.equal(rows[0].equipment, "Sony FX3 · gimbal");
+  assert.equal(rows[1].equipment, "");
   assert.equal(rows[0].sensor, "Super 35 (24,9 mm)");
   assert.equal(rows[1].focal, 50);
   assert.equal(rows[0].size, "Plano medio");
@@ -62,6 +63,9 @@ test("los proyectos antiguos reciben los campos nuevos de cámara sin cambiar su
   const [camera] = project.objects;
   assert.equal(camera.fieldOfViewAngle, 70);
   assert.equal(camera.cameraSubtype, null);
+  assert.equal(camera.cameraEquipment, "");
+  const old = normalizeProject({ version: 10, objects: [{ id: "c3", type: "camera", name: "Cámara D", x: 0, y: 0, cameraSubtype: "dslr" }] }).objects[0];
+  assert.equal(old.cameraEquipment, "DSLR / mirrorless");
   assert.equal(camera.cameraSensorWidth, 36);
   assert.equal(camera.shotDescription, "");
   assert.throws(() => normalizeProject({ objects: [{ id: "c2", type: "camera", cameraSensorWidth: -1 }] }));
