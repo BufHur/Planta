@@ -493,19 +493,36 @@ export function objectBounds(object) {
     };
   }
 
-  const beam = object.type === "camera" && object.fieldOfViewVisible !== false
-    ? object.fieldOfViewDistance
-    : object.type === "light" && object.lightBeamVisible !== false
-      ? object.lightBeamDistance
-      : object.movementArrowVisible ? 90 : 0;
-  const beamAngle = object.type === "camera" ? object.fieldOfViewAngle ?? 54 : object.lightBeamAngle ?? 45;
-  const beamRadius = beam ? Math.hypot(beam, Math.tan(beamAngle * Math.PI / 360) * beam) : 0;
-  const radius = Math.max(object.width ?? 50, object.height ?? 50, beamRadius) + 35;
+  // El cono de la cámara y el haz de la luz cuentan con su forma real (un triángulo girado),
+  // no como un círculo alrededor del objeto: así el encuadre exportado no deja márgenes vacíos.
+  const angle = (object.rotation || 0) * Math.PI / 180;
+  const at = ([px, py]) => ({ x: object.x + px * Math.cos(angle) - py * Math.sin(angle), y: object.y + px * Math.sin(angle) + py * Math.cos(angle) });
+  const half = Math.hypot(object.width ?? 50, object.height ?? 50) / 2;
+  const points = [
+    { x: object.x - half, y: object.y - half },
+    // Nombre debajo del objeto.
+    { x: object.x + half, y: object.y + half + 34 },
+  ];
+  if (object.type === "camera") {
+    // Número de plano, altura y angulación y movimiento, a la derecha y arriba.
+    points.push({ x: object.x + 130, y: object.y - 48 });
+    if (object.fieldOfViewVisible !== false) {
+      const distance = object.fieldOfViewDistance ?? 220;
+      const spread = Math.tan((object.fieldOfViewAngle ?? 54) * Math.PI / 360) * distance;
+      points.push(at([-distance, 7 - spread]), at([-distance, 7 + spread]));
+    }
+  }
+  if (object.type === "light" && object.lightBeamVisible !== false) {
+    const distance = object.lightBeamDistance ?? 190;
+    const spread = Math.tan((object.lightBeamAngle ?? 45) * Math.PI / 360) * distance;
+    points.push(at([-spread, distance]), at([spread, distance]));
+  }
+  if (object.type === "person" && object.movementArrowVisible) points.push(at([0, 84]));
   return {
-    minX: object.x - radius,
-    minY: object.y - radius,
-    maxX: object.x + radius,
-    maxY: object.y + radius,
+    minX: Math.min(...points.map((point) => point.x)) - 10,
+    minY: Math.min(...points.map((point) => point.y)) - 10,
+    maxX: Math.max(...points.map((point) => point.x)) + 10,
+    maxY: Math.max(...points.map((point) => point.y)) + 10,
   };
 }
 

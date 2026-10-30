@@ -76,7 +76,7 @@ function shotCells(row) {
     number: [{ text: row.number || "—", bold: true }],
     camera: [{ text: row.name, bold: true }, { text: row.equipment, size: 7.5, color: STONE }],
     optics: [{ text: `${row.focal} mm` }, { text: `${row.angle}° · ${row.sensor}`, size: 7.5, color: STONE }],
-    inFrame: [{ text: row.inFrame }, ...(row.axisWarning ? [{ text: row.axisWarning, bold: true, color: BITE }] : [])],
+    inFrame: [{ text: row.inFrame }, ...(row.axisWarning ? [{ text: row.axisWarning, size: 7.5, color: STONE }] : [])],
     size: [{ text: row.size || "—" }],
     cameraAngle: [{ text: row.cameraAngle || "—" }, ...(row.height ? [{ text: `Altura ${row.height.toLowerCase()}`, size: 7.5, color: STONE }] : [])],
     movement: [{ text: row.movement || "—" }],
@@ -210,7 +210,7 @@ export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: sin
     rows.forEach((row) => {
       const cells = shotCells(row);
       // Símbolo de altura y angulación a la derecha de su celda: reserva sitio al texto.
-      const symbol = heightAngleStrokes(row.height, row.cameraAngle);
+      const symbol = sheet.heightAngleSymbols === false ? [] : heightAngleStrokes(row.height, row.cameraAngle);
       const symbolSpace = (key) => (key === "cameraAngle" && symbol.length ? 16 : 0);
       const laidOut = columns.map((column) => cells[column.key].flatMap((segment) => {
         const size = segment.size ?? 8.5;

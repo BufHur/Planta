@@ -1149,7 +1149,9 @@ button { border: 0; cursor: pointer; }
 .action-axis-marker text { fill: var(--piedra); font: 600 11px "Manrope", sans-serif; text-anchor: middle; dominant-baseline: middle; }
 .action-axis-marker.is-camera-side circle { fill: var(--mordisco); stroke: var(--mordisco); }
 .action-axis-marker.is-camera-side text { fill: var(--papel-claro); }
-.axis-jump-warning { fill: var(--mordisco); font: 700 10px "Manrope", sans-serif; letter-spacing: 0.12em; text-anchor: middle; pointer-events: none; }
+.axis-jump-warning { fill: var(--piedra); font: italic 600 10px "Manrope", sans-serif; letter-spacing: 0.02em; text-anchor: middle; pointer-events: none; }
+.action-axis-camera-side { fill: var(--mordisco); font: 600 9px "Manrope", sans-serif; letter-spacing: 0.14em; text-anchor: middle; dominant-baseline: middle; }
+.axis-help small { display: block; margin: 4px 0 6px; color: var(--piedra); font-size: 11.5px; line-height: 1.4; }
 .framing-readout { display: grid; gap: 4px; margin: 0 0 13px; padding: 9px 10px; background: var(--control); border-left: 2px solid var(--linea); font-size: 12px; }
 .framing-readout > span { color: var(--piedra); font-size: 11px; }
 .framing-readout.is-warning { border-left-color: var(--mordisco); color: var(--mordisco); }
@@ -1261,3 +1263,9 @@ button { border: 0; cursor: pointer; }
 .scenes-panel > .property-hint { margin: 8px 12px 12px; }
 .sheet-field-hint { color: var(--piedra); font-size: 11.5px; line-height: 1.4; }
 .sheet-field input:disabled, .sheet-field select:disabled { opacity: 0.55; cursor: not-allowed; }
+.empty-canvas-example { margin-top: 14px; padding: 8px 14px; border: 1px solid var(--mordisco); color: var(--mordisco); background: var(--papel-claro); font-size: 12.5px; pointer-events: auto; cursor: pointer; }
+.empty-canvas-example:hover { background: var(--mordisco); color: var(--papel-claro); }
+.save-state.is-file { color: var(--tinta); }
+.save-copy { margin-left: 4px; padding: 1px 8px; border: 1px solid var(--linea); color: var(--mordisco); background: transparent; font-size: 11.5px; cursor: pointer; }
+.save-copy:hover { border-color: var(--mordisco); }
+.camera-height-text { fill: var(--tinta); font: 700 8.5px "Manrope", sans-serif; letter-spacing: 0.06em; dominant-baseline: middle; }

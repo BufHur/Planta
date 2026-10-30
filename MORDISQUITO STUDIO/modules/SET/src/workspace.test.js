@@ -126,3 +126,12 @@ test("si el guion de TRAMA adopta la escena, SET ya no cambia sus datos de escen
   assert.equal(metadataForPlan(edited, edited.plans[0]).timeOfDay, "NOCHE");
   assert.equal(edited.studio.work.title, "Otro título");
 });
+
+test("al abrir un archivo se comprueban también las escenas que no están activas", () => {
+  const project = normalizeProject({ objects: [], metadata });
+  const added = addPlan(commitWorkspace(project.workspace, project), { locationName: "Banco" });
+  const saved = JSON.parse(JSON.stringify(createProject([], project.viewport, "Robo", project.timeline, project.metadata, [], [], added.workspace)));
+  const other = saved.workspace.plans.find((plan) => plan.id !== saved.workspace.activePlanId);
+  other.objects = [{ id: "img", type: "image", name: "Foto", x: 0, y: 0, width: 10, height: 10, src: "https://example.com/foto.png" }];
+  assert.throws(() => normalizeProject(saved), /imágenes del proyecto/);
+});

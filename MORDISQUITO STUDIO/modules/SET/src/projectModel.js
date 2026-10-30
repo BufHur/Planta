@@ -31,6 +31,8 @@ const TYPE_DEFAULTS = {
     positions: [],
     // Eje de acción de referencia: null = automático (según quién está en cuadro), "none" = no comprobar.
     axisId: null,
+    // Cruzar el eje a propósito (p. ej. para marcar un cambio): no se avisa, se anota.
+    axisCrossingIntended: false,
   },
   person: {
     width: 46,
@@ -303,24 +305,7 @@ export function normalizeProject(input, options = {}) {
   const inputObjects = Array.isArray(input) ? input : input?.objects;
   if (!Array.isArray(inputObjects)) throw new Error("El archivo no contiene un proyecto SET válido.");
   if (input?.version > PROJECT_VERSION) throw new Error("Este proyecto necesita una versión más reciente de SET.");
-  const ids = new Set();
-  inputObjects.forEach((object) => {
-    if (!object || !SUPPORTED_TYPES.includes(object.type)) throw new Error("El proyecto contiene un tipo de objeto no compatible.");
-    if (object.id != null) {
-      if (typeof object.id !== "string" || !object.id || ids.has(object.id)) throw new Error("El proyecto contiene identificadores repetidos o inválidos.");
-      ids.add(object.id);
-    }
-    const numericFields = ["x", "y", "rotation", "width", "height", "x1", "y1", "x2", "y2", "controlX", "controlY", "thickness", "opacity", "fieldOfViewAngle", "cameraSensorWidth"];
-    numericFields.forEach((key) => {
-      if (object[key] != null && !Number.isFinite(object[key])) throw new Error(`Valor inválido: ${key}.`);
-    });
-    ["width", "height", "thickness", "cameraSensorWidth"].forEach((key) => {
-      if (object[key] != null && object[key] <= 0) throw new Error(`El valor de ${key} debe ser positivo.`);
-    });
-    if (object.type === "image" && object.src && !/^data:image\/(png|jpeg|webp|gif);base64,/i.test(object.src)) {
-      throw new Error("Las imágenes del proyecto deben estar incorporadas como PNG, JPG, WEBP o GIF.");
-    }
-  });
+  validateObjects(inputObjects);
   const objects = normalizeObjects(inputObjects, options);
   const objectIds = new Set(objects.map((object) => object.id));
   const layerFolders = Array.isArray(input?.layerFolders)
@@ -365,15 +350,43 @@ export function normalizeProject(input, options = {}) {
 // Escenarios y escenas. Un proyecto anterior a la versión 11 se convierte en un escenario
 // con una escena. En el archivo, la planta activa y su escenario viajan solo en `objects`
 // (sin duplicar); aquí se reconstruyen y se normalizan las demás plantas y escenarios.
+// Comprueba los objetos de un archivo antes de abrirlo: los de la escena activa y los de
+// las demás escenas y escenarios guardados en él.
+function validateObjects(inputObjects) {
+  const ids = new Set();
+  inputObjects.forEach((object) => {
+    if (!object || !SUPPORTED_TYPES.includes(object.type)) throw new Error("El proyecto contiene un tipo de objeto no compatible.");
+    if (object.id != null) {
+      if (typeof object.id !== "string" || !object.id || ids.has(object.id)) throw new Error("El proyecto contiene identificadores repetidos o inválidos.");
+      ids.add(object.id);
+    }
+    const numericFields = ["x", "y", "rotation", "width", "height", "x1", "y1", "x2", "y2", "controlX", "controlY", "thickness", "opacity", "fieldOfViewAngle", "cameraSensorWidth"];
+    numericFields.forEach((key) => {
+      if (object[key] != null && !Number.isFinite(object[key])) throw new Error(`Valor inválido: ${key}.`);
+    });
+    ["width", "height", "thickness", "cameraSensorWidth"].forEach((key) => {
+      if (object[key] != null && object[key] <= 0) throw new Error(`El valor de ${key} debe ser positivo.`);
+    });
+    if (object.type === "image" && object.src && !/^data:image\/(png|jpeg|webp|gif);base64,/i.test(object.src)) {
+      throw new Error("Las imágenes del proyecto deben estar incorporadas como PNG, JPG, WEBP o GIF.");
+    }
+  });
+}
+
 function restoreWorkspace(input, project, options) {
   const active = { objects: project.objects, timeline: project.timeline, actionAxes: project.actionAxes, layerFolders: project.layerFolders, viewport: project.viewport, metadata: project.metadata };
   const stored = normalizeWorkspace(input);
   if (!stored) return { workspace: createWorkspace(active) };
   const activePlan = stored.plans.find((plan) => plan.id === stored.activePlanId);
   const activeSceneLocation = stored.studio.scenes.find((scene) => scene.id === activePlan.sceneId)?.locationId;
-  const sets = stored.sets.map((set) => (set.locationId === activeSceneLocation ? set : { ...set, objects: normalizeObjects(set.objects, options) }));
+  const sets = stored.sets.map((set) => {
+    if (set.locationId === activeSceneLocation) return set;
+    validateObjects(set.objects);
+    return { ...set, objects: normalizeObjects(set.objects, options) };
+  });
   const plans = stored.plans.map((plan) => {
     if (plan.id === activePlan.id) return plan;
+    validateObjects(plan.objects);
     const objects = normalizeObjects(plan.objects, options);
     const setObjects = sets.find((set) => set.locationId === stored.studio.scenes.find((scene) => scene.id === plan.sceneId)?.locationId)?.objects ?? [];
     return { ...plan, objects, timeline: normalizeTimeline(plan.timeline, [...setObjects, ...objects]), actionAxes: normalizeActionAxes(plan.actionAxes, objects) };

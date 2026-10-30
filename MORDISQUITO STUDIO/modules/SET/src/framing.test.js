@@ -48,7 +48,8 @@ test("un único eje: lado por mayoría y cámaras que lo saltan", () => {
   assert.equal(axis.side, 1);
   assert.equal(axis.tie, false);
   assert.deepEqual(axis.cameras.map((camera) => [camera.name, camera.jumps]), [["CAM A", false], ["CAM B", false], ["CAM C", true]]);
-  assert.equal(axisJumpLabel(report.cameras.get("CAM C")), "Salta el eje 1");
+  assert.equal(axisJumpLabel(report.cameras.get("CAM C")), "Al otro lado del eje 1");
+  assert.equal(axisJumpLabel(report.cameras.get("CAM C"), { intended: true }), "Cruza a propósito el eje 1");
   const forced = axesReport([{ ...axes[0], side: -1 }], objects);
   assert.deepEqual(forced.axes[0].cameras.filter((camera) => camera.jumps).map((camera) => camera.name), ["CAM A", "CAM B"]);
   assert.equal(sideOfAxis(axisGeometry(axes[0], objects), { x: 250, y: 2 }), 0);
@@ -88,7 +89,8 @@ test("en una cena cada cámara se compara solo con los ejes de quien tiene en cu
   assert.equal(report.axes[1].primary, false);
   const ignored = axesReport(axes, objects.map((object) => object.id === "CAM 2" ? { ...object, axisId: "none" } : object));
   assert.deepEqual(ignored.cameras.get("CAM 2"), []);
-  assert.equal(axisJumpLabel([{ label: "Eje 1", jumps: true }, { label: "Eje 2", jumps: false }, { label: "Eje 3", jumps: true }]), "Salta los ejes 1 y 3");
+  assert.equal(axisJumpLabel([{ label: "Eje 1", jumps: true }, { label: "Eje 2", jumps: false }, { label: "Eje 3", jumps: true }]), "Al otro lado de los ejes 1 y 3");
+  assert.equal(axisJumpLabel([{ label: "Eje 1", jumps: true }, { label: "Eje 3", jumps: true }], { intended: true }), "Cruza a propósito los ejes 1 y 3");
 });
 
 test("normaliza la lista de ejes y migra el eje único antiguo", () => {

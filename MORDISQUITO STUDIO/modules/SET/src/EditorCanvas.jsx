@@ -47,7 +47,7 @@ import {
 } from "./geometry";
 import { hasPositions, isCurvedTrajectory, positionChain, positionSamples, trajectoryDash } from "./positions";
 import { createWall, nextAutomaticName } from "./projectModel";
-import { cameraVariant, heightAngleStrokes, lightVariant, movementMark, variantOverrides } from "./equipment";
+import { cameraVariant, heightAngleStrokes, heightAngleText, lightVariant, movementMark, variantOverrides } from "./equipment";
 import { CAMERA_OPTICAL_Y, axesReport, axisJumpLabel } from "./framing";
 import { spatialHandles } from "./timeline";
 import lightActivePng from "./assets/planta-iluminacion-foco-activo.png";
@@ -236,21 +236,15 @@ function ActionAxisLayer({ report }) {
   const mid = { x: b.x + ux * 130, y: b.y + uy * 130 };
   const angle = Math.atan2(uy, ux) * 180 / Math.PI;
   const readable = angle > 90 || angle < -90 ? angle + 180 : angle;
-  const marker = (side) => ({ x: mid.x + nx * side * 70, y: mid.y + ny * side * 70 });
+  // Una sola marca, en el lado donde van las cámaras: los números de lado se confundían con
+  // los de plano y los de posición.
+  const marker = { x: mid.x + nx * report.side * 34, y: mid.y + ny * report.side * 34 };
   return (
     <g className={`action-axis ${report.primary ? "is-primary" : "is-secondary"}`} pointerEvents="none">
       <path className="action-axis-side" d={`M ${start.x} ${start.y} L ${end.x} ${end.y} L ${end.x + sx} ${end.y + sy} L ${start.x + sx} ${start.y + sy} Z`} />
       <path className="action-axis-line" d={`M ${start.x} ${start.y} L ${end.x} ${end.y}`} />
       <text className="action-axis-label" transform={`translate(${mid.x - nx * report.side * 16} ${mid.y - ny * report.side * 16}) rotate(${readable})`}>{report.label.toUpperCase()}{report.primary ? " · 180°" : ""} · {nameA} — {nameB}{report.tie ? " · EMPATE: ELIGE LADO" : ""}</text>
-      {[1, -1].map((side) => {
-        const point = marker(side);
-        return (
-          <g key={side} className={`action-axis-marker ${side === report.side ? "is-camera-side" : ""}`} transform={`translate(${point.x} ${point.y})`}>
-            <circle r="11" />
-            <text y="0.5">{side === 1 ? "1" : "2"}</text>
-          </g>
-        );
-      })}
+      {report.side !== 0 && <text className="action-axis-camera-side" transform={`translate(${marker.x} ${marker.y}) rotate(${readable})`}>LADO DE CÁMARA</text>}
     </g>
   );
 }
@@ -571,6 +565,9 @@ function TextShape({ object }) {
 }
 
 function DoorShape({ object }) {
+  // El rótulo ADENTRO/AFUERA gira con la puerta; si quedaría cabeza abajo, se le da la vuelta.
+  const turn = (((object.rotation || 0) % 360) + 360) % 360;
+  const upright = (y) => (turn > 90 && turn < 270 ? `rotate(180 0 ${y})` : undefined);
   const width = Math.max(40, object.width ?? 90);
   const halfWidth = width / 2;
   const hingeX = object.hingeSide === "right" ? halfWidth : -halfWidth;
@@ -603,7 +600,7 @@ function DoorShape({ object }) {
         {frames}
         <path className="door-swing" d={`M 0 0 Q ${-halfWidth} ${openY / 2} ${-halfWidth} ${swingSign * leaf} M 0 0 Q ${halfWidth} ${openY / 2} ${halfWidth} ${swingSign * leaf}`} />
         <path className="door-leaf" d={`M ${-halfWidth} 0 V ${swingSign * leaf} M ${halfWidth} 0 V ${swingSign * leaf}`} />
-        <text className="door-direction-label" x="0" y={swingSign * (leaf + 16)}>{object.swingDirection === "out" ? "AFUERA" : "ADENTRO"}</text>
+        <text className="door-direction-label" x="0" y={swingSign * (leaf + 16)} transform={upright(swingSign * (leaf + 16))}>{object.swingDirection === "out" ? "AFUERA" : "ADENTRO"}</text>
       </>
     );
   }
@@ -613,7 +610,7 @@ function DoorShape({ object }) {
       {frames}
       <path className="door-swing" d={`M ${closedX} 0 Q ${closedX} ${openY} ${hingeX} ${openY}`} />
       <path className="door-leaf" d={`M ${hingeX} 0 L ${hingeX} ${openY}`} />
-      <text className="door-direction-label" x="0" y={labelY}>
+      <text className="door-direction-label" x="0" y={labelY} transform={upright(labelY)}>
         {object.swingDirection === "out" ? "AFUERA" : "ADENTRO"}
       </text>
     </>
@@ -1230,7 +1227,7 @@ function PositionNumbers({ objects }) {
 // Símbolos de movimiento de la convención. La panorámica (arco con flecha delante del objetivo)
 // y el travelling in/out (flecha hueca sobre el eje óptico) giran con la cámara; el tilt, la
 // grúa y las etiquetas van junto al número de plano, siempre en horizontal.
-function CameraMovementMarks({ objects, showHeightSymbols = false }) {
+function CameraMovementMarks({ objects, heightAngleStyle = "none" }) {
   return <g className="camera-movement-marks" pointerEvents="none">{objects.filter((object) => object.type === "camera").map((camera) => {
     const mark = movementMark(camera.shotMovement);
     if (!mark || (mark.kind === "dolly" && hasPositions(camera))) return null;
@@ -1266,8 +1263,7 @@ function CameraMovementMarks({ objects, showHeightSymbols = false }) {
     }
     const number = String(camera.shotNumber ?? "").trim();
     const badgeWidth = Math.max(22, number.length * 7.5 + 10);
-    const hasHeightSymbol = showHeightSymbols && heightAngleStrokes(camera.shotHeight, camera.shotAngle).length > 0;
-    const x = camera.x + 26 + (number ? badgeWidth + 5 : 0) + (hasHeightSymbol ? 24 : 0);
+    const x = camera.x + 26 + (number ? badgeWidth + 5 : 0) + heightAngleMarkWidth(camera, heightAngleStyle);
     const y = camera.y - 30;
     if (mark.kind === "tag") {
       return <text key={`move-${camera.id}`} className="camera-movement-tag" x={x} y={y + 0.5}>{mark.label}</text>;
@@ -1290,11 +1286,22 @@ function LightRoleLabels({ objects }) {
   ))}</g>;
 }
 
-function CameraShotMarks({ objects, showHeightSymbols = false }) {
+// Ancho que ocupa, junto al número de plano, la altura y angulación según cómo se muestre.
+function heightAngleMarkWidth(camera, heightAngleStyle) {
+  if (heightAngleStyle === "symbol") return heightAngleStrokes(camera.shotHeight, camera.shotAngle).length ? 24 : 0;
+  if (heightAngleStyle === "text") {
+    const label = heightAngleText(camera.shotHeight, camera.shotAngle);
+    return label ? label.length * 5.6 + 8 : 0;
+  }
+  return 0;
+}
+
+function CameraShotMarks({ objects, heightAngleStyle = "none" }) {
   return <g className="camera-shot-marks" pointerEvents="none">{objects.filter((object) => object.type === "camera").map((camera) => {
     const number = String(camera.shotNumber ?? "").trim();
-    const strokes = showHeightSymbols ? heightAngleStrokes(camera.shotHeight, camera.shotAngle) : [];
-    if (!number && !strokes.length) return null;
+    const strokes = heightAngleStyle === "symbol" ? heightAngleStrokes(camera.shotHeight, camera.shotAngle) : [];
+    const label = heightAngleStyle === "text" ? heightAngleText(camera.shotHeight, camera.shotAngle) : "";
+    if (!number && !strokes.length && !label) return null;
     // Pegado a la esquina superior derecha de la cámara y sin girar con ella, para que se lea
     // siempre igual y se identifique de un vistazo a qué cámara pertenece.
     const badgeWidth = Math.max(22, number.length * 7.5 + 10);
@@ -1314,6 +1321,7 @@ function CameraShotMarks({ objects, showHeightSymbols = false }) {
             <path d={strokes.map(([x1, y1, x2, y2]) => `M ${x1} ${y1} L ${x2} ${y2}`).join(" ")} />
           </g>
         )}
+        {label && <text className="camera-height-text" x={symbolX + 4} y={corner.y + 0.5}>{label}</text>}
       </g>
     );
   })}</g>;
@@ -1516,7 +1524,7 @@ function CanvasToolbox({ tool, onTool, onFit, drawingSmoothing, onDrawingSmoothi
       </button>
       {toolButton("select", "Seleccionar", <MousePointer2 size={17} />, "V")}
       {toolButton("pan", "Mover lienzo", <Hand size={17} />, "H")}
-      {toolButton("transform", "Transformación libre", <MoveDiagonal size={17} />, "G", undefined, tool === "transform", !hasSelection)}
+      {toolButton("transform", "Ajustar tamaño y cono", <MoveDiagonal size={17} />, "G", undefined, tool === "transform", !hasSelection)}
       {/* Recortar solo tiene sentido con una imagen seleccionada: no ocupa sitio el resto del tiempo. */}
       {(selectedIsImage || tool === "crop") && toolButton("crop", "Recortar imagen", <Crop size={17} />, "C", undefined, tool === "crop", !selectedIsImage)}
       <i />
@@ -1532,21 +1540,22 @@ function CanvasToolbox({ tool, onTool, onFit, drawingSmoothing, onDrawingSmoothi
         </div>}
       </div>
       <div className="canvas-tool-slot">
-        {toolButton("freehand", "Mano alzada", <Pencil size={17} />, "B")}
+        {toolButton("freehand", "Dibujo a mano alzada", <Pencil size={17} />, "B")}
         {tool === "freehand" && <div className="canvas-tool-popover smoothing-popover">
           <span>Suavizado</span>
           {["low", "medium", "high"].map((value) => <button type="button" key={value} className={drawingSmoothing === value ? "active" : ""} onClick={() => onDrawingSmoothing(value)}>{value === "low" ? "Bajo" : value === "medium" ? "Medio" : "Alto"}</button>)}
         </div>}
       </div>
-      {toolButton("vector-pen", "Pluma", <PenTool size={17} />, "P")}
+      {toolButton("vector-pen", "Línea por puntos", <PenTool size={17} />, "P")}
       {toolButton("text", "Texto", <Type size={17} />, "T")}
       <i />
-      <button type="button" title="Encuadrar contenido" aria-label="Encuadrar contenido" onClick={onFit}><Maximize2 size={16} /><span>Encuadrar</span></button>
+      <button type="button" title="Ver toda la planta" aria-label="Ver toda la planta" onClick={onFit}><Maximize2 size={16} /><span>Encuadrar</span></button>
     </nav>
   );
 }
 
 export default function EditorCanvas({
+  onOpenExample,
   objects,
   selectedId,
   selectedIds,
@@ -1583,7 +1592,7 @@ export default function EditorCanvas({
   onSelectTimelineKeyframe,
   onUpdateTimelineKeyframe,
   actionAxes = [],
-  showHeightSymbols = false,
+  heightAngleStyle = "none",
 }) {
   const containerRef = useRef(null);
   const dragRef = useRef(null);
@@ -2853,13 +2862,14 @@ export default function EditorCanvas({
                 {advancedSelectionId === object.id && !(animationEditing && object.id === selectedId) && <EditableName object={object} onUpdate={onUpdate} />}
               </React.Fragment>
             ))}
-            <CameraShotMarks objects={objects} showHeightSymbols={showHeightSymbols} />
-            <CameraMovementMarks objects={objects} showHeightSymbols={showHeightSymbols} />
+            <CameraShotMarks objects={objects} heightAngleStyle={heightAngleStyle} />
+            <CameraMovementMarks objects={objects} heightAngleStyle={heightAngleStyle} />
             <LightRoleLabels objects={objects} />
             {!animationMode && <PositionNumbers objects={objects} />}
             {objects.filter((object) => object.type === "camera").map((camera) => {
+              if (camera.axisCrossingIntended) return null;
               const warning = axisJumpLabel(axes.cameras.get(camera.id)?.filter((check) => visibleAxisIds.has(check.axisId)));
-              return warning ? <text key={`axis-jump-${camera.id}`} className="axis-jump-warning" x={camera.x} y={camera.y + camera.height / 2 + 44}>{warning.toUpperCase()}</text> : null;
+              return warning ? <text key={`axis-jump-${camera.id}`} className="axis-jump-warning" x={camera.x} y={camera.y + camera.height / 2 + 44}>{warning}</text> : null;
             })}
             {animationMode && <AnimationPaths
               objects={objects}
@@ -2931,6 +2941,7 @@ export default function EditorCanvas({
           <div className="empty-canvas-message">
             <strong>Planta vacía</strong>
             <span>Añade elementos desde la biblioteca o dibuja un muro.</span>
+            {onOpenExample && <button type="button" className="empty-canvas-example" onClick={onOpenExample}>Abrir el ejemplo: una cena con dos personajes</button>}
           </div>
         )}
       </div>

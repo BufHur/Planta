@@ -94,6 +94,19 @@ export function heightAngleStrokes(height, angle) {
   if (angle === "Holandés") strokes.push([x + 0.5, eyeY - 0.12, x + 0.62, eyeY + 0.12]);
   return strokes.map((segment) => segment.map(round));
 }
+// Cómo se muestra en la planta la altura y angulación de cada cámara. El dato es siempre el
+// mismo; cada escuela lo dibuja a su manera, así que el equipo elige y la leyenda lo explica.
+export const HEIGHT_ANGLE_STYLES = [
+  { id: "none", label: "No mostrar en la planta" },
+  { id: "text", label: "Texto (ALTA · PICADO)" },
+  { id: "symbol", label: "Símbolo «I» (apuntes IDAC)" },
+];
+
+// «ALTA · PICADO»; lo normal no se escribe, para no llenar la planta de etiquetas.
+export function heightAngleText(height, angle) {
+  return [height && height !== "Normal" ? height : "", angle && angle !== "Normal" ? angle : ""].filter(Boolean).join(" · ").toUpperCase();
+}
+
 // Los movimientos llevan su sentido, porque la planta lo dibuja (convención de los apuntes).
 export const SHOT_MOVEMENTS = [
   "Fijo", "Panorámica a la derecha", "Panorámica a la izquierda", "Tilt hacia arriba", "Tilt hacia abajo",
@@ -234,7 +247,7 @@ export function shotListRows(objects, actionAxes = []) {
         movement: camera.shotMovement || (camera.positions?.length ? "Travelling" : ""),
         description: camera.shotDescription ?? "",
         inFrame: framingLabel(charactersInFrame(camera, objects)),
-        axisWarning: axisJumpLabel(axes.cameras.get(camera.id)),
+        axisWarning: axisJumpLabel(axes.cameras.get(camera.id), { intended: Boolean(camera.axisCrossingIntended) }),
       };
     })
     .sort((left, right) => {

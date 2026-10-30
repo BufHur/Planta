@@ -3,7 +3,7 @@
 // Cada fila es un rótulo y una muestra hecha de formas simples (trazos, polígonos, círculos y
 // texto) en una caja de 34 × 20 con el origen a la izquierda y en el centro vertical (y hacia
 // abajo). Así la misma leyenda se dibuja en SVG (imágenes) y en PDF (columna de la hoja).
-import { heightAngleStrokes, movementMark } from "./equipment.js";
+import { heightAngleStrokes, heightAngleText, movementMark } from "./equipment.js";
 import { hasPositions, trajectoryDash } from "./positions.js";
 
 export const LEGEND_SAMPLE_WIDTH = 34;
@@ -25,7 +25,7 @@ function arcPoints(cx, cy, radius, from, to, steps = 10) {
   });
 }
 
-export function legendRows(objects, { showHeightSymbols = false } = {}) {
+export function legendRows(objects, { heightAngleStyle = "none" } = {}) {
   const visible = objects.filter((object) => object.visible !== false);
   const people = visible.filter((object) => object.type === "person");
   const cameras = visible.filter((object) => object.type === "camera");
@@ -76,9 +76,12 @@ export function legendRows(objects, { showHeightSymbols = false } = {}) {
   if (kinds.has("tilt")) rows.push({ label: "Tilt", shapes: [stroke([[14, 9], [14, -4]]), upArrow(14, -10)] });
   if (kinds.has("crane")) rows.push({ label: "Grúa", shapes: [stroke([[4, 9], [10, -2], [16, 9]], { closed: true }), stroke([[24, 9], [24, -4]]), upArrow(24, -10)] });
 
-  if (showHeightSymbols && cameras.some((camera) => heightAngleStrokes(camera.shotHeight, camera.shotAngle).length)) {
+  if (heightAngleStyle === "text" && cameras.some((camera) => heightAngleText(camera.shotHeight, camera.shotAngle))) {
+    rows.push({ label: "Altura y angulación", shapes: [{ type: "text", x: 2, y: 3.5, value: "ALTA", size: 8, bold: true }] });
+  }
+  if (heightAngleStyle === "symbol" && cameras.some((camera) => heightAngleStrokes(camera.shotHeight, camera.shotAngle).length)) {
     rows.push({
-      label: "Altura y angulación",
+      label: "Altura y angulación (barra: alturas; ojo: cámara; rayos: angulación)",
       shapes: heightAngleStrokes("Normal", "Normal").map(([x1, y1, x2, y2]) => stroke([[8 + x1 * 20, -10 + y1 * 20], [8 + x2 * 20, -10 + y2 * 20]], { width: 1.2 })),
     });
   }
@@ -112,8 +115,8 @@ export function shapeToSvg(shape) {
 
 // Leyenda en SVG colocada en (x, y), para añadirla como franja aparte en PNG o JPG. Devuelve
 // su marcado y su tamaño, o null si no hay nada que explicar.
-export function buildLegend(objects, { x = 0, y = 0, showHeightSymbols = false } = {}) {
-  const rows = legendRows(objects, { showHeightSymbols });
+export function buildLegend(objects, { x = 0, y = 0, heightAngleStyle = "none" } = {}) {
+  const rows = legendRows(objects, { heightAngleStyle });
   if (!rows.length) return null;
   const longest = Math.max(...rows.map((row) => String(row.label).length));
   const width = Math.max(170, LEGEND_SAMPLE_WIDTH + 30 + longest * 6.6);

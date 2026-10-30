@@ -80,6 +80,7 @@ import { prepareImportedImage, isImportableImageFile } from "./imageImport";
 import { prepareSvgForExport } from "./exportSvg";
 import { buildPlanPdf } from "./pdfExport";
 import { buildLegend, legendRows } from "./legend";
+import { createExampleProject } from "./exampleProject";
 import { activatePlan, addPlan, applyMetadata, commitWorkspace, duplicatePlan, groupPlans, metadataForPlan, planLabel, removePlan, sceneInfoLocks } from "./workspace";
 import { INT_EXT_OPTIONS, TIME_OF_DAY_OPTIONS, sceneCode, sceneHeading, sceneTimeLabel, sequenceLabel } from "./sceneInfo";
 import { isCurvedTrajectory, nextPositionPoint, positionChain } from "./positions";
@@ -91,6 +92,7 @@ import {
   SENSOR_FORMATS,
   SHOT_ANGLES,
   SHOT_HEIGHTS,
+  HEIGHT_ANGLE_STYLES,
   LENS_TYPES,
   LIGHT_ROLES,
   SHOT_MOVEMENTS,
@@ -280,9 +282,9 @@ function BrandMark() {
 }
 
 function Header({
-  onNew, onSave, onSaveAs, onLoad, onImport, onImportImage, onExportJson, onExport, onExportJpg, onExportPdf,
+  onNew, onOpenExample, onSave, onSaveAs, onLoad, onImportImage, onExport, onExportJpg, onExportPdf,
   onRename, onDuplicateProject, onCloseProject, onRecover, canRecover, onProjectInfo, onExportSettings,
-  onUndo, onRedo, canUndo, canRedo, savedAt, scene, onScene, sceneTitle,
+  onUndo, onRedo, canUndo, canRedo, savedAt, fileStatus, scene, onScene, sceneTitle,
   onFeedback, onShotList, animationOpen, onToggleAnimation,
   recentProjects, onOpenRecent, onDeleteRecent, onClearRecents,
 }) {
@@ -325,8 +327,8 @@ function Header({
             <div className="file-menu-heading"><span>Archivo</span><small>Proyecto actual</small></div>
             <div className="file-menu-group">
               <button role="menuitem" onClick={() => runMenuAction(onNew)}><FilePlus2 size={15} /><span>Nueva planta</span><kbd>Ctrl+N</kbd></button>
+              <button role="menuitem" onClick={() => runMenuAction(onOpenExample)}><PanelsTopLeft size={15} /><span>Abrir el ejemplo</span></button>
               <button role="menuitem" onClick={() => runMenuAction(onLoad)}><FolderOpen size={15} /><span>Abrir proyecto...</span><kbd>Ctrl+O</kbd></button>
-              <button role="menuitem" onClick={() => runMenuAction(onRename)}><Pencil size={15} /><span>Renombrar proyecto</span></button>
               <button role="menuitem" onClick={() => runMenuAction(onDuplicateProject)}><Copy size={15} /><span>Duplicar proyecto</span></button>
               <button role="menuitem" onClick={() => runMenuAction(onCloseProject)}><X size={15} /><span>Cerrar proyecto</span></button>
             </div>
@@ -346,7 +348,7 @@ function Header({
               )) : <p>No hay proyectos recientes.</p>}
             </div>
             <div className="file-menu-group">
-              <button role="menuitem" onClick={() => runMenuAction(onSave)}><Save size={15} /><span>Guardar</span><kbd>Ctrl+S</kbd></button>
+              <button role="menuitem" title="Guarda el proyecto completo en un archivo: una copia independiente del navegador que puedes llevar a otro ordenador" onClick={() => runMenuAction(onSave)}><Save size={15} /><span>Guardar en archivo</span><kbd>Ctrl+S</kbd></button>
               <button role="menuitem" onClick={() => runMenuAction(onSaveAs)}><SaveAll size={15} /><span>Guardar como...</span><kbd>Ctrl+Mayús+S</kbd></button>
               <button role="menuitem" disabled={!canRecover} onClick={() => runMenuAction(onRecover)}><RotateCcw size={15} /><span>Recuperar versión anterior</span><kbd>+5 min</kbd></button>
             </div>
@@ -355,9 +357,7 @@ function Header({
               <button role="menuitem" onClick={() => runMenuAction(onExportSettings)}><Settings2 size={15} /><span>Configurar exportación...</span></button>
             </div>
             <div className="file-menu-group">
-              <button role="menuitem" onClick={() => runMenuAction(onImport)}><FileJson size={15} /><span>Importar proyecto JSON...</span></button>
-              <button role="menuitem" onClick={() => runMenuAction(onImportImage)}><FileImage size={15} /><span>Subir imagen</span></button>
-              <button role="menuitem" onClick={() => runMenuAction(onExportJson)}><FileJson size={15} /><span>Exportar proyecto JSON...</span></button>
+              <button role="menuitem" onClick={() => runMenuAction(onImportImage)}><FileImage size={15} /><span>Añadir imagen...</span></button>
             </div>
             <div className="file-menu-group file-menu-exports">
               <span className="file-menu-section-title">Exportar planta</span>
@@ -380,7 +380,13 @@ function Header({
         {sceneTitle
           ? <button className="scene-heading" title="Editar obra y escena" onClick={onProjectInfo}>{sceneTitle}</button>
           : <input className="project-name" value={scene} onChange={(event) => onScene(event.target.value)} aria-label="Nombre de la planta" />}
-        <span className="save-state"><Save size={13} /> Guardado local · {savedAt}</span>
+        {/* Guardado en el navegador siempre; la copia en archivo es la que se puede llevar a otro ordenador. */}
+        {fileStatus?.current
+          ? <span className="save-state is-file" title={`Copia en archivo: ${fileStatus.name}`}><Save size={13} /> Guardado en archivo · {fileStatus.time}</span>
+          : <span className="save-state">
+            <Save size={13} /> En este navegador · {savedAt}
+            <button className="save-copy" title="Guarda una copia independiente en un archivo (Ctrl+S)" onClick={onSave}>{fileStatus ? "Actualizar copia" : "Guardar copia"}</button>
+          </span>}
       </div>
       <div className="header-actions">
         <button className="icon-button" aria-label="Deshacer" title="Deshacer · Ctrl+Z" onClick={onUndo} disabled={!canUndo}><Undo2 size={17} /></button>
@@ -470,8 +476,8 @@ function ExportSettingsDialog({ settings, onSettings, onClose }) {
           <label><input type="checkbox" checked={settings.showGrid} onChange={(event) => choice("showGrid", event.target.checked)} /><span>Mostrar cuadrícula</span></label>
           <label><input type="checkbox" checked={settings.includeShotList} onChange={(event) => choice("includeShotList", event.target.checked)} /><span>Incluir lista de planos en el PDF</span></label>
           <label><input type="checkbox" checked={settings.includeLegend} onChange={(event) => choice("includeLegend", event.target.checked)} /><span>Añadir leyenda a PNG y JPG como franja aparte (el PDF la lleva siempre en su columna)</span></label>
-          <label><input type="checkbox" checked={settings.showHeightSymbols} onChange={(event) => choice("showHeightSymbols", event.target.checked)} /><span>Mostrar altura y angulación junto a las cámaras (símbolo «I»)</span></label>
         </div>
+        <label className="sheet-field"><span>Altura y angulación en la planta</span><select value={settings.heightAngleStyle} onChange={(event) => choice("heightAngleStyle", event.target.value)}>{HEIGHT_ANGLE_STYLES.map((style) => <option key={style.id} value={style.id}>{style.label}</option>)}</select><small className="sheet-field-hint">No hay una norma única: elige la de tu equipo y la leyenda la explicará. El dato está siempre en la lista de planos.</small></label>
         <footer><span>La transparencia solo se conserva en PNG.</span><button onClick={onClose}>Aplicar</button></footer>
       </section>
     </div>
@@ -1418,12 +1424,14 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
               <SelectField label="Movimiento" value={object.shotMovement ?? ""} options={movementOptions(object.shotMovement)} onChange={(shotMovement) => onUpdate({ shotMovement })} />
                 <label className="field full"><span>Descripción</span><div><textarea rows="3" value={object.shotDescription ?? ""} placeholder="Qué se ve, acción, diálogo…" onChange={(event) => onUpdate({ shotDescription: event.target.value })} /></div></label>
                 <div className="framing-readout"><span>En cuadro</span><strong>{framingLabel(framed)}</strong></div>
-              {cameraChecks.filter((check) => check.jumps).map((check) => (
-                <div key={check.axisId} className="framing-readout is-warning">
-                  <span>{check.label} · {check.names}</span>
-                  <strong>Salta el eje: esta cámara está al otro lado de la línea de acción.</strong>
+              {cameraChecks.some((check) => check.jumps) && (
+                <div className="framing-readout axis-help">
+                  <span>{cameraChecks.filter((check) => check.jumps).map((check) => `${check.label} · ${check.names}`).join(" · ")}</span>
+                  <strong>Esta cámara está al otro lado del eje.</strong>
+                  <small>En este plano los personajes se verán con las posiciones cambiadas respecto a las cámaras del otro lado. A veces se busca (un cambio de punto de vista, un giro de la escena); si es tu caso, márcalo.</small>
+                  <ToggleField label="Cruce intencionado" checked={object.axisCrossingIntended} onChange={(axisCrossingIntended) => onUpdate({ axisCrossingIntended }, { baseOnly: true })} />
                 </div>
-              ))}
+              )}
             </section>
           )}
           {canUseTrajectory && (
@@ -1540,7 +1548,7 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
           {object.type === "drawing" && (
             <section className="property-section">
               <h3>Trazo</h3>
-              <label className="field full"><span>Tipo</span><div><input value={object.drawingKind === "vector" ? "Pluma vectorial" : "Mano alzada"} readOnly /></div></label>
+              <label className="field full"><span>Tipo</span><div><input value={object.drawingKind === "vector" ? "Línea por puntos" : "A mano alzada"} readOnly /></div></label>
               {object.drawingKind !== "vector" && <label className="field full"><span>Suavizado</span><div><select value={object.smoothing ?? "medium"} onChange={(event) => onUpdate({ smoothing: event.target.value })}><option value="low">Bajo</option><option value="medium">Medio</option><option value="high">Alto</option></select></div></label>}
               {object.drawingKind === "vector" && <ToggleField label="Trazado cerrado" checked={Boolean(object.closed)} onChange={(closed) => onUpdate({ closed })} />}
               <label className="color-field"><span>Color</span><input type="color" value={object.strokeColor} onChange={(event) => onUpdate({ strokeColor: event.target.value })} /><code>{object.strokeColor}</code></label>
@@ -1743,15 +1751,14 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
                       <div key={axis.id} className={`axis-card ${report?.primary ? "is-primary" : ""}`}>
                         <header><strong>{report?.label ?? "Eje"} · con {partner?.name}</strong><small>{report?.primary ? "Principal" : "Secundario"}</small></header>
                         <div className="segmented-control">
-                          <button className={axis.side === "auto" ? "active" : ""} title="Lado de la mayoría de las cámaras" onClick={() => update({ side: "auto" })}>Auto</button>
-                          <button className={axis.side === 1 ? "active" : ""} onClick={() => update({ side: 1 })}>Lado 1</button>
-                          <button className={axis.side === -1 ? "active" : ""} onClick={() => update({ side: -1 })}>Lado 2</button>
+                          <button className={axis.side === "auto" ? "active" : ""} title="El lado de cámara es el de la mayoría de las cámaras" onClick={() => update({ side: "auto" })}>Automático</button>
+                          <button className={axis.side !== "auto" ? "active" : ""} title="Pasa el lado de cámara al otro lado del eje" onClick={() => update({ side: -(report?.side || 1) })}>Cambiar de lado</button>
                         </div>
-                        {report?.tie && <div className="framing-readout is-warning"><span>Empate</span><strong>Hay tantas cámaras a un lado como al otro. Elige el lado de cámara a mano.</strong></div>}
+                        {report?.tie && <div className="framing-readout is-warning"><span>Empate</span><strong>Hay tantas cámaras a un lado como al otro. Pulsa «Cambiar de lado» hasta que «LADO DE CÁMARA» quede donde quieres.</strong></div>}
                         <p className="property-hint">{!report?.cameras.length
                           ? "Ninguna cámara tiene a estos personajes en cuadro."
                           : jumping.length
-                            ? `Saltan el eje: ${jumping.map((camera) => camera.name).join(", ")}.`
+                            ? `Al otro lado: ${jumping.map((camera) => camera.name).join(", ")}.`
                             : `Lo respetan ${report.cameras.length === 1 ? "la cámara" : `las ${report.cameras.length} cámaras`} que lo usan.`}</p>
                         <div className="axis-card-actions">
                           {!report?.primary && <button onClick={() => onActionAxes((list) => [axis, ...list.filter((item) => item.id !== axis.id)])}>Hacer principal</button>}
@@ -1807,7 +1814,7 @@ function StatusBar({ count, selectionCount, viewport, onZoom, tool, onTool, show
       <div className="status-left">
         <button className={`layers-button ${layersOpen ? "active" : ""}`} onClick={onToggleLayers}><Layers3 size={15} /> Capas <ChevronDown size={13} /></button>
         <ToolButton active={showGrid} label="Cuadrícula" onClick={onToggleGrid}><Eye size={15} /></ToolButton>
-        <ToolButton active={snapToGrid} label="Ajuste" onClick={onToggleSnap}><Magnet size={15} /></ToolButton>
+        <ToolButton active={snapToGrid} label="Imán" onClick={onToggleSnap}><Magnet size={15} /></ToolButton>
       </div>
       <div className="central-tools" aria-label="Herramientas del lienzo">
         <ToolButton active={tool === "wall-fixed"} label="Muro fijo" onClick={() => onTool("wall-fixed")}><BrickWall size={16} /></ToolButton>
@@ -2119,13 +2126,16 @@ const DEFAULT_EXPORT_SETTINGS = {
   showNames: true,
   showGrid: false,
   includeShotList: true,
-  showHeightSymbols: false,
+  heightAngleStyle: "none",
   includeLegend: false,
 };
 
 function loadExportSettings() {
   try {
-    return { ...DEFAULT_EXPORT_SETTINGS, ...JSON.parse(window.localStorage.getItem(EXPORT_SETTINGS_KEY) ?? "{}") };
+    const stored = JSON.parse(window.localStorage.getItem(EXPORT_SETTINGS_KEY) ?? "{}");
+    // Antes solo se podía activar el símbolo «I».
+    if (!stored.heightAngleStyle && stored.showHeightSymbols) stored.heightAngleStyle = "symbol";
+    return { ...DEFAULT_EXPORT_SETTINGS, ...stored };
   } catch {
     return DEFAULT_EXPORT_SETTINGS;
   }
@@ -3281,6 +3291,12 @@ export default function App() {
     setTool("select");
   }, []);
 
+  // Último proyecto guardado o abierto desde un archivo; si el proyecto cambia, la copia queda atrás.
+  const [fileSave, setFileSave] = useState(null);
+  const markFileSaved = useCallback((name) => {
+    setFileSave({ project: projectRef.current, name, time: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) });
+  }, []);
+
   const applyLoadedProject = useCallback((projectData, sourceName = "") => {
     const loaded = normalizeProject(projectData);
     changeProject(loaded);
@@ -3295,7 +3311,19 @@ export default function App() {
     currentFileHandleRef.current = null;
     changeProject(normalizeProject({ objects: [], viewport: EMPTY_VIEWPORT, scene: "Nueva planta" }));
     resetEditorAfterLoad();
+    setFileSave(null);
     setNotice("Nueva planta creada");
+  }, [changeProject, projectSnapshot, rememberProject, resetEditorAfterLoad]);
+
+  // El ejemplo se abre como un proyecto más; el que estaba abierto queda en Recientes.
+  const openExampleProject = useCallback(() => {
+    const current = projectSnapshot();
+    if (current.objects.length || current.scene !== "Nueva planta") rememberProject(current);
+    currentFileHandleRef.current = null;
+    changeProject(createExampleProject());
+    resetEditorAfterLoad();
+    setFileSave(null);
+    setNotice("Ejemplo abierto: prueba a mover una cámara o a exportar el PDF");
   }, [changeProject, projectSnapshot, rememberProject, resetEditorAfterLoad]);
 
   const renameProject = useCallback(() => {
@@ -3363,6 +3391,7 @@ export default function App() {
     currentFileHandleRef.current = null;
     changeProject(duplicate);
     resetEditorAfterLoad();
+    setFileSave(null);
     setNotice("Proyecto duplicado");
   }, [changeProject, projectSnapshot, rememberProject, resetEditorAfterLoad]);
 
@@ -3372,6 +3401,7 @@ export default function App() {
     currentFileHandleRef.current = null;
     changeProject(normalizeProject({ objects: [], viewport: EMPTY_VIEWPORT, scene: "Nueva planta" }));
     resetEditorAfterLoad();
+    setFileSave(null);
     setNotice("Proyecto cerrado");
   }, [changeProject, projectSnapshot, rememberProject, resetEditorAfterLoad]);
 
@@ -3413,15 +3443,17 @@ export default function App() {
         await writeProjectFile(handle, data);
         currentFileHandleRef.current = handle;
         rememberProject(data, handle.name);
+        markFileSaved(handle.name);
       } else {
         downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), projectFilename());
         rememberProject(data, projectFilename());
+        markFileSaved(projectFilename());
       }
-      setNotice("Proyecto guardado");
+      setNotice("Proyecto guardado en archivo");
     } catch (error) {
       if (error?.name !== "AbortError") setNotice("No se pudo guardar el proyecto");
     }
-  }, [projectFilename, projectSnapshot, rememberProject, writeProjectFile]);
+  }, [markFileSaved, projectFilename, projectSnapshot, rememberProject, writeProjectFile]);
 
   const saveProject = useCallback(async () => {
     const handle = currentFileHandleRef.current;
@@ -3433,18 +3465,12 @@ export default function App() {
       const data = projectSnapshot();
       await writeProjectFile(handle, data);
       rememberProject(data, handle.name);
-      setNotice("Proyecto guardado");
+      markFileSaved(handle.name);
+      setNotice("Proyecto guardado en archivo");
     } catch {
       setNotice("No se pudo guardar el proyecto");
     }
-  }, [projectSnapshot, rememberProject, saveProjectAs, writeProjectFile]);
-
-  const exportProjectJson = useCallback(() => {
-    const data = projectSnapshot();
-    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), projectFilename());
-    rememberProject(data, projectFilename());
-    setNotice("Copia JSON exportada");
-  }, [projectFilename, projectSnapshot, rememberProject]);
+  }, [markFileSaved, projectSnapshot, rememberProject, saveProjectAs, writeProjectFile]);
 
   const loadProject = async (event) => {
     const file = event.target.files?.[0];
@@ -3452,6 +3478,7 @@ export default function App() {
     try {
       currentFileHandleRef.current = null;
       applyLoadedProject(JSON.parse(await file.text()), file.name);
+      markFileSaved(file.name);
     } catch {
       setNotice("No se pudo cargar el proyecto");
     }
@@ -3485,14 +3512,16 @@ export default function App() {
       const file = await handle.getFile();
       applyLoadedProject(JSON.parse(await file.text()), file.name);
       currentFileHandleRef.current = handle;
+      markFileSaved(file.name);
     } catch (error) {
       if (error?.name !== "AbortError") setNotice("No se pudo abrir el proyecto");
     }
-  }, [applyLoadedProject]);
+  }, [applyLoadedProject, markFileSaved]);
 
   const openRecentProject = useCallback((recent) => {
     currentFileHandleRef.current = null;
     applyLoadedProject(recent.project, recent.sourceName);
+    setFileSave(null);
   }, [applyLoadedProject]);
 
   const clearRecentProjects = useCallback(() => {
@@ -3518,7 +3547,7 @@ export default function App() {
     const planBounds = contentBounds(animatedVisibleObjects, exportSettings.margin, trajectoryPoints(animatedVisibleObjects, timeline));
     // La leyenda va a la derecha de la planta, separada por una línea; el encuadre se amplía para que quepa.
     const legend = withLegend
-      ? buildLegend(animatedVisibleObjects, { x: planBounds.maxX, y: planBounds.minY + exportSettings.margin, showHeightSymbols: exportSettings.showHeightSymbols })
+      ? buildLegend(animatedVisibleObjects, { x: planBounds.maxX, y: planBounds.minY + exportSettings.margin, heightAngleStyle: exportSettings.heightAngleStyle })
       : null;
     const bounds = legend
       ? {
@@ -3607,7 +3636,7 @@ export default function App() {
         setNotice(`Imagen ${format.toUpperCase()} exportada`);
       }, mime, 0.94);
       } catch {
-        setNotice("No se pudo exportar la imagen. Revisa las imágenes importadas o guarda una copia JSON.");
+        setNotice("No se pudo exportar la imagen. Revisa las imágenes importadas o guarda una copia en archivo.");
       } finally {
       URL.revokeObjectURL(url);
       }
@@ -3661,8 +3690,9 @@ export default function App() {
               ["Rodaje", shootingDate && !Number.isNaN(shootingDate.getTime()) ? shootingDate.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }) : ""],
             ],
             exportedLabel: `Exportado el ${new Date().toLocaleDateString("es-ES")}`,
+            heightAngleSymbols: exportSettings.heightAngleStyle === "symbol",
           },
-          legend: legendRows(visibleObjects, { showHeightSymbols: exportSettings.showHeightSymbols }),
+          legend: legendRows(visibleObjects, { heightAngleStyle: exportSettings.heightAngleStyle }),
           plan: { jpeg, pixelWidth: canvas.width, pixelHeight: canvas.height, width: canvas.width, height: canvas.height },
           rows: exportSettings.includeShotList ? shotListRows(current.objects, normalizeActionAxes(current.actionAxes, current.objects)) : [],
           notes: exportSettings.includeShotList ? info.notes ?? "" : "",
@@ -3678,7 +3708,7 @@ export default function App() {
       reject(new Error("No se pudo dibujar la planta"));
     };
     image.src = url;
-  }), [exportSettings.includeShotList, exportSettings.showHeightSymbols]);
+  }), [exportSettings.includeShotList, exportSettings.heightAngleStyle]);
 
   const exportPdf = useCallback(async () => {
     setNotice("Preparando documento PDF");
@@ -3688,7 +3718,7 @@ export default function App() {
       downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${safeFileName(scene)}.pdf`);
       setNotice("Documento PDF exportado");
     } catch {
-      setNotice("No se pudo generar el PDF. Revisa las imágenes importadas o guarda una copia JSON.");
+      setNotice("No se pudo generar el PDF. Revisa las imágenes importadas o guarda una copia en archivo.");
     }
   }, [capturePdfSheet, scene]);
 
@@ -3711,7 +3741,7 @@ export default function App() {
       downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${safeFileName(group.title)}.pdf`);
       setNotice(`${group.title}: PDF exportado`);
     } catch {
-      setNotice("No se pudo generar el PDF. Revisa las imágenes importadas o guarda una copia JSON.");
+      setNotice("No se pudo generar el PDF. Revisa las imágenes importadas o guarda una copia en archivo.");
     } finally {
       if (projectRef.current.workspace?.activePlanId !== originalPlanId) {
         switchWorkspace((workspace) => ({ workspace, planId: originalPlanId }), { record: false });
@@ -3752,6 +3782,8 @@ export default function App() {
       </aside>
       <Header
         onNew={newProject}
+        fileStatus={fileSave ? { current: fileSave.project === project, name: fileSave.name, time: fileSave.time } : null}
+        onOpenExample={openExampleProject}
         onSave={saveProject}
         onSaveAs={saveProjectAs}
         onLoad={openProject}
@@ -3763,9 +3795,7 @@ export default function App() {
         onProjectInfo={() => setActiveSheet("project-info")}
         sceneTitle={sceneHeading(metadata)}
         onExportSettings={() => setActiveSheet("export-settings")}
-        onImport={() => fileInputRef.current?.click()}
         onImportImage={() => requestImageImport()}
-        onExportJson={exportProjectJson}
         onExport={exportPlan}
         onExportJpg={() => exportPlan("jpg")}
         onExportPdf={exportPdf}
@@ -3863,6 +3893,7 @@ export default function App() {
         />
         <EditorCanvas
           canvasRef={canvasRef}
+          onOpenExample={openExampleProject}
           objects={animatedVisibleObjects}
           selectedId={selectedId}
           selectedIds={selectedIds}
@@ -3898,7 +3929,7 @@ export default function App() {
           onSelectTimelineKeyframe={selectTimelineKeyframe}
           onUpdateTimelineKeyframe={updateTimelineKeyframe}
           actionAxes={actionAxes}
-          showHeightSymbols={exportSettings.showHeightSymbols}
+          heightAngleStyle={exportSettings.heightAngleStyle}
         />
         <PanelDivider
           side="right"
