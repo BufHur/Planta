@@ -601,6 +601,16 @@ export function rotatePoint(point, center, angleDegrees) {
   };
 }
 
+// Qué objetos se giran a mano: no los muros, ni puertas y ventanas pegadas a un muro (giran
+// con él), ni una cámara que sigue a un personaje (se orienta sola), ni lo bloqueado.
+export function canRotate(object) {
+  if (!object || object.locked || object.type === "wall") return false;
+  if (["door", "window"].includes(object.type) && object.wallId) return false;
+  return !(object.type === "camera" && object.trackingTargetId);
+}
+
+export const normalizeRotation = (rotation) => ((Math.round(rotation) % 360) + 360) % 360;
+
 export function cameraRotationTowards(camera, target) {
   return Math.atan2(target.y - camera.y, target.x - camera.x) * 180 / Math.PI - 180;
 }

@@ -61,7 +61,7 @@ import {
   PanelsTopLeft,
 } from "lucide-react";
 import EditorCanvas, { viewportForContent } from "./EditorCanvas";
-import { alignAttachedOpenings, contentBounds, trajectoryPoints, doorPlacementOnWall, orientTrackedCameras, splitWallAndOpenings, translatePositionPath, wallCenter, wallLength } from "./geometry";
+import { alignAttachedOpenings, canRotate, contentBounds, normalizeRotation, trajectoryPoints, doorPlacementOnWall, orientTrackedCameras, splitWallAndOpenings, translatePositionPath, wallCenter, wallLength } from "./geometry";
 import mordisquitoSlashes from "./assets/mordisquito-slashes-red.png";
 import {
   EMPTY_VIEWPORT,
@@ -85,6 +85,7 @@ import { activatePlan, addPlan, applyMetadata, commitWorkspace, duplicatePlan, g
 import { INT_EXT_OPTIONS, TIME_OF_DAY_OPTIONS, sceneCode, sceneHeading, sceneTimeLabel, sequenceLabel } from "./sceneInfo";
 import { isCurvedTrajectory, nextPositionPoint, positionChain } from "./positions";
 import { axesReport, charactersInFrame, framingLabel, normalizeActionAxes } from "./framing";
+import { axisLabelPoints } from "./axisLabels";
 import {
   LIGHT_VARIANTS,
   PROP_CATALOG,
@@ -1562,7 +1563,6 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
               <div className="field-grid">
                 <NumberField label="Ancho" value={Math.round(object.width)} suffix="cm" min={10} onChange={(width) => onUpdate({ width: Math.max(10, width) })} />
                 <NumberField label="Alto" value={Math.round(object.height)} suffix="cm" min={10} onChange={(height) => onUpdate({ height: Math.max(10, height) })} />
-                <NumberField label="Rotación" value={Math.round(object.rotation)} suffix="°" onChange={(rotation) => onUpdate({ rotation })} />
                 <NumberField label="Opacidad" value={Math.round((object.opacity ?? 1) * 100)} suffix="%" min={0} max={100} onChange={(opacity) => onUpdate({ opacity: Math.max(0, Math.min(1, opacity / 100)) })} />
               </div>
             </section>
@@ -1575,6 +1575,18 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
               <NumberField label="Tamaño" value={object.fontSize} suffix="px" min={8} max={120} onChange={(fontSize) => onUpdate({ fontSize })} />
               <label className="color-field"><span>Color</span><input type="color" value={object.fill} onChange={(event) => onUpdate({ fill: event.target.value })} /><code>{object.fill}</code></label>
               <NumberField label="Opacidad" value={Math.round((object.opacity ?? 1) * 100)} suffix="%" min={0} max={100} onChange={(opacity) => onUpdate({ opacity: Math.max(0, Math.min(1, opacity / 100)) })} />
+            </section>
+          )}
+
+          {canRotate(object) && (
+            <section className="property-section rotation-section">
+              <h3>Giro</h3>
+              <div className="rotation-control">
+                <button type="button" title="Girar 90° a la izquierda (Mayús+R)" onClick={() => onUpdate({ rotation: normalizeRotation((object.rotation || 0) - 90) })}>−90°</button>
+                <NumberField label="Rotación" value={normalizeRotation(object.rotation || 0)} suffix="°" onChange={(rotation) => onUpdate({ rotation: normalizeRotation(rotation) })} />
+                <button type="button" title="Girar 90° a la derecha (R)" onClick={() => onUpdate({ rotation: normalizeRotation((object.rotation || 0) + 90) })}>+90°</button>
+              </div>
+              <p className="property-hint">En la planta, arrastra el tirador de giro{["camera", "light", "person"].includes(object.type) ? " (el punto rojo)" : ""}; con Mayús va de 15 en 15°.</p>
             </section>
           )}
 
@@ -1609,7 +1621,6 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
               <div className="field-grid">
                 <NumberField label="Posición X" value={Math.round(object.x)} suffix="cm" onChange={(x) => onUpdate({ x })} />
                 <NumberField label="Posición Y" value={Math.round(object.y)} suffix="cm" onChange={(y) => onUpdate({ y })} />
-                <NumberField label="Rotación" value={Math.round(object.rotation)} suffix="°" onChange={(rotation) => onUpdate({ rotation })} />
                 {["shape", "drawing", "text"].includes(object.type) && <>
                   <NumberField label="Ancho" value={Math.round(object.width)} suffix="cm" min={10} onChange={(width) => onUpdate({ width: Math.max(10, width) })} />
                   <NumberField label="Alto" value={Math.round(object.height)} suffix="cm" min={10} onChange={(height) => onUpdate({ height: Math.max(10, height) })} />
@@ -2472,6 +2483,15 @@ export default function App() {
         if (shortcuts[key]) {
           event.preventDefault();
           setTool(shortcuts[key]);
+          return;
+        }
+        if (key === "r" && selectedIds.length) {
+          event.preventDefault();
+          const step = event.shiftKey ? -90 : 90;
+          changeProject((current) => ({
+            ...current,
+            objects: current.objects.map((item) => selectedIds.includes(item.id) && canRotate(item) ? { ...item, rotation: normalizeRotation((item.rotation || 0) + step) } : item),
+          }));
           return;
         }
       }
@@ -3541,7 +3561,11 @@ export default function App() {
   const buildExportSvg = useCallback(({ withLegend = false } = {}) => {
     const svg = canvasRef.current;
     if (!svg) return null;
-    const planBounds = contentBounds(animatedVisibleObjects, exportSettings.margin, trajectoryPoints(animatedVisibleObjects, timeline));
+    // El encuadre incluye trayectorias y rótulos de eje, que pueden quedar fuera del decorado.
+    const planBounds = contentBounds(animatedVisibleObjects, exportSettings.margin, [
+      ...trajectoryPoints(animatedVisibleObjects, timeline),
+      ...axisLabelPoints(axesReport(actionAxes, animatedVisibleObjects).axes, animatedVisibleObjects),
+    ]);
     // La leyenda va a la derecha de la planta, separada por una línea; el encuadre se amplía para que quepa.
     const legend = withLegend
       ? buildLegend(animatedVisibleObjects, { x: planBounds.maxX, y: planBounds.minY + exportSettings.margin, heightAngleStyle: exportSettings.heightAngleStyle })
@@ -3605,7 +3629,7 @@ export default function App() {
     clone.prepend(styles);
     const source = new XMLSerializer().serializeToString(clone);
     return { source, width, height, backgroundColor };
-  }, [animatedVisibleObjects, exportSettings, timeline]);
+  }, [actionAxes, animatedVisibleObjects, exportSettings, timeline]);
   buildExportSvgRef.current = buildExportSvg;
 
   const exportPlan = useCallback((format = "png") => {

@@ -502,3 +502,16 @@ test("la trama de un muro no depende del sentido en que se dibujó", () => {
   const backward = { x1: 160, y1: -90, x2: 0, y2: 0, controlX: 80, controlY: -45 };
   assert.equal(wallHatchPath([backward], 12), wallHatchPath([forward], 12));
 });
+
+test("se giran a mano todos los objetos salvo muros, huecos pegados a muro y cámaras que siguen a alguien", async () => {
+  const { canRotate, normalizeRotation } = await import("./geometry.js");
+  const { createObject, createWall } = await import("./projectModel.js");
+  assert.equal(canRotate(createObject("prop", "Sofá")), true);
+  assert.equal(canRotate(createObject("door", "Puerta")), true);
+  assert.equal(canRotate(createObject("door", "Puerta", { wallId: "w1", wallT: 0.5 })), false);
+  assert.equal(canRotate(createObject("camera", "CAM 1", { trackingTargetId: "p1" })), false);
+  assert.equal(canRotate(createObject("prop", "Mesa", { locked: true })), false);
+  assert.equal(canRotate(createWall("fixed")), false);
+  assert.equal(normalizeRotation(-90), 270);
+  assert.equal(normalizeRotation(450), 90);
+});

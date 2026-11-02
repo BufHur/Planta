@@ -1275,3 +1275,11 @@ button { border: 0; cursor: pointer; }
 .save-copy { margin-left: 4px; padding: 1px 8px; border: 1px solid var(--linea); color: var(--mordisco); background: transparent; font-size: 11.5px; cursor: pointer; }
 .save-copy:hover { border-color: var(--mordisco); }
 .camera-height-text { fill: var(--tinta); font: 700 8.5px "Manrope", sans-serif; letter-spacing: 0.06em; dominant-baseline: middle; }
+
+/* Giro: ±90° a los lados del campo de grados; tirador y rótulo de grados en la planta. */
+.rotation-control { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: end; }
+.rotation-control > button { min-height: 32px; padding: 0 10px; color: var(--tinta); background: var(--papel-claro); border: 1px solid var(--linea); font-size: 12px; }
+.rotation-control > button:hover { color: var(--mordisco); border-color: var(--mordisco); }
+.select-rotation-stem { fill: none; stroke: var(--mordisco); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.rotation-readout rect { fill: var(--tinta); }
+.rotation-readout text { fill: var(--papel-claro); font: 700 11px "Manrope", sans-serif; }

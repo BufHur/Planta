@@ -30,7 +30,9 @@ import {
   doorPlacementOnWall,
   isClosingWallChain,
   isFreeWallEndpoint,
+  canRotate,
   moveObject,
+  normalizeRotation,
   objectBounds,
   openingPlacementOnNetwork,
   rotatePoint,
@@ -47,6 +49,7 @@ import {
 } from "./geometry";
 import { hasPositions, isCurvedTrajectory, positionChain, positionSamples, trajectoryDash } from "./positions";
 import { createWall, nextAutomaticName } from "./projectModel";
+import { axisLabelLayout, axisLabelText, labelObstacles } from "./axisLabels";
 import { heightAngleStrokes, heightAngleText, lightVariant, movementMark, variantOverrides } from "./equipment";
 import { CAMERA_OPTICAL_Y, axesReport, axisJumpLabel } from "./framing";
 import { spatialHandles } from "./timeline";
@@ -213,9 +216,9 @@ function movePositionPathHandle(positionPath, pointIndex, side, nextPoint) {
 const AXIS_EXTENSION = 800;
 const AXIS_SIDE_DEPTH = 600;
 
-function ActionAxisLayer({ report }) {
+function ActionAxisLayer({ report, obstacles }) {
   if (!report) return null;
-  const { a, b, length, nameA, nameB } = report.geometry;
+  const { a, b, length } = report.geometry;
   const ux = (b.x - a.x) / length;
   const uy = (b.y - a.y) / length;
   // Normal hacia el lado 1 (producto vectorial positivo).
@@ -225,20 +228,19 @@ function ActionAxisLayer({ report }) {
   const end = { x: b.x + ux * AXIS_EXTENSION, y: b.y + uy * AXIS_EXTENSION };
   const sx = nx * report.side * AXIS_SIDE_DEPTH;
   const sy = ny * report.side * AXIS_SIDE_DEPTH;
-  // Rótulo y marcas en la prolongación del eje, más allá del personaje B: entre los dos
-  // personajes suele haber una mesa o los propios personajes, que los taparían.
-  const mid = { x: b.x + ux * 130, y: b.y + uy * 130 };
+  // Rótulo y «LADO DE CÁMARA» a lo largo del eje, en el tramo donde no los tapa nada (de
+  // preferencia, más allá del personaje B). Una sola marca de lado: los números de lado se
+  // confundían con los de plano y los de posición.
+  const text = axisLabelText(report);
+  const placed = axisLabelLayout(report.geometry, report.side, text, obstacles);
   const angle = Math.atan2(uy, ux) * 180 / Math.PI;
   const readable = angle > 90 || angle < -90 ? angle + 180 : angle;
-  // Una sola marca, en el lado donde van las cámaras: los números de lado se confundían con
-  // los de plano y los de posición.
-  const marker = { x: mid.x + nx * report.side * 34, y: mid.y + ny * report.side * 34 };
   return (
     <g className={`action-axis ${report.primary ? "is-primary" : "is-secondary"}`} pointerEvents="none">
       <path className="action-axis-side" d={`M ${start.x} ${start.y} L ${end.x} ${end.y} L ${end.x + sx} ${end.y + sy} L ${start.x + sx} ${start.y + sy} Z`} />
       <path className="action-axis-line" d={`M ${start.x} ${start.y} L ${end.x} ${end.y}`} />
-      <text className="action-axis-label" transform={`translate(${mid.x - nx * report.side * 16} ${mid.y - ny * report.side * 16}) rotate(${readable})`}>{report.label.toUpperCase()}{report.primary ? " · 180°" : ""} · {nameA} — {nameB}{report.tie ? " · EMPATE: ELIGE LADO" : ""}</text>
-      {report.side !== 0 && <text className="action-axis-camera-side" transform={`translate(${marker.x} ${marker.y}) rotate(${readable})`}>LADO DE CÁMARA</text>}
+      <text className="action-axis-label" transform={`translate(${placed.label.x} ${placed.label.y}) rotate(${readable})`}>{text}</text>
+      {placed.cameraSide && <text className="action-axis-camera-side" transform={`translate(${placed.cameraSide.x} ${placed.cameraSide.y}) rotate(${readable})`}>LADO DE CÁMARA</text>}
     </g>
   );
 }
@@ -902,6 +904,21 @@ function AimHandle({ object, onHandleDown }) {
   );
 }
 
+// Con la herramienta de selección, el atrezo, las puertas sueltas, los textos y las imágenes
+// llevan un tirador de giro encima, unido al objeto por una línea fina.
+function SelectRotationHandle({ object, onHandleDown }) {
+  const selection = selectionSize(object);
+  const edge = rotatePoint({ x: object.x, y: object.y - selection.height / 2 }, { x: object.x, y: object.y }, object.rotation || 0);
+  const point = rotatePoint({ x: object.x, y: object.y - selection.height / 2 - 30 }, { x: object.x, y: object.y }, object.rotation || 0);
+  return (
+    <g className="select-rotation-handle">
+      <path className="select-rotation-stem" d={`M ${edge.x} ${edge.y} L ${point.x} ${point.y}`} />
+      <title>Arrastra para girar · Mayús: pasos de 15° · R: 90°</title>
+      <RotationHandle point={point} rotation={object.rotation || 0} onPointerDown={(event) => onHandleDown(event, object, "rotate")} />
+    </g>
+  );
+}
+
 function RotationHandle({ point, rotation = 0, onPointerDown }) {
   return (
     <g className="rotation-transform-handle" transform={`translate(${point.x} ${point.y}) rotate(${rotation})`} onPointerDown={onPointerDown}>
@@ -1552,6 +1569,7 @@ export default function EditorCanvas({
   const containerRef = useRef(null);
   const dragRef = useRef(null);
   const cropOriginalRef = useRef(null);
+  const [rotationReadout, setRotationReadout] = useState(null);
   const [size, setSize] = useState({ width: 900, height: 600 });
   const [draftWall, setDraftWall] = useState(null);
   const [chainStart, setChainStart] = useState(null);
@@ -2343,6 +2361,7 @@ export default function EditorCanvas({
     if (drag.kind === "position-rotate") {
       const raw = Math.atan2(point.y - drag.center.y, point.x - drag.center.x) * 180 / Math.PI - FACING_OFFSET[drag.original.type];
       const rotation = ((Math.round(event.shiftKey ? Math.round(raw / 15) * 15 : raw) % 360) + 360) % 360;
+      setRotationReadout({ x: point.x, y: point.y, value: rotation });
       onUpdate(drag.id, { positions: drag.original.positions.map((position) => position.id === drag.positionId ? { ...position, rotation } : position) });
       return;
     }
@@ -2403,7 +2422,9 @@ export default function EditorCanvas({
       drag.rotationAngle = nextAngle;
       const rotation = (original.rotation || 0) + drag.rotationDelta;
       // Mayús: pasos de 15°.
-      onUpdate(original.id, { rotation: event.shiftKey ? Math.round(rotation / 15) * 15 : Math.round(rotation) });
+      const next = event.shiftKey ? Math.round(rotation / 15) * 15 : Math.round(rotation);
+      setRotationReadout({ x: point.x, y: point.y, value: normalizeRotation(next) });
+      onUpdate(original.id, { rotation: next });
       return;
     }
 
@@ -2615,6 +2636,7 @@ export default function EditorCanvas({
       }
       setLinkPreview(null);
     }
+    setRotationReadout(null);
     dragRef.current = null;
     event.currentTarget.releasePointerCapture?.(event.pointerId);
     if (drag && !["pan", "marquee", "draw-shape", "freehand", "position-path-shape", "position-path-pen-node"].includes(drag.kind)) onInteractionEnd();
@@ -2650,6 +2672,7 @@ export default function EditorCanvas({
         : "";
   const renderObjects = draftWall ? [...objects, draftWall] : objects;
   const axes = useMemo(() => axesReport(actionAxes, objects), [actionAxes, objects]);
+  const axisObstacles = useMemo(() => labelObstacles(objects), [objects]);
   const visibleAxisIds = useMemo(() => new Set(axes.axes.filter((axis) => axis.visible).map((axis) => axis.id)), [axes]);
   const wallRuns = useMemo(
     () => buildWallRuns(objects.filter((object) => object.type === "wall")),
@@ -2778,7 +2801,13 @@ export default function EditorCanvas({
               </g>
             )}
             <PositionPathDraft draft={draftPositionPath} />
-            {axes.axes.filter((axis) => axis.visible).map((axis) => <ActionAxisLayer key={axis.id} report={axis} />)}
+            {rotationReadout && (
+              <g className="rotation-readout" transform={`translate(${rotationReadout.x + 18 / viewport.zoom} ${rotationReadout.y - 18 / viewport.zoom}) scale(${1 / viewport.zoom})`} pointerEvents="none">
+                <rect x="-4" y="-13" width={String(rotationReadout.value).length * 7.5 + 16} height="19" rx="3" />
+                <text x="4" y="0">{rotationReadout.value}°</text>
+              </g>
+            )}
+            {axes.axes.filter((axis) => axis.visible).map((axis) => <ActionAxisLayer key={axis.id} report={axis} obstacles={axisObstacles} />)}
             {wallRuns.map((run) => (
               <WallAppearance
                 key={`run-${run.id}`}
@@ -2869,6 +2898,9 @@ export default function EditorCanvas({
                     onTool("select");
                   }}
                 />}
+                {!animationEditing && tool === "select" && FACING_OFFSET[selected.type] === undefined && canRotate(selected) && (
+                  <SelectRotationHandle object={selected} onHandleDown={startHandleInteraction} />
+                )}
                 {!animationEditing && tool === "select" && FACING_OFFSET[selected.type] !== undefined && !selected.locked
                   && !(selected.type === "camera" && selected.trackingTargetId) && (
                   <AimHandle object={selected} onHandleDown={startHandleInteraction} />
