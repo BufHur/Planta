@@ -1,0 +1,146 @@
+// PDF del plan de rodaje (A4 apaisado): todas las jornadas con sus escenas en orden de
+// rodaje, páginas en octavos y una columna por personaje numerado, como el plan clásico.
+
+import { jsPDF } from "jspdf";
+import { dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
+
+const TONES = {
+  "int-day": [255, 254, 250],
+  "ext-day": [246, 236, 203],
+  "int-night": [223, 227, 234],
+  "ext-night": [207, 216, 207],
+  missing: [241, 225, 221],
+};
+const INK = [17, 17, 17];
+const MUTED = [111, 111, 111];
+const LINE = [212, 203, 192];
+const PAPER = [232, 225, 215];
+const RED = [139, 46, 35];
+const M = 12;
+const LINE_HEIGHT = 3.6;
+
+function formatDate(value) {
+  return value ? new Date(`${value}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+}
+
+export function exportPlanPdf(project, plan) {
+  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
+  const width = doc.internal.pageSize.getWidth();
+  const height = doc.internal.pageSize.getHeight();
+  const title = project.work.title || "Sin título";
+  const cast = numberedCast(project);
+  const castWidth = cast.length ? Math.min(7, 110 / cast.length) : 0;
+  const fixed = [
+    { key: "code", label: "ESC.", w: 13 },
+    { key: "intExt", label: "I/E", w: 11 },
+    { key: "timeOfDay", label: "D/N", w: 17 },
+    { key: "pages", label: "PÁGS.", w: 13 },
+  ];
+  const setWidth = width - 2 * M - fixed.reduce((sum, col) => sum + col.w, 0) - cast.length * castWidth;
+  let y = M;
+
+  const tableHeader = () => {
+    doc.setFillColor(...PAPER).rect(M, y, width - 2 * M, 6, "F");
+    doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(...INK);
+    let x = M;
+    fixed.forEach((col) => { doc.text(col.label, x + 1.5, y + 4); x += col.w; });
+    doc.text("LOCALIZACIÓN / SINOPSIS", x + 1.5, y + 4);
+    x += setWidth;
+    cast.forEach(({ number }) => { doc.text(String(number), x + castWidth / 2, y + 4, { align: "center" }); x += castWidth; });
+    y += 6;
+  };
+  const ensure = (needed, withHeader = true) => {
+    if (y + needed <= height - M - 6) return;
+    doc.addPage();
+    y = M;
+    if (withHeader) tableHeader();
+  };
+
+  // Cabecera del documento
+  doc.setFont("helvetica", "bold").setFontSize(18).setTextColor(...INK);
+  doc.text("PLAN DE RODAJE", M, y + 6);
+  doc.setFont("helvetica", "normal").setFontSize(12);
+  doc.text(title, M, y + 12);
+  const totalPages = plan.days.reduce((sum, day) => sum + dayPages(plan, day), 0);
+  const credits = [project.work.production, project.work.direction && `Dirección: ${project.work.direction}`].filter(Boolean).join(" · ");
+  doc.setFontSize(8.5).setTextColor(...MUTED);
+  doc.text([credits, `${plan.days.length} jornadas · ${plan.days.reduce((sum, day) => sum + day.sceneIds.length, 0)} escenas · ${formatEighths(totalPages) || "0"} págs.`].filter(Boolean), width - M, y + 6, { align: "right" });
+  y += 17;
+  if (cast.length) {
+    const legend = doc.splitTextToSize(`PERSONAJES: ${cast.map(({ character, number }) => `${number}. ${character.name}`).join("   ")}`, width - 2 * M);
+    doc.setFontSize(8).setTextColor(...INK);
+    doc.text(legend, M, y);
+    y += legend.length * 3.6 + 3;
+  }
+  tableHeader();
+
+  const sceneRow = (id) => {
+    const info = sceneInfo(project, id);
+    doc.setFontSize(8);
+    const heading = doc.splitTextToSize(`${info.location || info.heading || "Sin encabezado"}${info.missing ? " (ya no está en el guion)" : ""}`, setWidth - 3);
+    const summary = info.summary ? doc.splitTextToSize(info.summary, setWidth - 3) : [];
+    const rowHeight = 2.4 + (heading.length + summary.length) * LINE_HEIGHT;
+    ensure(rowHeight);
+    doc.setFillColor(...TONES[stripTone(info)]).setDrawColor(...LINE).rect(M, y, width - 2 * M, rowHeight, "FD");
+    const base = y + 3.8;
+    let x = M;
+    const values = { code: info.code, intExt: info.intExt ?? "", timeOfDay: info.timeOfDay ?? "", pages: formatEighths(scenePages(plan, id)) };
+    fixed.forEach((col) => {
+      doc.setFont("helvetica", col.key === "code" ? "bold" : "normal").setTextColor(...INK);
+      doc.text(String(values[col.key]), x + 1.5, base);
+      x += col.w;
+    });
+    doc.setFont("helvetica", "bold").setTextColor(...(info.missing ? RED : INK));
+    doc.text(heading, x + 1.5, base);
+    if (summary.length) {
+      doc.setFont("helvetica", "normal").setTextColor(...MUTED);
+      doc.text(summary, x + 1.5, base + heading.length * LINE_HEIGHT);
+    }
+    x += setWidth;
+    const present = new Set(info.characters.map((character) => character.id));
+    doc.setFont("helvetica", "bold").setTextColor(...INK);
+    cast.forEach(({ character, number }) => {
+      doc.setDrawColor(...LINE).line(x, y, x, y + rowHeight);
+      if (present.has(character.id)) doc.text(String(number), x + castWidth / 2, base, { align: "center" });
+      x += castWidth;
+    });
+    y += rowHeight;
+  };
+
+  plan.days.forEach((day, index) => {
+    ensure(16);
+    doc.setFillColor(...INK).rect(M, y, width - 2 * M, 6.5, "F");
+    doc.setFont("helvetica", "bold").setFontSize(9).setTextColor(255, 255, 255);
+    doc.text(`JORNADA ${index + 1}${day.date ? `  ·  ${formatDate(day.date)}` : ""}`, M + 2, y + 4.5);
+    doc.setFont("helvetica", "normal");
+    doc.text(dayLocations(project, day).join(" / "), width - M - 2, y + 4.5, { align: "right" });
+    y += 6.5;
+    day.sceneIds.forEach(sceneRow);
+    ensure(6);
+    doc.setFont("helvetica", "bold").setFontSize(7.5).setTextColor(...MUTED);
+    const note = day.notes ? `Notas: ${day.notes}` : "";
+    doc.text(note, M + 1.5, y + 4, { maxWidth: width - 2 * M - 70 });
+    doc.text(`FIN DE JORNADA ${index + 1} · ${day.sceneIds.length} esc. · ${formatEighths(dayPages(plan, day)) || "0"} págs.`, width - M - 1.5, y + 4, { align: "right" });
+    y += 9;
+  });
+
+  const pending = unscheduledIds(project, plan);
+  if (pending.length) {
+    ensure(16);
+    doc.setFillColor(...PAPER).rect(M, y, width - 2 * M, 6.5, "F");
+    doc.setFont("helvetica", "bold").setFontSize(9).setTextColor(...INK);
+    doc.text(`SIN JORNADA · ${pending.length} esc.`, M + 2, y + 4.5);
+    y += 6.5;
+    pending.forEach(sceneRow);
+  }
+
+  const pages = doc.getNumberOfPages();
+  for (let page = 1; page <= pages; page += 1) {
+    doc.setPage(page);
+    doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(...MUTED);
+    doc.text(`${title} · Plan de rodaje`, M, height - 6);
+    doc.text(`${page} / ${pages}`, width - M, height - 6, { align: "right" });
+  }
+
+  doc.save(`${title} - plan de rodaje.pdf`);
+}

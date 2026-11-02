@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createStudioProject } from "../../../core/shared-data/studioProject.js";
+import { castCalendar, formatEighths, parseEighths, createDay, emptyPlan, moveScene, normalizePlan, proposeByLocation, stripTone, unscheduledByLocation } from "./plan.js";
+
+function sample() {
+  const project = createStudioProject({ title: "Prueba" });
+  project.sequences = [{ id: "seq_1", number: "1", order: 0 }, { id: "seq_2", number: "2", order: 1 }];
+  project.locations = [{ id: "loc_a", name: "Cocina" }, { id: "loc_b", name: "Calle" }];
+  project.characters = [{ id: "chr_a", name: "ANA" }, { id: "chr_b", name: "LUIS" }];
+  project.scenes = [
+    { id: "s1", sequenceId: "seq_1", letter: "A", locationId: "loc_a", intExt: "INT", timeOfDay: "DÍA", characterIds: ["chr_a"], order: 0 },
+    { id: "s2", sequenceId: "seq_1", letter: "B", locationId: "loc_b", intExt: "EXT", timeOfDay: "NOCHE", characterIds: ["chr_b"], order: 1 },
+    { id: "s3", sequenceId: "seq_2", letter: "A", locationId: "loc_a", intExt: "INT", timeOfDay: "DÍA", characterIds: ["chr_a", "chr_b"], order: 0 },
+    { id: "s4", sequenceId: "seq_2", letter: "B", locationId: "loc_a", status: "missing", characterIds: [], order: 1 },
+  ];
+  return project;
+}
+
+test("propone una jornada por localización con las escenas vigentes", () => {
+  const plan = proposeByLocation(sample(), emptyPlan());
+  assert.deepEqual(plan.days.map((day) => day.sceneIds), [["s1", "s3"], ["s2"]]);
+  assert.equal(unscheduledByLocation(sample(), plan).length, 0);
+});
+
+test("mover una escena la saca de su jornada anterior", () => {
+  const a = createDay({ sceneIds: ["s1", "s3"] });
+  const b = createDay({ sceneIds: ["s2"] });
+  const plan = moveScene({ ...emptyPlan(), days: [a, b] }, "s3", b.id, 0);
+  assert.deepEqual(plan.days.map((day) => day.sceneIds), [["s1"], ["s3", "s2"]]);
+  assert.deepEqual(moveScene(plan, "s3", null).days[1].sceneIds, ["s2"]);
+});
+
+test("una escena no puede estar en dos jornadas", () => {
+  const plan = normalizePlan({ days: [{ id: "d1", sceneIds: ["s1"] }, { id: "d2", sceneIds: ["s1", "s2"] }] });
+  assert.deepEqual(plan.days.map((day) => day.sceneIds), [["s1"], ["s2"]]);
+});
+
+test("calendario de personajes y tono de tira", () => {
+  const project = sample();
+  const plan = proposeByLocation(project, emptyPlan());
+  assert.deepEqual(castCalendar(project, plan).map((row) => [row.character.name, row.days]), [["ANA", [1]], ["LUIS", [1, 2]]]);
+  assert.equal(stripTone({ intExt: "EXT", timeOfDay: "NOCHE" }), "ext-night");
+  assert.equal(stripTone({ intExt: "INT", timeOfDay: "DÍA" }), "int-day");
+});
+
+test("octavos de página", () => {
+  assert.equal(parseEighths("1 2/8"), 10);
+  assert.equal(parseEighths("3/8"), 3);
+  assert.equal(parseEighths("2"), 16);
+  assert.equal(formatEighths(10), "1 2/8");
+  assert.equal(formatEighths(16), "2");
+  assert.equal(formatEighths(3), "3/8");
+});
+
+test("E/C/D/T de cada personaje", async () => {
+  const { workStatus, createDay: day } = await import("./plan.js");
+  const project = sample();
+  const plan = { ...emptyPlan(), days: [day({ sceneIds: ["s1"] }), day({ sceneIds: ["s2"] }), day({ sceneIds: ["s3"] })] };
+  assert.deepEqual([1, 2, 3].map((n) => workStatus(project, plan, "chr_a", n)), ["E", "D", "T"]);
+  assert.deepEqual([1, 2, 3].map((n) => workStatus(project, plan, "chr_b", n)), ["", "E", "T"]);
+  const single = { ...emptyPlan(), days: [day({ sceneIds: ["s2"] })] };
+  assert.equal(workStatus(project, single, "chr_b", 1), "E/T");
+});
