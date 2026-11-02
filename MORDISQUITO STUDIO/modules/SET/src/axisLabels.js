@@ -40,7 +40,8 @@ export function labelObstacles(objects) {
       return;
     }
     if (!BLOCKING.has(object.type)) return;
-    const [width, height] = FOOTPRINT[object.type] ?? [object.width ?? 40, object.height ?? 40];
+    // Las puertas ocupan también el barrido de su hoja, a uno y otro lado del muro.
+    const [width, height] = FOOTPRINT[object.type] ?? (object.type === "door" ? [object.width ?? 90, (object.width ?? 90) * 2] : [object.width ?? 40, object.height ?? 40]);
     rects.push(box(object.x, object.y, width, height, FOOTPRINT[object.type] ? 0 : object.rotation));
     (object.positions ?? []).forEach((position) => rects.push(box(position.x, position.y, width, height)));
   });
@@ -61,27 +62,48 @@ const blocked = (point, { rects, segments }) => rects.some((rect) => point.x >= 
 // Busca el centro de un rótulo de `width` × `height`, paralelo al eje y a `offset` de su línea
 // (por el lado de la normal), entre `from` y `to` (distancias desde `origin`). Se queda con el
 // sitio que menos pisa y, a igualdad, con el más cercano a `preferred`.
+// Cuántos puntos de un rótulo (rectángulo centrado en `center` y orientado según `direction`)
+// caen sobre algo.
+function overlap(center, direction, width, height, obstacles) {
+  const normal = { x: -direction.y, y: direction.x };
+  let count = 0;
+  for (let along = -width / 2; along <= width / 2 + 0.01; along += Math.max(4, width / 16)) {
+    [-height / 2, 0, height / 2].forEach((across) => {
+      if (blocked({ x: center.x + direction.x * along + normal.x * across, y: center.y + direction.y * along + normal.y * across }, obstacles)) count += 1;
+    });
+  }
+  return count;
+}
+
 export function placeAlongAxis({ origin, direction, normal, from, to, preferred, offset, width, height, obstacles, step = 10 }) {
   const centerAt = (t) => ({ x: origin.x + direction.x * t + normal.x * offset, y: origin.y + direction.y * t + normal.y * offset });
-  const samples = (center) => {
-    const points = [];
-    for (let along = -width / 2; along <= width / 2 + 0.01; along += Math.max(4, width / 16)) {
-      [-height / 2, 0, height / 2].forEach((across) => points.push({
-        x: center.x + direction.x * along + normal.x * across,
-        y: center.y + direction.y * along + normal.y * across,
-      }));
-    }
-    return points;
-  };
   let best = null;
   for (let t = from + width / 2; t <= to - width / 2; t += step) {
     const center = centerAt(t);
-    const points = samples(center);
-    const cost = points.filter((point) => blocked(point, obstacles)).length;
+    const cost = overlap(center, direction, width, height, obstacles);
     const distance = Math.abs(t - preferred);
     if (!best || cost < best.cost || (cost === best.cost && distance < best.distance)) best = { cost, distance, center };
   }
   return best?.center ?? centerAt(preferred);
+}
+
+// Rótulo horizontal junto a un objeto (el aviso de salto de eje bajo su cámara): prueba debajo,
+// a los lados y encima, cada vez más lejos, y se queda con el primer sitio que no pisa nada (o
+// con el que menos pisa).
+export function placeNear({ center, width, height, obstacles, distance = 50 }) {
+  const horizontal = { x: 1, y: 0 };
+  let best = null;
+  [distance, distance + 25, distance + 55, distance + 90].forEach((radius) => {
+    [90, 60, 120, 0, 180, 30, 150, -90, -60, -120, -30, -150].forEach((degrees) => {
+      const angle = degrees * Math.PI / 180;
+      // Hacia los lados el rótulo se aparta también su media anchura.
+      const reach = radius + Math.abs(Math.cos(angle)) * width / 2;
+      const point = { x: center.x + Math.cos(angle) * reach, y: center.y + Math.sin(angle) * radius };
+      const cost = overlap(point, horizontal, width, height, obstacles);
+      if (!best || cost < best.cost) best = { cost, point };
+    });
+  });
+  return best.point;
 }
 
 export function axisLabelText(report) {

@@ -16,6 +16,8 @@ test("la leyenda explica solo lo que aparece en la planta", () => {
   assert.ok(legend.markup.includes("Madre &amp; &lt;hija&gt;"));
   assert.ok(legend.markup.startsWith('<g class="plan-legend" transform="translate(10 20)">'));
   assert.equal(buildLegend([]), null);
+  assert.ok(buildLegend(objects, { withAxis: true }).rows.includes("Eje de acción (180°)"));
+  assert.ok(!legend.rows.includes("Eje de acción (180°)"));
 });
 
 test("objetivo angular, normal o tele según la focal equivalente", () => {

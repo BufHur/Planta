@@ -11,6 +11,7 @@ const INK = "#111111";
 const STONE = "#6f6f6f";
 const PAPER = "#faf8f3";
 const WALL = "#4f514f";
+const MORDISCO = "#8b2e23";
 
 const stroke = (points, { color = INK, width = 1.4, dash = null, closed = false } = {}) => ({ type: "path", points, stroke: color, width, dash, closed });
 const fill = (points, color = INK) => ({ type: "path", points, fill: color, closed: true });
@@ -25,7 +26,8 @@ function arcPoints(cx, cy, radius, from, to, steps = 10) {
   });
 }
 
-export function legendRows(objects, { heightAngleStyle = "none" } = {}) {
+// `withAxis`: hay algún eje de acción visible en la planta.
+export function legendRows(objects, { heightAngleStyle = "none", withAxis = false } = {}) {
   const visible = objects.filter((object) => object.visible !== false);
   const people = visible.filter((object) => object.type === "person");
   const cameras = visible.filter((object) => object.type === "camera");
@@ -86,6 +88,8 @@ export function legendRows(objects, { heightAngleStyle = "none" } = {}) {
     });
   }
 
+  if (withAxis) rows.push({ label: "Eje de acción (180°)", shapes: [stroke([[2, 0], [end, 0]], { color: MORDISCO, width: 1.4, dash: "7 3 1.5 3" })] });
+
   if (walls.some((wall) => wall.wallKind !== "mobile")) {
     rows.push({
       label: "Muro fijo",
@@ -115,8 +119,8 @@ export function shapeToSvg(shape) {
 
 // Leyenda en SVG colocada en (x, y), para añadirla como franja aparte en PNG o JPG. Devuelve
 // su marcado y su tamaño, o null si no hay nada que explicar.
-export function buildLegend(objects, { x = 0, y = 0, heightAngleStyle = "none" } = {}) {
-  const rows = legendRows(objects, { heightAngleStyle });
+export function buildLegend(objects, { x = 0, y = 0, heightAngleStyle = "none", withAxis = false } = {}) {
+  const rows = legendRows(objects, { heightAngleStyle, withAxis });
   if (!rows.length) return null;
   const longest = Math.max(...rows.map((row) => String(row.label).length));
   const width = Math.max(170, LEGEND_SAMPLE_WIDTH + 30 + longest * 6.6);

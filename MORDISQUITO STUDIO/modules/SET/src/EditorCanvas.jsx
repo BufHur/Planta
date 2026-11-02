@@ -49,7 +49,7 @@ import {
 } from "./geometry";
 import { hasPositions, isCurvedTrajectory, positionChain, positionSamples, trajectoryDash } from "./positions";
 import { createWall, nextAutomaticName } from "./projectModel";
-import { axisLabelLayout, axisLabelText, labelObstacles } from "./axisLabels";
+import { axisLabelLayout, axisLabelText, labelObstacles, placeNear, textWidth } from "./axisLabels";
 import { heightAngleStrokes, heightAngleText, lightVariant, movementMark, variantOverrides } from "./equipment";
 import { CAMERA_OPTICAL_Y, axesReport, axisJumpLabel } from "./framing";
 import { spatialHandles } from "./timeline";
@@ -703,6 +703,17 @@ function StandardObject({ object, selected, multiSelected = false, cropEditing =
       <ObjectShape object={object} selected={selected} cropEditing={cropEditing} />
     </g>
   );
+}
+
+// Al exportar con «Mostrar nombres», solo se rotulan personajes y cámaras: el atrezo, las
+// puertas o los focos ya se reconocen por su dibujo (y los focos llevan su función). El nombre va
+// debajo de la figura o, si ahí pisa algo, en el primer sitio libre alrededor.
+const NAMED_IN_EXPORT = new Set(["person", "camera"]);
+
+function ExportName({ object, obstacles }) {
+  const size = selectionSize(object);
+  const at = placeNear({ center: object, width: textWidth(object.name, 9, 0.06), height: 11, obstacles, distance: size.height / 2 + 12 });
+  return <text className="export-object-name" x={at.x} y={at.y + 3}>{object.name}</text>;
 }
 
 function EditableName({ object, onUpdate }) {
@@ -2673,6 +2684,21 @@ export default function EditorCanvas({
   const renderObjects = draftWall ? [...objects, draftWall] : objects;
   const axes = useMemo(() => axesReport(actionAxes, objects), [actionAxes, objects]);
   const axisObstacles = useMemo(() => labelObstacles(objects), [objects]);
+  // El aviso de salto evita además los rótulos de los ejes visibles y el número de cada plano.
+  const jumpObstacles = useMemo(() => {
+    const rects = [...axisObstacles.rects];
+    axes.axes.filter((axis) => axis.visible).forEach((report) => {
+      const text = axisLabelText(report);
+      const { label, cameraSide } = axisLabelLayout(report.geometry, report.side, text, axisObstacles);
+      [[label, textWidth(text, 11, 0.12)], [cameraSide, textWidth("LADO DE CÁMARA", 9, 0.14)]].forEach(([point, width]) => {
+        if (point) rects.push({ minX: point.x - width / 2, minY: point.y - 9, maxX: point.x + width / 2, maxY: point.y + 9 });
+      });
+    });
+    objects.filter((object) => object.type === "camera" && String(object.shotNumber ?? "").trim()).forEach((camera) => {
+      rects.push({ minX: camera.x + 24, minY: camera.y - 42, maxX: camera.x + 70, maxY: camera.y - 18 });
+    });
+    return { ...axisObstacles, rects };
+  }, [axes, axisObstacles, objects]);
   const visibleAxisIds = useMemo(() => new Set(axes.axes.filter((axis) => axis.visible).map((axis) => axis.id)), [axes]);
   const wallRuns = useMemo(
     () => buildWallRuns(objects.filter((object) => object.type === "wall")),
@@ -2857,7 +2883,7 @@ export default function EditorCanvas({
             )}
             {objects.filter((object) => object.type !== "wall" && object.type !== "text").map((object) => (
               <React.Fragment key={`name-${object.id}`}>
-                <text className="export-object-name" x={object.x} y={object.y + object.height / 2 + 27}>{object.name}</text>
+                {NAMED_IN_EXPORT.has(object.type) && <ExportName object={object} obstacles={jumpObstacles} />}
                 {advancedSelectionId === object.id && !(animationEditing && object.id === selectedId) && <EditableName object={object} onUpdate={onUpdate} />}
               </React.Fragment>
             ))}
@@ -2868,7 +2894,10 @@ export default function EditorCanvas({
             {objects.filter((object) => object.type === "camera").map((camera) => {
               if (camera.axisCrossingIntended) return null;
               const warning = axisJumpLabel(axes.cameras.get(camera.id)?.filter((check) => visibleAxisIds.has(check.axisId)));
-              return warning ? <text key={`axis-jump-${camera.id}`} className="axis-jump-warning" x={camera.x} y={camera.y + camera.height / 2 + 44}>{warning}</text> : null;
+              if (!warning) return null;
+              // Junto a su cámara, en el primer sitio donde no pisa muros, objetos ni rótulos del eje.
+              const at = placeNear({ center: camera, width: textWidth(warning, 10, -0.08), height: 13, obstacles: jumpObstacles });
+              return <text key={`axis-jump-${camera.id}`} className="axis-jump-warning" x={at.x} y={at.y + 3.5}>{warning}</text>;
             })}
             {animationMode && <AnimationPaths
               objects={objects}

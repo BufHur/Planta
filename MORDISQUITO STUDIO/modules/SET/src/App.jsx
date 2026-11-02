@@ -472,7 +472,7 @@ function ExportSettingsDialog({ settings, onSettings, onClose }) {
         </div>
         <label className="sheet-field"><span>Margen alrededor del contenido</span><div className="sheet-number"><input type="number" min="20" max="240" step="10" value={settings.margin} onChange={(event) => choice("margin", Math.max(20, Math.min(240, Number(event.target.value) || 20)))} /><em>cm</em></div></label>
         <div className="sheet-checks">
-          <label><input type="checkbox" checked={settings.showNames} onChange={(event) => choice("showNames", event.target.checked)} /><span>Mostrar nombres de los elementos</span></label>
+          <label><input type="checkbox" checked={settings.showNames} onChange={(event) => choice("showNames", event.target.checked)} /><span>Mostrar nombres de personajes y cámaras</span></label>
           <label><input type="checkbox" checked={settings.showGrid} onChange={(event) => choice("showGrid", event.target.checked)} /><span>Mostrar cuadrícula</span></label>
           <label><input type="checkbox" checked={settings.includeShotList} onChange={(event) => choice("includeShotList", event.target.checked)} /><span>Incluir lista de planos en el PDF</span></label>
           <label><input type="checkbox" checked={settings.includeLegend} onChange={(event) => choice("includeLegend", event.target.checked)} /><span>Añadir leyenda a PNG y JPG como franja aparte (el PDF la lleva siempre en su columna)</span></label>
@@ -3568,7 +3568,7 @@ export default function App() {
     ]);
     // La leyenda va a la derecha de la planta, separada por una línea; el encuadre se amplía para que quepa.
     const legend = withLegend
-      ? buildLegend(animatedVisibleObjects, { x: planBounds.maxX, y: planBounds.minY + exportSettings.margin, heightAngleStyle: exportSettings.heightAngleStyle })
+      ? buildLegend(animatedVisibleObjects, { x: planBounds.maxX, y: planBounds.minY + exportSettings.margin, heightAngleStyle: exportSettings.heightAngleStyle, withAxis: axesReport(actionAxes, animatedVisibleObjects).axes.some((axis) => axis.visible) })
       : null;
     const bounds = legend
       ? {
@@ -3713,7 +3713,10 @@ export default function App() {
             exportedLabel: `Exportado el ${new Date().toLocaleDateString("es-ES")}`,
             heightAngleSymbols: exportSettings.heightAngleStyle === "symbol",
           },
-          legend: legendRows(visibleObjects, { heightAngleStyle: exportSettings.heightAngleStyle }),
+          legend: legendRows(visibleObjects, {
+            heightAngleStyle: exportSettings.heightAngleStyle,
+            withAxis: axesReport(normalizeActionAxes(current.actionAxes, current.objects), visibleObjects).axes.some((axis) => axis.visible),
+          }),
           plan: { jpeg, pixelWidth: canvas.width, pixelHeight: canvas.height, width: canvas.width, height: canvas.height },
           rows: exportSettings.includeShotList ? shotListRows(current.objects, normalizeActionAxes(current.actionAxes, current.objects)) : [],
           notes: exportSettings.includeShotList ? info.notes ?? "" : "",
