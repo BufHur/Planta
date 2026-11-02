@@ -120,3 +120,12 @@ input { font: inherit; border: 1px solid var(--line); background: var(--white); 
 .grid td small { display: block; }
 .grid td input { width: 100%; min-width: 70px; }
 .grid td input[type="time"] { min-width: 86px; }
+
+/* Desglose: lista de escenas y hoja de la escena */
+.breakdown { display: flex; flex: 1; min-height: 0; }
+.scene-list { width: 260px; flex: none; overflow-y: auto; border-right: 1px solid var(--line, #d4cbc0); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.scene-list button { text-align: left; background: none; border: 0; padding: 6px 8px; border-radius: 4px; cursor: pointer; font: inherit; }
+.scene-list button.on { background: var(--paper-dark, #e8e1d7); }
+.scene-list small { display: block; color: #6f6f6f; }
+.breakdown .sheet { flex: 1; overflow-y: auto; align-content: start; grid-auto-rows: min-content; }
+@media (max-width: 700px) { .breakdown { flex-direction: column; } .scene-list { width: auto; max-height: 30vh; border-right: 0; } }

@@ -8,6 +8,8 @@ import {
 import { exportPlanPdf } from "./pdf.js";
 import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView, ProductionView } from "./callsheet.jsx";
+import { BreakdownView } from "./breakdown.jsx";
+import { exportBreakdownPdf } from "./breakdownPdf.js";
 
 const store = createProjectStore();
 
@@ -83,7 +85,8 @@ function Welcome({ projects, error, onPick, onFile }) {
 
 function Planner({ project, source, onChange }) {
   const plan = useMemo(() => normalizePlan(project.modules[MODULE] ?? emptyPlan()), [project]);
-  const [view, setView] = useState("plan"); // plan | call | production
+  const [view, setView] = useState("plan"); // plan | call | production | breakdown
+  const [breakdownSceneId, setBreakdownSceneId] = useState(null);
   const [selected, setSelected] = useState(null); // { kind: "scene" | "day", id }
   const [callDayId, setCallDayId] = useState(null);
   const [saved, setSaved] = useState("guardado");
@@ -130,7 +133,7 @@ function Planner({ project, source, onChange }) {
           <button className={view === "plan" ? "on" : ""} onClick={() => setView("plan")}>Plan de rodaje</button>
           <button className={view === "call" ? "on" : ""} onClick={() => setView("call")}>Orden del día</button>
           <button className={view === "production" ? "on" : ""} onClick={() => setView("production")}>Producción</button>
-          <button disabled title="Próximamente">Desglose</button>
+          <button className={view === "breakdown" ? "on" : ""} onClick={() => setView("breakdown")}>Desglose</button>
         </nav>
         <div className="actions">
           <span className="status">{saved}</span>
@@ -138,6 +141,7 @@ function Planner({ project, source, onChange }) {
           {view === "plan" && <button onClick={addDay}>+ Jornada</button>}
           {view === "plan" && <button className="primary" onClick={() => exportPlanPdf(project, plan)}>PDF plan de rodaje</button>}
           {view === "call" && callDay && <button className="primary" onClick={() => exportCallSheetPdf(project, plan, callDay.id)}>PDF orden de rodaje</button>}
+          {view === "breakdown" && project.scenes.length > 0 && <button className="primary" onClick={() => exportBreakdownPdf(project, plan)}>PDF desglose</button>}
           {source === "file" && <button onClick={exportFile} title="Abierto desde archivo: guarda el proyecto con el plan">Guardar proyecto</button>}
         </div>
       </header>
@@ -152,6 +156,7 @@ function Planner({ project, source, onChange }) {
       )}
       {view === "call" && <CallSheetView project={project} plan={plan} dayId={callDay?.id} onSelectDay={setCallDayId} onChange={change} />}
       {view === "production" && <ProductionView project={project} plan={plan} onChange={change} />}
+      {view === "breakdown" && <BreakdownView project={project} plan={plan} sceneId={breakdownSceneId} onSelectScene={setBreakdownSceneId} onChange={change} />}
     </div>
   );
 }

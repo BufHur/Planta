@@ -62,3 +62,13 @@ test("E/C/D/T de cada personaje", async () => {
   const single = { ...emptyPlan(), days: [day({ sceneIds: ["s2"] })] };
   assert.equal(workStatus(project, single, "chr_b", 1), "E/T");
 });
+
+test("desglose por escena sin perder las páginas", async () => {
+  const { updateBreakdown, sceneBreakdown, setScenePages, emptyPlan } = await import("./plan.js");
+  let plan = setScenePages(emptyPlan(), "s1", 10);
+  plan = updateBreakdown(plan, "s1", { props: "Pistola" });
+  plan = updateBreakdown(plan, "s1", { wardrobe: "Abrigo" });
+  assert.equal(plan.scenes.s1.pages, 10);
+  assert.deepEqual(sceneBreakdown(plan, "s1"), { props: "Pistola", wardrobe: "Abrigo" });
+  assert.deepEqual(sceneBreakdown(plan, "s2"), {});
+});
