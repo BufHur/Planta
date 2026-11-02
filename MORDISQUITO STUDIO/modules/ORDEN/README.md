@@ -53,3 +53,12 @@ ORDEN solo escribe en `project.modules.ORDEN`:
 
 Escenas, localizaciones y personajes se leen del proyecto (dueño: TRAMA). Una escena que
 desaparece del guion se marca en rojo en su jornada; no se borra del plan.
+
+## Empezar sin guion
+
+«Nuevo plan de rodaje» crea un proyecto vacío. Con «+ Escena» se añaden escenas a mano
+(secuencia y letra, INT/EXT, localización, día/noche, personajes separados por comas,
+páginas y sinopsis). Según el contrato, ORDEN las crea como **provisionales** con origen
+ORDEN, igual que los personajes y localizaciones nuevos; solo esas se pueden editar o borrar
+aquí. Si después se escribe el guion en TRAMA, TRAMA las adopta sin cambiar su id y el plan
+sigue funcionando. Las escenas que vienen del guion solo admiten páginas.

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { normalizeStudioProject, setModuleData } from "../../../core/shared-data/studioProject.js";
+import { createStudioProject, normalizeStudioProject, setModuleData } from "../../../core/shared-data/studioProject.js";
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
@@ -10,6 +10,7 @@ import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView, ProductionView } from "./callsheet.jsx";
 import { BreakdownView } from "./breakdown.jsx";
 import { exportBreakdownPdf } from "./breakdownPdf.js";
+import { INT_EXT, TIMES_OF_DAY, addScene, canEditScene, removeScene, sceneForm, updateScene } from "./scenes.js";
 
 const store = createProjectStore();
 
@@ -48,17 +49,30 @@ export default function App() {
     }
   }
 
-  if (!project) return <Welcome projects={projects} error={error} onPick={(item) => open(item, "store")} onFile={openFile} />;
+  async function create(title) {
+    try {
+      open(await store.createProject({ title }), "store");
+    } catch {
+      open(createStudioProject({ title }), "file");
+    }
+  }
+
+  if (!project) return <Welcome projects={projects} error={error} onPick={(item) => open(item, "store")} onFile={openFile} onCreate={create} />;
   return <Planner project={project} source={source} onChange={setProject} />;
 }
 
-function Welcome({ projects, error, onPick, onFile }) {
+function Welcome({ projects, error, onPick, onFile, onCreate }) {
+  const [title, setTitle] = useState("");
   return (
     <main className="welcome">
       <p className="eyebrow">MORDISQUITO STUDIO</p>
       <h1>ORDEN</h1>
-      <p className="lede">Plan de rodaje: reparte las escenas del guion en jornadas.</p>
+      <p className="lede">Plan de rodaje, orden del día y desglose. Empieza desde cero o a partir del guion escrito en TRAMA.</p>
       {error && <p className="error">{error}</p>}
+      <form className="new-project" onSubmit={(event) => { event.preventDefault(); onCreate(title.trim()); }}>
+        <input placeholder="Título de la película" value={title} onChange={(event) => setTitle(event.target.value)} />
+        <button className="primary" type="submit">Nuevo plan de rodaje</button>
+      </form>
       {projects.length > 0 && (
         <section>
           <h2>Proyectos del estudio</h2>
@@ -78,7 +92,7 @@ function Welcome({ projects, error, onPick, onFile }) {
         Abrir proyecto (.json)
         <input type="file" accept="application/json,.json" onChange={(event) => event.target.files[0] && onFile(event.target.files[0])} />
       </label>
-      {projects.length === 0 && <p className="hint">Exporta el proyecto desde TRAMA o ábrelo desde el lanzador.</p>}
+      {projects.length === 0 && <p className="hint">Si ya tienes el guion en TRAMA, ábrelo desde el lanzador o carga su archivo .json.</p>}
     </main>
   );
 }
@@ -91,6 +105,7 @@ function Planner({ project, source, onChange }) {
   const [callDayId, setCallDayId] = useState(null);
   const [saved, setSaved] = useState("guardado");
   const dirty = useRef(false);
+  const sharedDirty = useRef(false);
 
   function change(next) {
     dirty.current = true;
@@ -98,10 +113,27 @@ function Planner({ project, source, onChange }) {
     onChange(setModuleData(project, MODULE, next));
   }
 
+  // Cambios en escenas, personajes, localizaciones o datos de la obra (no solo en el plan).
+  function changeProject(next) {
+    dirty.current = true;
+    sharedDirty.current = true;
+    setSaved(source === "store" ? "guardando…" : "sin guardar");
+    onChange(next);
+  }
+
+  function addNewScene() {
+    const day = selected?.kind === "day" ? selected.id : null;
+    const { project: next, sceneId } = addScene(project, {});
+    const nextPlan = day ? moveScene(plan, sceneId, day) : plan;
+    changeProject(setModuleData(next, MODULE, nextPlan));
+    setSelected({ kind: "scene", id: sceneId });
+  }
+
   useEffect(() => {
     if (!dirty.current || source !== "store") return;
     const timer = setTimeout(() => {
-      store.saveModuleData(project.id, MODULE, plan).then(() => setSaved("guardado")).catch(() => setSaved("error al guardar"));
+      const saving = sharedDirty.current ? store.getProject(project.id).then((stored) => store.saveProject(mergeOwn(stored, project))) : store.saveModuleData(project.id, MODULE, plan);
+      saving.then(() => { sharedDirty.current = false; setSaved("guardado"); }).catch(() => setSaved("error al guardar"));
     }, 500);
     return () => clearTimeout(timer);
   }, [project, plan, source]);
@@ -138,6 +170,7 @@ function Planner({ project, source, onChange }) {
         <div className="actions">
           <span className="status">{saved}</span>
           {view === "plan" && pending.length > 0 && <button onClick={() => change(proposeByLocation(project, plan))}>Una jornada por localización</button>}
+          {view === "plan" && <button onClick={addNewScene} title="Si hay una jornada seleccionada, la escena entra en ella">+ Escena</button>}
           {view === "plan" && <button onClick={addDay}>+ Jornada</button>}
           {view === "plan" && <button className="primary" onClick={() => exportPlanPdf(project, plan)}>PDF plan de rodaje</button>}
           {view === "call" && callDay && <button className="primary" onClick={() => exportCallSheetPdf(project, plan, callDay.id)}>PDF orden de rodaje</button>}
@@ -148,14 +181,14 @@ function Planner({ project, source, onChange }) {
 
       {view === "plan" && (
         <>
-          <Inspector project={project} plan={plan} selected={selected} onChange={change} onClear={() => setSelected(null)} />
+          <Inspector project={project} plan={plan} selected={selected} onChange={change} onChangeProject={changeProject} onClear={() => setSelected(null)} />
           {project.scenes.length === 0
-            ? <p className="hint pad">Este proyecto aún no tiene escenas. Escríbelas en TRAMA.</p>
+            ? <p className="hint pad">Este proyecto aún no tiene escenas. Créalas con «+ Escena» o escribe el guion en TRAMA.</p>
             : <Stripboard project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} onChange={change} />}
         </>
       )}
       {view === "call" && <CallSheetView project={project} plan={plan} dayId={callDay?.id} onSelectDay={setCallDayId} onChange={change} />}
-      {view === "production" && <ProductionView project={project} plan={plan} onChange={change} />}
+      {view === "production" && <ProductionView project={project} plan={plan} onChange={change} onChangeProject={changeProject} />}
       {view === "breakdown" && <BreakdownView project={project} plan={plan} sceneId={breakdownSceneId} onSelectScene={setBreakdownSceneId} onChange={change} />}
     </div>
   );
@@ -169,8 +202,63 @@ function formatDay(value) {
   return value ? new Date(`${value}T12:00:00`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }) : "";
 }
 
+// Guarda sobre la versión almacenada solo lo que ORDEN puede tocar: los datos de la obra, su
+// apartado y los provisionales que creó; lo demás (p. ej. lo que TRAMA haya cambiado) se respeta.
+function mergeOwn(stored, project) {
+  if (!stored) return project;
+  const own = (entity) => entity.provisional && entity.origin?.module === MODULE;
+  const kinds = ["sequences", "scenes", "characters", "locations"];
+  return {
+    ...stored,
+    work: project.work,
+    modules: { ...stored.modules, [MODULE]: project.modules[MODULE] },
+    ...Object.fromEntries(kinds.map((kind) => [kind, [...stored[kind].filter((entity) => !own(entity)), ...project[kind].filter(own)]])),
+  };
+}
+
+// Formulario de una escena creada en ORDEN. Los textos se guardan al salir del campo para no
+// crear personajes o localizaciones a medio escribir.
+function SceneEditor({ project, plan, sceneId, onChange, onChangeProject, onClear }) {
+  const scene = project.scenes.find((item) => item.id === sceneId);
+  const [form, setForm] = useState(() => sceneForm(project, scene));
+  useEffect(() => setForm(sceneForm(project, scene)), [sceneId]);
+  const planned = plan.days.some((day) => day.sceneIds.includes(sceneId));
+  const commit = (fields) => onChangeProject(updateScene(project, sceneId, fields));
+  const text = (key, props) => (
+    <input {...props} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+      onBlur={() => commit({ [key]: form[key] })} onKeyDown={(event) => event.key === "Enter" && event.target.blur()} />
+  );
+  const choice = (key, options) => (
+    <select value={form[key]} onChange={(event) => { setForm({ ...form, [key]: event.target.value }); commit({ [key]: event.target.value }); }}>
+      {[...new Set([...options, form[key]])].filter(Boolean).map((option) => <option key={option}>{option}</option>)}
+    </select>
+  );
+  return (
+    <div className="inspector scene-editor">
+      <strong>ESC.</strong>
+      {text("number", { className: "num", title: "Secuencia", placeholder: "1" })}
+      {text("letter", { className: "letter", title: "Letra de la escena", placeholder: "A" })}
+      {choice("intExt", INT_EXT)}
+      {text("location", { placeholder: "Localización", list: "orden-locations" })}
+      {choice("timeOfDay", TIMES_OF_DAY)}
+      {text("characters", { className: "wide", placeholder: "Personajes, separados por comas", list: "orden-characters" })}
+      <label>Págs. <PagesInput value={scenePages(plan, sceneId)} onCommit={(pages) => onChange(setScenePages(plan, sceneId, pages))} /></label>
+      {text("summary", { className: "wide", placeholder: "Sinopsis" })}
+      <datalist id="orden-locations">{project.locations.map((item) => <option key={item.id} value={item.name} />)}</datalist>
+      <datalist id="orden-characters">{project.characters.map((item) => <option key={item.id} value={item.name} />)}</datalist>
+      <span className="spacer" />
+      {planned && <button onClick={() => onChange(moveScene(plan, sceneId, null))}>Quitar de la jornada</button>}
+      <button onClick={() => { onChangeProject(setModuleData(removeScene(project, sceneId), MODULE, moveScene(plan, sceneId, null))); onClear(); }}>Borrar escena</button>
+      <button onClick={onClear}>Cerrar</button>
+    </div>
+  );
+}
+
 // Barra de edición de lo seleccionado: una escena (páginas) o una jornada (fecha, notas, orden).
-function Inspector({ project, plan, selected, onChange, onClear }) {
+function Inspector({ project, plan, selected, onChange, onChangeProject, onClear }) {
+  if (selected?.kind === "scene" && canEditScene(project, selected.id)) {
+    return <SceneEditor key={selected.id} project={project} plan={plan} sceneId={selected.id} onChange={onChange} onChangeProject={onChangeProject} onClear={onClear} />;
+  }
   if (selected?.kind === "scene") {
     const info = sceneInfo(project, selected.id);
     const planned = plan.days.some((day) => day.sceneIds.includes(selected.id));

@@ -129,3 +129,11 @@ input { font: inherit; border: 1px solid var(--line); background: var(--white); 
 .scene-list small { display: block; color: #6f6f6f; }
 .breakdown .sheet { flex: 1; overflow-y: auto; align-content: start; grid-auto-rows: min-content; }
 @media (max-width: 700px) { .breakdown { flex-direction: column; } .scene-list { width: auto; max-height: 30vh; border-right: 0; } }
+
+/* Nuevo proyecto y formulario de escena creada en ORDEN */
+.new-project { display: flex; gap: 8px; margin: 20px 0; flex-wrap: wrap; }
+.new-project input { flex: 1; min-width: 200px; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--white); }
+.scene-editor input, .scene-editor select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--white); }
+.scene-editor .num { width: 48px; }
+.scene-editor .letter { width: 36px; text-transform: uppercase; }
+.scene-editor .wide { flex: 1; min-width: 200px; }

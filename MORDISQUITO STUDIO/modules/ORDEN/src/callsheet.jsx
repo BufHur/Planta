@@ -25,11 +25,20 @@ function Field({ label, children, wide }) {
 }
 
 // Datos fijos del rodaje: cabecera de equipo, contactos, hospital, reparto y direcciones.
-export function ProductionView({ project, plan, onChange }) {
+export function ProductionView({ project, plan, onChange, onChangeProject }) {
   const production = plan.production;
   const set = (fields) => onChange(updateProduction(plan, fields));
+  const work = (key) => (event) => onChangeProject({ ...project, work: { ...project.work, [key]: event.target.value } });
   return (
     <div className="sheet">
+      <section>
+        <h2>Película</h2>
+        <div className="fields">
+          <Field label="Título" wide><input value={project.work.title} onChange={work("title")} /></Field>
+          <Field label="Productora" wide><input value={project.work.production} onChange={work("production")} /></Field>
+          <Field label="Dirección" wide><input value={project.work.direction} onChange={work("direction")} /></Field>
+        </div>
+      </section>
       <section>
         <h2>Equipo (cabecera de la orden)</h2>
         <RowsEditor rows={production.credits} addLabel="Departamento" onChange={(credits) => set({ credits })}
