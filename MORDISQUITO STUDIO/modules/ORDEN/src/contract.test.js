@@ -13,13 +13,19 @@ function scripted() {
   return project;
 }
 
-test("páginas en la escena del contrato: se rellenan si están vacías", () => {
-  let project = scripted();
-  assert.equal(canEditPages(project, "s1"), true);
-  project = setScenePages(project, "s1", 10);
+test("páginas en la escena del contrato: ORDEN las rellena y las corrige hasta que llegan de TRAMA", () => {
+  let project = setScenePages(scripted(), "s1", 10);
   assert.equal(scenePages(project, "s1"), 10);
-  assert.equal(canEditPages(project, "s1"), false);
-  assert.equal(scenePages(setScenePages(project, "s1", 11), "s1"), 10);
+  assert.deepEqual(project.scenes[0].filledBy, { pageEighths: "ORDEN" });
+  project = setScenePages(project, "s1", 11);
+  assert.equal(scenePages(project, "s1"), 11);
+  project = setScenePages(project, "s1", 0);
+  assert.equal(project.scenes[0].pageEighths, null);
+  assert.equal("filledBy" in project.scenes[0], false);
+  // Páginas que manda TRAMA (sin anotación): ORDEN no las toca.
+  const fromScript = { ...project, scenes: [{ ...project.scenes[0], pageEighths: 9 }] };
+  assert.equal(canEditPages(fromScript, "s1"), false);
+  assert.equal(scenePages(setScenePages(fromScript, "s1", 12), "s1"), 9);
 });
 
 test("dirección y tipo de localización son de ORDEN", () => {
@@ -64,5 +70,6 @@ test("al guardar se respeta lo que TRAMA cambió y solo entra lo de ORDEN", () =
   const merged = mergeOwn(stored, local);
   assert.equal(merged.scenes[0].summary, "Nueva sinopsis de TRAMA");
   assert.equal(merged.scenes[0].pageEighths, 10);
+  assert.deepEqual(merged.scenes[0].filledBy, { pageEighths: "ORDEN" });
   assert.equal(merged.locations[0].address, "C. Mayor 1");
 });
