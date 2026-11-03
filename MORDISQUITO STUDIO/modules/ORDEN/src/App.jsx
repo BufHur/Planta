@@ -6,6 +6,8 @@ import {
   numberedCast, parseEighths, shortIntExt, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, hasExtras, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
 } from "./plan.js";
 import { exportPlanPdf } from "./pdf.js";
+import { exportScheduleListPdf } from "./scheduleListPdf.js";
+import { ScheduleTable } from "./horizontal.jsx";
 import { HoursPicker } from "./widgets.jsx";
 import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView, ProductionView } from "./callsheet.jsx";
@@ -106,6 +108,8 @@ function Welcome({ projects, error, onPick, onFile, onCreate }) {
 function Planner({ project, source, onChange }) {
   const plan = useMemo(() => normalizePlan(project.modules[MODULE] ?? emptyPlan()), [project]);
   const [view, setView] = useState("plan"); // plan | call | production | breakdown
+  const [layout, setLayout] = useState(() => { try { return localStorage.getItem("orden.layout") || "vertical"; } catch { return "vertical"; } }); // vertical | horizontal
+  const chooseLayout = (next) => { setLayout(next); try { localStorage.setItem("orden.layout", next); } catch { /* sin almacenamiento */ } };
   const [breakdownSceneId, setBreakdownSceneId] = useState(null);
   const [selected, setSelected] = useState(null); // { kind: "scene" | "day", id }
   const [callDayId, setCallDayId] = useState(null);
@@ -164,7 +168,7 @@ function Planner({ project, source, onChange }) {
   const callDay = plan.days.find((day) => day.id === callDayId) ?? plan.days[0];
   // Un solo botón principal por pantalla: exportar el PDF de lo que se está viendo.
   const exportPdf = {
-    plan: () => exportPlanPdf(project, plan),
+    plan: () => (layout === "horizontal" ? exportScheduleListPdf(project, plan) : exportPlanPdf(project, plan)),
     call: callDay && (() => exportCallSheetPdf(project, plan, callDay.id)),
     breakdown: project.scenes.length > 0 && (() => exportBreakdownPdf(project, plan)),
   }[view];
@@ -181,6 +185,12 @@ function Planner({ project, source, onChange }) {
           <div className="ms-estado-guardado">{source === "store" ? `En este navegador · ${saved}` : `Abierto desde archivo · ${saved}`}</div>
         </div>
         <div className="ms-acciones">
+          {view === "plan" && (
+            <span className="disposicion" role="group" aria-label="Disposición del plan">
+              <button className={`ms-boton ${layout === "vertical" ? "activa" : ""}`} onClick={() => chooseLayout("vertical")} title="Tiras en vertical (stripboard)">Vertical</button>
+              <button className={`ms-boton ${layout === "horizontal" ? "activa" : ""}`} onClick={() => chooseLayout("horizontal")} title="Una fila por escena, con su hora">Horizontal</button>
+            </span>
+          )}
           {view === "plan" && pending.length > 0 && <button className="ms-boton" onClick={() => change(proposeByLocation(project, plan))} title="Crea una jornada por cada localización con las escenas que aún no tienen jornada">Una jornada por localización</button>}
           {view === "plan" && <button className="ms-boton" onClick={addNewScene} title="Si hay una jornada seleccionada, la escena entra en ella">+ Escena</button>}
           {view === "plan" && <button className="ms-boton" onClick={addDay}>+ Jornada</button>}
@@ -195,7 +205,9 @@ function Planner({ project, source, onChange }) {
           <main className="lienzo">
             {project.scenes.length === 0
               ? <div className="ms-vacio"><h2>Aún no hay escenas</h2><p>Créalas con «+ Escena» o escribe el guion en TRAMA.</p></div>
-              : <Stripboard project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} onChange={change} onChangeProject={changeProject} />}
+              : layout === "horizontal"
+                ? <ScheduleTable project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} onChange={change} />
+                : <Stripboard project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} onChange={change} onChangeProject={changeProject} />}
           </main>
           <aside className="ms-panel propiedades">
             <div className="ms-panel-titulo">Propiedades <span className="ms-panel-indice">02</span></div>

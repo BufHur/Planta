@@ -239,3 +239,35 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .strip .desc { display: flex; justify-content: center; padding: 6px 0; overflow: hidden; }
 .strip .desc span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 100%; font-size: 10.5px; font-weight: 400; }
 .strip .sheet-no { font-weight: 400; }
+
+/* Plan en horizontal (una fila por escena) */
+.disposicion { display: inline-flex; margin-right: 6px; }
+.disposicion .ms-boton + .ms-boton { border-left: 0; }
+.disposicion .ms-boton.activa { color: var(--tinta); background: var(--papel-hondo); }
+.horizontal { flex: 1; padding: 16px; overflow: auto; }
+.plan-h { width: 100%; border-collapse: collapse; font-size: 12px; background: var(--papel-claro); }
+.plan-h th { position: sticky; top: 0; z-index: 1; background: var(--papel-hondo); text-align: left; padding: 6px 8px; font-size: var(--texto-xs); letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; color: var(--piedra); }
+.plan-h td { padding: 5px 8px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+.plan-h .fila { cursor: grab; }
+.plan-h .fila.tone-int-day { background: var(--int-day); }
+.plan-h .fila.tone-ext-day { background: var(--ext-day); }
+.plan-h .fila.tone-dawn { background: var(--dawn); }
+.plan-h .fila.tone-dusk { background: var(--dusk); }
+.plan-h .fila.tone-int-night { background: var(--int-night); }
+.plan-h .fila.tone-ext-night { background: var(--ext-night); }
+.plan-h .fila.tone-missing { background: var(--red-soft); }
+.plan-h .selected { outline: 2px solid var(--mordisco); outline-offset: -2px; }
+.plan-h .hora { width: 52px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.plan-h .esc { width: 56px; white-space: nowrap; }
+.plan-h .esc sup { font-size: 8px; margin-left: 1px; }
+.plan-h .num { width: 64px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-h .decorado small { display: block; font-size: 11.5px; }
+.plan-h .dia td { background: var(--tinta); color: var(--papel-claro); cursor: pointer; letter-spacing: 0.04em; }
+.plan-h .dia span { float: right; }
+.plan-h .dia span.over { color: #ffb3a8; font-weight: 600; }
+.plan-h .barra td { background: var(--papel-hondo); font-weight: 600; letter-spacing: 0.08em; cursor: grab; }
+.plan-h .barra.note td { background: #8a6a4a; color: #fff; }
+.plan-h .fin td { background: var(--papel-hondo); border-bottom: 2px solid var(--tinta); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; cursor: pointer; }
+.plan-h .fin.warn td { color: var(--mordisco); }
+.plan-h .sin-jornada td { padding-top: 18px; color: var(--piedra); text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; border-bottom: 1px dashed var(--piedra-suave); }
+.plan-h .sin-jornada small { text-transform: none; letter-spacing: 0; }
