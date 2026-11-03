@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createStudioProject } from "../../../core/shared-data/studioProject.js";
+import { actorOf, canEditPages, mergeOwn, migrateToContract, scenePages, setActor, setLocationFields, setScenePages } from "./contract.js";
+
+// Proyecto con una escena y una localización de TRAMA (no provisionales).
+function scripted() {
+  const project = createStudioProject({ title: "Guion" });
+  project.sequences = [{ id: "seq1", number: "1", provisional: false, status: "active" }];
+  project.locations = [{ id: "loc1", name: "COCINA", address: "", kind: "", provisional: false, status: "active" }];
+  project.characters = [{ id: "c1", name: "ANA" }, { id: "c2", name: "LUIS" }];
+  project.scenes = [{ id: "s1", sequenceId: "seq1", letter: "A", locationId: "loc1", characterIds: ["c1"], pageEighths: null, provisional: false, status: "active" }];
+  return project;
+}
+
+test("páginas en la escena del contrato: se rellenan si están vacías", () => {
+  let project = scripted();
+  assert.equal(canEditPages(project, "s1"), true);
+  project = setScenePages(project, "s1", 10);
+  assert.equal(scenePages(project, "s1"), 10);
+  assert.equal(canEditPages(project, "s1"), false);
+  assert.equal(scenePages(setScenePages(project, "s1", 11), "s1"), 10);
+});
+
+test("dirección y tipo de localización son de ORDEN", () => {
+  const project = setLocationFields(scripted(), "loc1", { address: "C. Mayor 1", kind: "estudio", name: "OTRA" });
+  assert.equal(project.locations[0].address, "C. Mayor 1");
+  assert.equal(project.locations[0].kind, "estudio");
+  assert.equal(project.locations[0].name, "COCINA");
+});
+
+test("reparto en people: un actor puede doblar personajes", () => {
+  let project = setActor(scripted(), "c1", "Sergi");
+  project = setActor(project, "c2", "sergi");
+  assert.equal(project.people.length, 1);
+  assert.deepEqual(project.people[0].characterIds, ["c1", "c2"]);
+  assert.equal(actorOf(project, "c2"), "Sergi");
+  project = setActor(project, "c2", "");
+  assert.equal(actorOf(project, "c1"), "Sergi");
+  assert.equal(actorOf(project, "c2"), "");
+  project = setActor(setActor(project, "c2", "Sergi"), "c2", "Alberto");
+  assert.equal(actorOf(project, "c1"), "Sergi");
+  assert.equal(actorOf(project, "c2"), "Alberto");
+});
+
+test("migración: páginas, direcciones y actores salen del apartado de ORDEN", () => {
+  const project = scripted();
+  project.modules.ORDEN = { version: 2, days: [], scenes: { s1: { pages: 10, minutes: 30 } }, production: { credits: [], cast: { c1: "Sergi" }, addresses: { loc1: "C. Mayor 1" } } };
+  const { project: next, changed } = migrateToContract(project);
+  assert.equal(changed, true);
+  assert.equal(scenePages(next, "s1"), 10);
+  assert.equal(next.locations[0].address, "C. Mayor 1");
+  assert.equal(actorOf(next, "c1"), "Sergi");
+  assert.deepEqual(next.modules.ORDEN.scenes.s1, { minutes: 30 });
+  assert.equal("cast" in next.modules.ORDEN.production, false);
+  assert.equal(migrateToContract(next).changed, false);
+});
+
+test("al guardar se respeta lo que TRAMA cambió y solo entra lo de ORDEN", () => {
+  const stored = scripted();
+  stored.scenes[0].summary = "Nueva sinopsis de TRAMA";
+  let local = setLocationFields(setScenePages(scripted(), "s1", 10), "loc1", { address: "C. Mayor 1" });
+  local = { ...local, scenes: local.scenes.map((scene) => ({ ...scene, summary: "vieja" })) };
+  const merged = mergeOwn(stored, local);
+  assert.equal(merged.scenes[0].summary, "Nueva sinopsis de TRAMA");
+  assert.equal(merged.scenes[0].pageEighths, 10);
+  assert.equal(merged.locations[0].address, "C. Mayor 1");
+});

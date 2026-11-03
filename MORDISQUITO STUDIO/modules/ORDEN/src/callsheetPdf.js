@@ -154,7 +154,7 @@ export function exportCallSheetPdf(project, plan, dayId) {
   left += 4.2;
   places.forEach((id) => {
     const location = project.locations.find((item) => item.id === id);
-    const text = doc.splitTextToSize(`${locationNumber(location.name)}. ${location.name}${production.addresses[id] ? `. ${production.addresses[id]}` : ""}`, half - M - 6);
+    const text = doc.splitTextToSize(`${locationNumber(location.name)}. ${location.name}${location.address ? `. ${location.address}` : ""}`, half - M - 6);
     doc.setFont("helvetica", "normal").text(text, M, left);
     left += text.length * 4.2;
   });
@@ -195,7 +195,7 @@ export function exportCallSheetPdf(project, plan, dayId) {
       { title: info.location || info.heading || "", text: info.summary ?? "", muted: true },
       [info.intExt, info.timeOfDay].filter(Boolean).join("/"),
       info.characters.map((character) => castNumbers.get(character.id)).join(", "),
-      formatEighths(scenePages(plan, id)),
+      formatEighths(scenePages(project, id)),
     ];
   };
   const sceneRows = day.sceneIds.map((id) => sceneRow(id, false));
@@ -208,7 +208,7 @@ export function exportCallSheetPdf(project, plan, dayId) {
     { label: "HORA", w: 12 }, { label: "LOC.", w: 9 }, { label: "ESC.", w: 10 }, { label: "SET – SINOPSIS", w: 70, align: "left" },
     { label: "EFECTO", w: 20 }, { label: "PERS.", w: 14 }, { label: "PÁGS.", w: 11 },
   ], sceneRows, fills);
-  doc.setFont("helvetica", "bold").setFontSize(8.5).text(`TOTAL PÁGS.: ${formatEighths(dayPages(plan, day)) || "0"}`, width - M, y + 4.5, { align: "right" });
+  doc.setFont("helvetica", "bold").setFontSize(8.5).text(`TOTAL PÁGS.: ${formatEighths(dayPages(project, day)) || "0"}`, width - M, y + 4.5, { align: "right" });
   y += 10;
 
   // Citación de actores y figuración

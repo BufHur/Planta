@@ -1,4 +1,5 @@
 import React from "react";
+import { actorOf, setActor, setLocationFields } from "./contract.js";
 import { castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
 
 // Filas editables (contactos, créditos, citación del equipo…): cada campo es una columna.
@@ -58,8 +59,8 @@ export function ProductionView({ project, plan, onChange, onChangeProject }) {
         {numberedCast(project).map(({ character, number }) => (
           <div key={character.id} className="row">
             <span className="tag">{number}. {character.name}</span>
-            <input placeholder="Actor / actriz" value={production.cast[character.id] ?? ""}
-              onChange={(event) => set({ cast: { ...production.cast, [character.id]: event.target.value } })} />
+            <input placeholder="Actor / actriz" value={actorOf(project, character.id)}
+              onChange={(event) => onChangeProject(setActor(project, character.id, event.target.value))} />
           </div>
         ))}
       </section>
@@ -68,8 +69,12 @@ export function ProductionView({ project, plan, onChange, onChangeProject }) {
         {project.locations.map((location, index) => (
           <div key={location.id} className="row">
             <span className="tag">L{index + 1}. {location.name}</span>
-            <input placeholder="Dirección" value={production.addresses[location.id] ?? ""}
-              onChange={(event) => set({ addresses: { ...production.addresses, [location.id]: event.target.value } })} />
+            <select value={location.kind} title="Localización natural o estudio (plató)"
+              onChange={(event) => onChangeProject(setLocationFields(project, location.id, { kind: event.target.value }))}>
+              <option value="">Loc. / Est.</option><option value="natural">Localización</option><option value="estudio">Estudio</option>
+            </select>
+            <input placeholder="Dirección" value={location.address}
+              onChange={(event) => onChangeProject(setLocationFields(project, location.id, { address: event.target.value }))} />
           </div>
         ))}
       </section>
@@ -83,7 +88,7 @@ export const locationNumber = (project, name) => {
 };
 
 // Orden del día de una jornada: horarios, entorno, escenas con hora, citación de actores y equipo.
-export function CallSheetView({ project, plan, dayId, onSelectDay, onChange }) {
+export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onChangeProject }) {
   if (!plan.days.length) return <p className="hint pad">Crea jornadas en el plan de rodaje para preparar sus órdenes del día.</p>;
   const index = Math.max(0, plan.days.findIndex((day) => day.id === dayId));
   const day = plan.days[index];
@@ -107,7 +112,7 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange }) {
         ))}
       </nav>
       <p className="muted">
-        Jornada {index + 1} · {day.date ? new Date(`${day.date}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) : "sin fecha (ponla en el plan)"} · {day.sceneIds.length} esc. · {formatEighths(dayPages(plan, day)) || "0"} págs. · {dayLocations(project, day).join(" / ") || "sin localización"}
+        Jornada {index + 1} · {day.date ? new Date(`${day.date}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) : "sin fecha (ponla en el plan)"} · {day.sceneIds.length} esc. · {formatEighths(dayPages(project, day)) || "0"} págs. · {dayLocations(project, day).join(" / ") || "sin localización"}
       </p>
 
       <section>
@@ -139,7 +144,7 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange }) {
                   <td><input type="time" value={call.times[id] ?? ""} onChange={(event) => set({ times: { ...call.times, [id]: event.target.value } })} /></td>
                   <td><b>{info.code}</b></td>
                   <td>{[info.intExt, info.timeOfDay].filter(Boolean).join("/")}</td>
-                  <td>{formatEighths(scenePages(plan, id))}</td>
+                  <td>{formatEighths(scenePages(project, id))}</td>
                   <td><b>{info.location || info.heading}</b>{info.summary && <small>{info.summary}</small>}</td>
                   <td>{info.characters.map((character) => castNumbers.get(character.id)).join(", ")}</td>
                   <td>{locationNumber(project, info.location)}</td>
@@ -165,7 +170,7 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange }) {
               <tr key={row.character.id}>
                 <td>{row.castNumber}</td>
                 <td><b>{row.character.name}</b></td>
-                <td><input value={row.actor} placeholder="—" onChange={(event) => onChange(updateProduction(plan, { cast: { ...plan.production.cast, [row.character.id]: event.target.value } }))} /></td>
+                <td><input value={row.actor} placeholder="—" onChange={(event) => onChangeProject(setActor(project, row.character.id, event.target.value))} /></td>
                 <td>{row.scenes.join(", ")}</td>
                 <td><b>{row.status}</b></td>
                 {["pickup", "makeup", "ready", "end"].map((key) => (

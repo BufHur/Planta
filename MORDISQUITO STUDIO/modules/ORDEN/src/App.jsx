@@ -3,13 +3,14 @@ import { createStudioProject, normalizeStudioProject, setModuleData } from "../.
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
-  numberedCast, parseEighths, shortIntExt, BREAK_KINDS, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, scenePages, sceneInfo, setScenePages, stripTone, unscheduledIds, updateDay,
+  numberedCast, parseEighths, shortIntExt, BREAK_KINDS, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
 } from "./plan.js";
 import { exportPlanPdf } from "./pdf.js";
 import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView, ProductionView } from "./callsheet.jsx";
 import { BreakdownView } from "./breakdown.jsx";
 import { exportBreakdownPdf } from "./breakdownPdf.js";
+import { canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
 import { INT_EXT, TIMES_OF_DAY, addScene, canEditScene, removeScene, sceneForm, toggleCharacter, updateScene } from "./scenes.js";
 
 const store = createProjectStore();
@@ -32,7 +33,10 @@ export default function App() {
   }, []);
 
   function open(found, from) {
-    setProject(normalizeStudioProject(found));
+    // Datos que versiones anteriores de ORDEN guardaban aparte pasan al contrato.
+    const { project: migrated, changed } = migrateToContract(normalizeStudioProject(found));
+    if (changed && from === "store") store.getProject(migrated.id).then((stored) => store.saveProject(mergeOwn(stored, migrated))).catch(() => {});
+    setProject(migrated);
     setSource(from);
     if (from === "store") {
       const url = new URL(location.href);
@@ -187,7 +191,7 @@ function Planner({ project, source, onChange }) {
             : <Stripboard project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} onChange={change} onChangeProject={changeProject} />}
         </>
       )}
-      {view === "call" && <CallSheetView project={project} plan={plan} dayId={callDay?.id} onSelectDay={setCallDayId} onChange={change} />}
+      {view === "call" && <CallSheetView project={project} plan={plan} dayId={callDay?.id} onSelectDay={setCallDayId} onChange={change} onChangeProject={changeProject} />}
       {view === "production" && <ProductionView project={project} plan={plan} onChange={change} onChangeProject={changeProject} />}
       {view === "breakdown" && <BreakdownView project={project} plan={plan} sceneId={breakdownSceneId} onSelectScene={setBreakdownSceneId} onChange={change} />}
     </div>
@@ -200,20 +204,6 @@ const HINT = "Selecciona una tira o un «Fin de jornada» para editarlo. Arrastr
 
 function formatDay(value) {
   return value ? new Date(`${value}T12:00:00`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }) : "";
-}
-
-// Guarda sobre la versión almacenada solo lo que ORDEN puede tocar: los datos de la obra, su
-// apartado y los provisionales que creó; lo demás (p. ej. lo que TRAMA haya cambiado) se respeta.
-function mergeOwn(stored, project) {
-  if (!stored) return project;
-  const own = (entity) => entity.provisional && entity.origin?.module === MODULE;
-  const kinds = ["sequences", "scenes", "characters", "locations"];
-  return {
-    ...stored,
-    work: project.work,
-    modules: { ...stored.modules, [MODULE]: project.modules[MODULE] },
-    ...Object.fromEntries(kinds.map((kind) => [kind, [...stored[kind].filter((entity) => !own(entity)), ...project[kind].filter(own)]])),
-  };
 }
 
 // Formulario de una escena creada en ORDEN. Los textos se guardan al salir del campo para no
@@ -242,7 +232,7 @@ function SceneEditor({ project, plan, sceneId, onChange, onChangeProject, onClea
       {text("location", { placeholder: "Localización", list: "orden-locations" })}
       {choice("timeOfDay", TIMES_OF_DAY)}
       {text("characters", { className: "wide", placeholder: "Personajes, separados por comas", list: "orden-characters" })}
-      <label>Págs. <PagesInput value={scenePages(plan, sceneId)} onCommit={(pages) => onChange(setScenePages(plan, sceneId, pages))} /></label>
+      <label>Págs. <PagesInput value={scenePages(project, sceneId)} onCommit={(pages) => onChangeProject(setScenePages(project, sceneId, pages))} /></label>
       {text("summary", { className: "wide", placeholder: "Sinopsis" })}
       <datalist id="orden-locations">{project.locations.map((item) => <option key={item.id} value={item.name} />)}</datalist>
       <datalist id="orden-characters">{project.characters.map((item) => <option key={item.id} value={item.name} />)}</datalist>
@@ -266,7 +256,9 @@ function Inspector({ project, plan, selected, onChange, onChangeProject, onClear
       <div className="inspector">
         <strong>ESC. {info.code}</strong>
         <span>{[info.intExt, info.location || info.heading, info.timeOfDay].filter(Boolean).join(" · ")}</span>
-        <label>Págs. <PagesInput value={scenePages(plan, selected.id)} onCommit={(pages) => onChange(setScenePages(plan, selected.id, pages))} /></label>
+        <label>Págs. {canEditPages(project, selected.id)
+          ? <PagesInput value={scenePages(project, selected.id)} onCommit={(pages) => onChangeProject(setScenePages(project, selected.id, pages))} />
+          : <b title="Las páginas de esta escena vienen del guion: se corrigen en TRAMA">{formatEighths(scenePages(project, selected.id))}</b>}</label>
         {info.summary && <span className="muted clip">{info.summary}</span>}
         <span className="spacer" />
         {planned && <button onClick={() => onChange(moveScene(plan, selected.id, null))}>Quitar de la jornada</button>}
@@ -289,7 +281,7 @@ function Inspector({ project, plan, selected, onChange, onChangeProject, onClear
     <div className="inspector">
       <strong>Jornada {index + 1}</strong>
       <input type="date" value={day.date} onChange={(event) => onChange(updateDay(plan, day.id, { date: event.target.value }))} />
-      <span className="muted">{day.sceneIds.length} esc. · {formatEighths(dayPages(plan, day)) || "0"} págs. · {formatDuration(dayMinutes(plan, day)) || "sin tiempo"} · {dayLocations(project, day).join(" / ") || "sin localización"}</span>
+      <span className="muted">{day.sceneIds.length} esc. · {formatEighths(dayPages(project, day)) || "0"} págs. · {formatDuration(dayMinutes(plan, day)) || "sin tiempo"} · {dayLocations(project, day).join(" / ") || "sin localización"}</span>
       {dayWarnings(plan, day).length > 0 && <span className="warn-text">⚠ {dayWarnings(plan, day).join(" · ")}</span>}
       <input className="notes" placeholder="Notas de la jornada" value={day.notes} onChange={(event) => onChange(updateDay(plan, day.id, { notes: event.target.value }))} />
       <button disabled={index === 0} onClick={() => onChange(moveDay(plan, day.id, -1))} title="Antes">←</button>
@@ -324,12 +316,12 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
     if (id) onChange(moveScene(plan, id, dayId, index));
   };
   const strip = (id, dayId, index) => (
-    <StripColumn key={id} info={sceneInfo(project, id)} pages={scenePages(plan, id)} cast={cast}
+    <StripColumn key={id} info={sceneInfo(project, id)} pages={scenePages(project, id)} cast={cast}
       selected={selected?.kind === "scene" && selected.id === id}
       onSelect={() => onSelect({ kind: "scene", id })} onDrop={drop(dayId, index)}
       onToggle={canEditScene(project, id) ? (characterId) => onChangeProject(toggleCharacter(project, id, characterId)) : null}
       edit={canEditScene(project, id) ? (fields) => onChangeProject(updateScene(project, id, fields)) : null}
-      onPages={(pages) => onChange(setScenePages(plan, id, pages))} project={project}
+      onPages={canEditPages(project, id) ? (pages) => onChangeProject(setScenePages(project, id, pages)) : null} project={project}
       minutes={sceneMinutes(plan, id)} onMinutes={(minutes) => onChange(setSceneMinutes(plan, id, minutes))} warnings={sceneWarnings(project, plan, id)} />
   );
 
@@ -355,7 +347,7 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
             <div className={`endbar ${selected?.kind === "day" && selected.id === day.id ? "selected" : ""} ${dayWarnings(plan, day).length ? "warn" : ""}`}
               title={dayWarnings(plan, day).join(" · ") || undefined}
               onClick={() => onSelect({ kind: "day", id: day.id })} onDragOver={allowDrop} onDrop={drop(day.id, Infinity)}>
-              <span>Fin de jornada {index + 1}{day.date ? ` · ${formatDay(day.date)}` : ""} · {formatEighths(dayPages(plan, day)) || "0"} págs.{dayMinutes(plan, day) ? ` · ${formatDuration(dayMinutes(plan, day))}` : ""}</span>
+              <span>Fin de jornada {index + 1}{day.date ? ` · ${formatDay(day.date)}` : ""} · {formatEighths(dayPages(project, day)) || "0"} págs.{dayMinutes(plan, day) ? ` · ${formatDuration(dayMinutes(plan, day))}` : ""}</span>
             </div>
             {day.breaksAfter.map((item, at) => (
               <div key={at} className={`breakbar ${item.kind}`}>
@@ -421,7 +413,7 @@ function StripColumn({ info, pages, cast, selected, onSelect, onDrop, onToggle, 
       <div className={`cell code ${edit ? "toggle" : ""}`} title={edit ? "Cambiar número (p. ej. 3B)" : undefined} onClick={edit && open("code")}>{info.code}</div>
       <div className={`cell ${edit ? "toggle" : ""}`} title={edit ? "Interior / exterior" : undefined} onClick={edit && open("intExt")}>{shortIntExt(info.intExt)}</div>
       <div className={`cell ${edit ? "toggle" : ""}`} title={edit ? "Día / noche" : undefined} onClick={edit && open("timeOfDay")}>{shortTime(info.timeOfDay)}</div>
-      <div className="cell toggle" title="Páginas (1 2/8)" onClick={open("pages")}>{formatEighths(pages) || <span className="empty">+</span>}</div>
+      <div className={`cell ${onPages ? "toggle" : ""}`} title={onPages ? "Páginas (1 2/8)" : "Páginas del guion: se corrigen en TRAMA"} onClick={onPages && open("pages")}>{formatEighths(pages) || <span className="empty">+</span>}</div>
       <div className="cell toggle" title="Tiempo estimado (1h30, 45m)" onClick={open("minutes")}>{formatDuration(minutes) || <span className="empty">+</span>}</div>
       {editing === "minutes" && <CellEditor value={formatDuration(minutes)} placeholder="1h30" onClose={close} onCommit={(value) => onMinutes(parseDuration(value))} />}
       {editing === "code" && <CellEditor value={info.code === "—" ? "" : info.code} placeholder="3B" onClose={close}

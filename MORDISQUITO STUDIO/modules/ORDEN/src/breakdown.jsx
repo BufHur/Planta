@@ -27,7 +27,7 @@ export function BreakdownView({ project, plan, sceneId, onSelectScene, onChange 
       <div className="sheet">
         <h2>Escena {info.code} · {info.location || info.heading}</h2>
         <p className="muted">
-          {[info.intExt, info.timeOfDay].filter(Boolean).join(" / ")} · {formatEighths(scenePages(plan, current.id)) || "sin"} págs. · {current.dayNumber ? `Jornada ${current.dayNumber}` : "sin jornada"}
+          {[info.intExt, info.timeOfDay].filter(Boolean).join(" / ")} · {formatEighths(scenePages(project, current.id)) || "sin"} págs. · {current.dayNumber ? `Jornada ${current.dayNumber}` : "sin jornada"}
         </p>
         {info.summary && <p>{info.summary}</p>}
         <section>

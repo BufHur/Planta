@@ -4,12 +4,15 @@
 // localización, personajes) se lee siempre del proyecto común, que es de TRAMA.
 
 import { createId, sceneCode, scenesByLocation } from "../../../core/shared-data/studioProject.js";
+import { actorOf, scenePages } from "./contract.js";
+
+export { scenePages } from "./contract.js";
 
 export const MODULE = "ORDEN";
-export const PLAN_VERSION = 2;
+export const PLAN_VERSION = 3;
 
-// `scenes` guarda lo que ORDEN añade a cada escena mientras no esté en el contrato común
-// (p. ej. la duración en octavos de página: 10 = «1 2/8»).
+// `scenes` guarda lo que solo ORDEN añade a cada escena (tiempo estimado, desglose). Las
+// páginas y el día de ficción viven en la escena del contrato (ver contract.js).
 export function emptyPlan() {
   return { version: PLAN_VERSION, days: [], scenes: {}, production: emptyProduction(), schedule: emptySchedule() };
 }
@@ -19,10 +22,10 @@ export function emptySchedule() {
   return { skipWeekends: false, dayHours: 10 };
 }
 
-// Datos fijos del rodaje para la orden del día. `cast` (actor de cada personaje) y `addresses`
-// (de cada localización) viven aquí hasta que BIBLIA / el contrato común los tengan.
+// Datos fijos del rodaje para la orden del día. El reparto (people) y las direcciones de las
+// localizaciones están en el contrato (ver contract.js).
 export function emptyProduction() {
-  return { credits: [], contacts: [], hospital: "", cast: {}, addresses: {} };
+  return { credits: [], contacts: [], hospital: "" };
 }
 
 // Lo que solo pide la orden del día de una jornada.
@@ -73,13 +76,7 @@ export function formatEighths(eighths) {
   return [whole || "", rest ? `${rest}/8` : ""].filter(Boolean).join(" ");
 }
 
-export const scenePages = (plan, sceneId) => plan.scenes[sceneId]?.pages ?? 0;
-
-export function setScenePages(plan, sceneId, pages) {
-  return { ...plan, scenes: { ...plan.scenes, [sceneId]: { ...plan.scenes[sceneId], pages } } };
-}
-
-export const dayPages = (plan, day) => day.sceneIds.reduce((sum, id) => sum + scenePages(plan, id), 0);
+export const dayPages = (project, day) => day.sceneIds.reduce((sum, id) => sum + scenePages(project, id), 0);
 
 // Personajes numerados como en el plan clásico (1, 2, 3…), en el orden del proyecto.
 export function numberedCast(project) {
@@ -221,7 +218,7 @@ export function castCallRows(project, plan, day) {
     .map(({ character, number: castNumber }) => ({
       character,
       castNumber,
-      actor: plan.production.cast[character.id] ?? "",
+      actor: actorOf(project, character.id),
       scenes: day.sceneIds.map((id) => sceneInfo(project, id)).filter((info) => info.characters.some((item) => item.id === character.id)).map((info) => info.code),
       status: workStatus(project, plan, character.id, number),
       call: day.call.castCalls[character.id] ?? {},
@@ -343,7 +340,7 @@ export function sceneWarnings(project, plan, sceneId) {
   const info = sceneInfo(project, sceneId);
   if (info.missing) return ["ya no está en el guion"];
   return [
-    !scenePages(plan, sceneId) && "sin páginas",
+    !scenePages(project, sceneId) && "sin páginas",
     !info.location && "sin localización",
     !info.characters.length && "sin personajes",
   ].filter(Boolean);

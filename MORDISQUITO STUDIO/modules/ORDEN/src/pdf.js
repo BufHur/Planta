@@ -56,7 +56,7 @@ export function exportPlanPdf(project, plan) {
   doc.text("PLAN DE RODAJE", M, y + 6);
   doc.setFont("helvetica", "normal").setFontSize(12);
   doc.text(title, M, y + 12);
-  const totalPages = plan.days.reduce((sum, day) => sum + dayPages(plan, day), 0);
+  const totalPages = plan.days.reduce((sum, day) => sum + dayPages(project, day), 0);
   const credits = [project.work.production, project.work.direction && `Dirección: ${project.work.direction}`].filter(Boolean).join(" · ");
   doc.setFontSize(8.5).setTextColor(...MUTED);
   doc.text([credits, `${plan.days.length} jornadas · ${plan.days.reduce((sum, day) => sum + day.sceneIds.length, 0)} escenas · ${formatEighths(totalPages) || "0"} págs.`].filter(Boolean), width - M, y + 6, { align: "right" });
@@ -88,7 +88,7 @@ export function exportPlanPdf(project, plan) {
     doc.setFillColor(...TONES[stripTone(info)]).setDrawColor(...LINE).rect(M, y, width - 2 * M, rowHeight, "FD");
     const base = y + 3.8;
     let x = M;
-    const values = { code: info.code, intExt: shortIntExt(info.intExt ?? ""), timeOfDay: info.timeOfDay ?? "", pages: formatEighths(scenePages(plan, id)), minutes: formatDuration(sceneMinutes(plan, id)) };
+    const values = { code: info.code, intExt: shortIntExt(info.intExt ?? ""), timeOfDay: info.timeOfDay ?? "", pages: formatEighths(scenePages(project, id)), minutes: formatDuration(sceneMinutes(plan, id)) };
     fixed.forEach((col) => {
       doc.setFont("helvetica", col.key === "code" ? "bold" : "normal").setTextColor(...INK);
       doc.text(String(values[col.key]), x + 1.5, base);
@@ -125,7 +125,7 @@ export function exportPlanPdf(project, plan) {
     const note = day.notes ? `Notas: ${day.notes}` : "";
     doc.text(note, M + 1.5, y + 4, { maxWidth: width - 2 * M - 70 });
     const time = dayMinutes(plan, day) ? ` · ${formatDuration(dayMinutes(plan, day))}` : "";
-    doc.text(`FIN DE JORNADA ${index + 1} · ${day.sceneIds.length} esc. · ${formatEighths(dayPages(plan, day)) || "0"} págs.${time}`, width - M - 1.5, y + 4, { align: "right" });
+    doc.text(`FIN DE JORNADA ${index + 1} · ${day.sceneIds.length} esc. · ${formatEighths(dayPages(project, day)) || "0"} págs.${time}`, width - M - 1.5, y + 4, { align: "right" });
     y += 9;
     const dates = breakDates(plan, day);
     (day.breaksAfter ?? []).forEach((item, at) => {

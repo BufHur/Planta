@@ -35,7 +35,7 @@ export function exportBreakdownPdf(project, plan) {
       ["ESC.", info.code],
       ["INT/EXT", info.intExt ?? ""],
       ["DÍA/NOCHE", info.timeOfDay ?? ""],
-      ["PÁGS.", formatEighths(scenePages(plan, id))],
+      ["PÁGS.", formatEighths(scenePages(project, id))],
       ["JORNADA", dayNumber ? String(dayNumber) : "—"],
     ];
     const cellWidth = (width - 2 * M) / cells.length;
