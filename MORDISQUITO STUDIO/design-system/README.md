@@ -34,7 +34,7 @@ Modo oscuro: **no** de momento (decisión pendiente; SET no lo tiene).
 
 - Títulos: **Cormorant Garamond** (400, 400 cursiva, 500, 600). Nombre de la app, estados
   vacíos y ayudas en cursiva.
-- Interfaz: **Manrope** (400, 500, 600), la que usa SET. Se cargan con `@fontsource`,
+- Interfaz: **Manrope** (400, 500, 600). Decidido por Juan el 03-11-2026: es la de SET; no usar Montserrat. Se cargan con `@fontsource`,
   solo el subconjunto latino en woff2 (ver `modules/SET/src/fonts.css`).
 - Rótulos en mayúsculas espaciadas: `.ms-rotulo` («OBJETOS 01»).
 
@@ -78,5 +78,5 @@ Los datos de la obra salen siempre de `work` en el proyecto común.
 | App | Estado |
 | --- | --- |
 | SET | Es la referencia; aún tiene sus valores en `src/styles.css` (pendiente importar tokens) |
-| ORDEN | Usa Montserrat y nombres en inglés (`--paper`, `--red`): pendiente pasar a tokens y Manrope |
+| ORDEN | Pendiente: pasar de Montserrat a Manrope y de sus variables en inglés (`--paper`, `--red`) a los tokens |
 | TRAMA | Pendiente |
