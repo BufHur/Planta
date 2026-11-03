@@ -307,3 +307,4 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .logo-campo { display: inline-flex; align-items: center; gap: 8px; }
 .logo-campo img { max-height: 40px; max-width: 120px; object-fit: contain; background: #fff; border: 1px solid var(--linea); }
 .logo-campo label.ms-boton { cursor: pointer; }
+.ms-estado-guardado .deshacer { width: 24px; height: 22px; font-size: 15px; color: var(--piedra); }

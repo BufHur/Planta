@@ -118,8 +118,25 @@ function Planner({ project, source, onChange }) {
   const [saved, setSaved] = useState(clock());
   const dirty = useRef(false);
   const sharedDirty = useRef(false);
+  // Deshacer / rehacer: estados anteriores del proyecto. Los cambios seguidos (escribir en un
+  // campo) se agrupan en un solo paso si llegan con menos de 0,8 s entre ellos.
+  const history = useRef({ past: [], future: [], last: 0 });
+  const [, setHistoryVersion] = useState(0);
+
+  function record() {
+    const steps = history.current;
+    const now = Date.now();
+    if (now - steps.last > 800) {
+      steps.past.push(project);
+      if (steps.past.length > 100) steps.past.shift();
+    }
+    steps.future = [];
+    steps.last = now;
+    setHistoryVersion((version) => version + 1);
+  }
 
   function change(next) {
+    record();
     dirty.current = true;
     setSaved(source === "store" ? "guardando…" : "sin guardar");
     onChange(setModuleData(project, MODULE, next));
@@ -127,11 +144,42 @@ function Planner({ project, source, onChange }) {
 
   // Cambios en escenas, personajes, localizaciones o datos de la obra (no solo en el plan).
   function changeProject(next) {
+    record();
     dirty.current = true;
     sharedDirty.current = true;
     setSaved(source === "store" ? "guardando…" : "sin guardar");
     onChange(next);
   }
+
+  // Vuelve a un estado guardado en el historial (deshacer o rehacer). Puede tocar datos
+  // compartidos, así que se guarda el proyecto completo.
+  function travel(from, to) {
+    const steps = history.current;
+    if (!steps[from].length) return;
+    steps[to].push(project);
+    const target = steps[from].pop();
+    steps.last = 0;
+    dirty.current = true;
+    sharedDirty.current = true;
+    setSaved(source === "store" ? "guardando…" : "sin guardar");
+    setHistoryVersion((version) => version + 1);
+    onChange(target);
+  }
+  const undo = () => travel("past", "future");
+  const redo = () => travel("future", "past");
+
+  // Ctrl+Z / Ctrl+Y (o Ctrl+Mayús+Z). Dentro de un campo de texto manda el deshacer del propio campo.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
+      const key = event.key.toLowerCase();
+      if (key === "z" && !event.shiftKey) { event.preventDefault(); undo(); }
+      else if (key === "y" || (key === "z" && event.shiftKey)) { event.preventDefault(); redo(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   function addNewScene() {
     const day = selected?.kind === "day" ? selected.id : null;
@@ -184,7 +232,11 @@ function Planner({ project, source, onChange }) {
           <nav className="vistas">
             {VIEWS.map(([key, label]) => <button key={key} className={view === key ? "activa" : ""} onClick={() => setView(key)}>{label}</button>)}
           </nav>
-          <div className="ms-estado-guardado">{source === "store" ? `En este navegador · ${saved}` : `Abierto desde archivo · ${saved}`}</div>
+          <div className="ms-estado-guardado">
+            {source === "store" ? `En este navegador · ${saved}` : `Abierto desde archivo · ${saved}`}
+            <button className="ms-boton-icono deshacer" onClick={undo} disabled={!history.current.past.length} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
+            <button className="ms-boton-icono deshacer" onClick={redo} disabled={!history.current.future.length} title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>
+          </div>
         </div>
         <div className="ms-acciones">
           {view === "plan" && (
