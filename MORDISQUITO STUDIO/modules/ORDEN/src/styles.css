@@ -303,3 +303,7 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
   .breakdown { display: flex; flex-direction: column; }
   .breakdown .scene-list { max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--linea); }
 }
+
+/* Tiempo sugerido por los planos de SET: gris y en cursiva hasta que se acepta */
+.strip .cell.sugerido { color: var(--piedra); font-style: italic; font-weight: 400; }
+.sugerencia { margin: 0; color: var(--piedra); font: italic 400 14px/1.4 var(--fuente-titulos); }

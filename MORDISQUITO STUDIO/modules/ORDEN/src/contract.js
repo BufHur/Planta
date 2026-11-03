@@ -177,3 +177,13 @@ export function creditsFromCrew(project) {
     names: crew(project).filter((person) => person.department === name && person.name.trim()).map((person) => person.name.trim()).join(", "),
   })).filter((row) => row.names);
 }
+
+// Sugerencia de tiempo de una escena a partir de sus planos en SET (preparación + rodaje de
+// cada plano). Solo es una sugerencia: ORDEN no la usa hasta que la persona la acepta.
+// Devuelve { minutes, shots } o null si ningún plano de la escena tiene tiempos.
+export function suggestedMinutes(project, sceneId) {
+  const shots = (project.shots ?? []).filter((shot) => shot.sceneId === sceneId && shot.status !== "missing");
+  const timed = shots.filter((shot) => shot.setupMinutes != null || shot.shootMinutes != null);
+  if (!timed.length) return null;
+  return { minutes: timed.reduce((sum, shot) => sum + (Number(shot.setupMinutes) || 0) + (Number(shot.shootMinutes) || 0), 0), shots: shots.length };
+}

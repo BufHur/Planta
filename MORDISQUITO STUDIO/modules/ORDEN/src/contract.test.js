@@ -84,3 +84,16 @@ test("equipo técnico por departamentos y cabecera de la orden", async () => {
   project = addPerson(project, { kind: "equipo", department: "Sonido", role: "Microfonista", name: "Luis" }).project;
   assert.deepEqual(creditsFromCrew(project), [{ department: "Dirección", names: "Eva Ferradas" }, { department: "Sonido", names: "Luis" }]);
 });
+
+test("sugerencia de tiempo desde los planos de SET", async () => {
+  const { suggestedMinutes } = await import("./contract.js");
+  const project = scripted();
+  assert.equal(suggestedMinutes(project, "s1"), null);
+  project.shots = [
+    { id: "p1", sceneId: "s1", setupMinutes: 20, shootMinutes: 10, status: "active" },
+    { id: "p2", sceneId: "s1", setupMinutes: 5, shootMinutes: null, status: "active" },
+    { id: "p3", sceneId: "s1", setupMinutes: null, shootMinutes: null, status: "active" },
+    { id: "p4", sceneId: "otra", setupMinutes: 60, shootMinutes: 60, status: "active" },
+  ];
+  assert.deepEqual(suggestedMinutes(project, "s1"), { minutes: 35, shots: 3 });
+});

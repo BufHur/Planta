@@ -33,7 +33,9 @@ principal «Exportar PDF» (exporta lo que se ve), panel izquierdo y panel derec
   localización» como propuesta inicial.
 - PDF del plan en vertical (A4 apaisado) o en horizontal (A4).
 
-Los tiempos los decide la persona: la app solo suma y avisa.
+Los tiempos los decide la persona: la app solo suma y avisa. Si los planos de la escena tienen
+tiempos en SET (preparación + rodaje), la casilla muestra la suma en gris («≈1h15») y en
+Propiedades se acepta con un clic; hasta entonces no cuenta en la jornada.
 
 ## Orden del día
 

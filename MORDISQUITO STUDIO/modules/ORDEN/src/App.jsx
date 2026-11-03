@@ -16,7 +16,7 @@ import { CallSheetView } from "./callsheet.jsx";
 import { ProductionView } from "./production.jsx";
 import { BreakdownView } from "./breakdown.jsx";
 import { exportBreakdownPdf } from "./breakdownPdf.js";
-import { setLocationFields, actorOf, canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
+import { suggestedMinutes, setLocationFields, actorOf, canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
 import mordisco from "../../../design-system/icons/mordisquito-slashes-red.png";
 import { INT_EXT, TIMES_OF_DAY, addScene, canEditScene, removeScene, sceneForm, toggleCharacter, updateScene } from "./scenes.js";
 
@@ -392,6 +392,7 @@ function SceneEditor({ project, plan, sceneId, selected, onChange, onChangeProje
       <datalist id="orden-locations">{project.locations.map((item) => <option key={item.id} value={item.name} />)}</datalist>
       <datalist id="orden-characters">{project.characters.map((item) => <option key={item.id} value={item.name} />)}</datalist>
       <span className="spacer" />
+      <TimeSuggestion project={project} plan={plan} sceneId={sceneId} onChange={onChange} />
       <PartButtons plan={plan} selected={selected} onChange={onChange} />
       {planned && <button onClick={() => onChange(moveScene(plan, sceneId, null))}>Quitar de la jornada</button>}
       <button onClick={() => { onChangeProject(setModuleData(removeScene(project, sceneId), MODULE, moveScene(plan, sceneId, null))); onClear(); }}>Borrar escena</button>
@@ -402,6 +403,20 @@ function SceneEditor({ project, plan, sceneId, selected, onChange, onChangeProje
 
 // Partir una escena en dos (p. ej. una INT/EXT que se rueda en dos sitios) o volver a unirla.
 // Las partes son la misma escena: nunca se crean escenas nuevas.
+// Tiempo sugerido por los planos de SET, para aceptarlo con un clic (no se usa hasta entonces).
+function TimeSuggestion({ project, plan, sceneId, onChange }) {
+  const suggestion = suggestedMinutes(project, sceneId);
+  if (!suggestion) return null;
+  const current = sceneMinutes(plan, sceneId);
+  if (current === suggestion.minutes) return null;
+  return (
+    <p className="sugerencia">
+      Los planos de SET suman <b>{formatDuration(suggestion.minutes)}</b> ({suggestion.shots} planos).{" "}
+      <button className="link" onClick={() => onChange(setSceneMinutes(plan, sceneId, suggestion.minutes))}>{current ? "Usar este tiempo" : "Aceptar"}</button>
+    </p>
+  );
+}
+
 function PartButtons({ plan, selected, onChange }) {
   const parts = sceneParts(plan, selected.id);
   const join = () => {
@@ -448,7 +463,8 @@ function Inspector({ project, plan, selected, onSelect, onChange, onChangeProjec
           : <b title="Las páginas de esta escena vienen del guion: se corrigen en TRAMA">{formatEighths(scenePages(project, selected.id))}</b>}</label>
         {info.summary && <span className="muted clip">{info.summary}</span>}
         <span className="spacer" />
-        <PartButtons plan={plan} selected={selected} onChange={onChange} />
+        <TimeSuggestion project={project} plan={plan} sceneId={sceneId} onChange={onChange} />
+      <PartButtons plan={plan} selected={selected} onChange={onChange} />
         {planned && <button onClick={() => onChange(moveScene(plan, selected.id, null))}>Quitar de la jornada</button>}
         <button onClick={onClear}>Cerrar</button>
       </div>
@@ -544,6 +560,7 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
       <StripColumn key={item?.id ?? id} info={sceneInfo(project, id)} cast={cast} part={part}
         pages={item ? itemPages(project, plan, item) : scenePages(project, id)}
         minutes={item ? itemMinutes(plan, item) : sceneMinutes(plan, id)}
+        suggestion={!part && !sceneMinutes(plan, id) ? suggestedMinutes(project, id) : null}
         selected={selected?.kind === "scene" && selected.id === id && (selected.itemId ?? null) === (item?.id ?? null)}
         onSelect={() => onSelect({ kind: "scene", id, itemId: item?.id ?? null })} onDrop={drop(dayId, index)}
         dragData={item ? ["text/item", item.id] : ["text/scene", id]}
@@ -634,8 +651,9 @@ function ProductionHeader({ project, plan }) {
 const shortTime = (value = "") => (/^atard/i.test(value) ? "AT" : /^amanec/i.test(value) ? "AM" : value.slice(0, 1));
 
 // Campo flotante para editar una casilla de la tira sin ir a la barra de arriba.
-function CellEditor({ value, placeholder, list, onCommit, onClose }) {
-  const [draft, setDraft] = useState(value);
+// `initial` (opcional) es lo que aparece escrito al abrir, p. ej. una sugerencia: Intro la acepta.
+function CellEditor({ value, initial, placeholder, list, onCommit, onClose }) {
+  const [draft, setDraft] = useState(initial ?? value);
   const done = useRef(false);
   const finish = (save) => {
     if (done.current) return;
@@ -663,7 +681,7 @@ function CellChoice({ value, options, labels = {}, onCommit, onClose }) {
 }
 
 // `edit` llega solo en escenas creadas en ORDEN; las páginas se editan siempre.
-function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, dragData, onToggle, edit, onPages, project, minutes, onMinutes, warnings, extras, onLocationKind }) {
+function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, dragData, onToggle, edit, onPages, project, minutes, onMinutes, suggestion, warnings, extras, onLocationKind }) {
   const present = new Set(info.characters.map((character) => character.id));
   const [editing, setEditing] = useState(null); // "code" | "pages" | "location"
   const open = (field) => (event) => { onSelect(); event.stopPropagation(); setEditing(field); };
@@ -679,11 +697,14 @@ function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, drag
       <div className={`cell ${edit ? "toggle" : ""}`} title={edit ? "Día / noche" : undefined} onClick={edit && open("timeOfDay")}>{shortTime(info.timeOfDay)}</div>
       <div className={`cell ${info.scene?.locationId ? "toggle" : ""}`} title="Localización natural o estudio" onClick={info.scene?.locationId ? open("kind") : undefined}>{locationKind(project, info.id)}</div>
       <div className={`cell ${onPages ? "toggle" : ""}`} title={onPages ? "Páginas (1 2/8)" : "Páginas del guion: se corrigen en TRAMA"} onClick={onPages && open("pages")}>{formatEighths(pages) || <span className="empty">+</span>}</div>
-      <div className="cell toggle" title="Tiempo estimado (1h30, 45m)" onClick={open("minutes")}>{formatDuration(minutes) || <span className="empty">+</span>}</div>
+      <div className={`cell toggle ${!minutes && suggestion ? "sugerido" : ""}`} onClick={open("minutes")}
+        title={!minutes && suggestion ? `Sugerido por los planos de SET (${suggestion.shots} planos): clic para revisarlo y aceptarlo` : "Tiempo estimado (1h30, 45m)"}>
+        {formatDuration(minutes) || (suggestion ? `≈${formatDuration(suggestion.minutes)}` : <span className="empty">+</span>)}
+      </div>
       <div className="cell sheet-no" title="Nº de hoja de desglose">{sheetNumber(project, info.id)}</div>
       {editing === "kind" && <CellChoice value={project.locations.find((item) => item.id === info.scene.locationId)?.kind || ""} options={["natural", "estudio"]} labels={{ natural: "Localización", estudio: "Estudio" }} onClose={close}
         onCommit={(value) => onLocationKind(info.scene.locationId, value)} />}
-      {editing === "minutes" && <CellEditor value={formatDuration(minutes)} placeholder="1h30" onClose={close} onCommit={(value) => onMinutes(parseDuration(value))} />}
+      {editing === "minutes" && <CellEditor value={formatDuration(minutes)} initial={!minutes && suggestion ? formatDuration(suggestion.minutes) : undefined} placeholder="1h30" onClose={close} onCommit={(value) => onMinutes(parseDuration(value))} />}
       {editing === "code" && <CellEditor value={info.code === "—" ? "" : info.code} placeholder="3B" onClose={close}
         onCommit={(value) => { const match = value.trim().match(/^(\d+)\s*([a-z]*)$/i); if (match) edit({ number: match[1], letter: match[2] || "A" }); }} />}
       {editing === "intExt" && <CellChoice value={info.intExt} options={INT_EXT} onClose={close} onCommit={(value) => edit({ intExt: value })} />}
