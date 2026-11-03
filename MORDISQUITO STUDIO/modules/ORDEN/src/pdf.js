@@ -2,7 +2,7 @@
 // rodaje, páginas en octavos y una columna por personaje numerado, como el plan clásico.
 
 import { jsPDF } from "jspdf";
-import { ITEM_KINDS, daySchedule, itemMinutes, itemPages, itemPart, TONES as PLAN_TONES, BREAK_KINDS, breakDates, dayMinutes, formatDuration, sceneMinutes, dayLocations, dayPages, formatEighths, numberedCast, shortIntExt, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
+import { budgetText, dayEnd, dayHoursOf, ITEM_KINDS, daySchedule, itemMinutes, itemPages, itemPart, TONES as PLAN_TONES, BREAK_KINDS, breakDates, dayMinutes, formatDuration, sceneMinutes, dayLocations, dayPages, formatEighths, numberedCast, shortIntExt, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
 
 const TONES = { ...Object.fromEntries(PLAN_TONES.map((tone) => [tone.key, tone.rgb])), missing: [241, 225, 221] };
 const INK = [17, 17, 17];
@@ -128,7 +128,7 @@ export function exportPlanPdf(project, plan) {
     ensure(16);
     doc.setFillColor(...INK).rect(M, y, width - 2 * M, 6.5, "F");
     doc.setFont("helvetica", "bold").setFontSize(9).setTextColor(255, 255, 255);
-    doc.text(`JORNADA ${index + 1}${day.date ? `  ·  ${formatDate(day.date)}` : ""}${day.start ? `  ·  ${day.start}–${daySchedule(plan, day).end}` : ""}`, M + 2, y + 4.5);
+    doc.text(`JORNADA ${index + 1}${day.date ? `  ·  ${formatDate(day.date)}` : ""}${day.start ? `  ·  ${day.start}–${dayEnd(plan, day)}` : ""}  ·  jornada de ${dayHoursOf(plan, day)} h`, M + 2, y + 4.5);
     doc.setFont("helvetica", "normal");
     doc.text(dayLocations(project, day).join(" / "), width - M - 2, y + 4.5, { align: "right" });
     y += 6.5;
@@ -138,7 +138,7 @@ export function exportPlanPdf(project, plan) {
     doc.setFont("helvetica", "bold").setFontSize(7.5).setTextColor(...MUTED);
     const note = day.notes ? `Notas: ${day.notes}` : "";
     doc.text(note, M + 1.5, y + 4, { maxWidth: width - 2 * M - 70 });
-    const time = dayMinutes(plan, day) ? ` · ${formatDuration(dayMinutes(plan, day))}` : "";
+    const time = ` · ${budgetText(plan, day)}`;
     doc.text(`FIN DE JORNADA ${index + 1} · ${day.sceneIds.length} esc. · ${formatEighths(dayPages(project, plan, day)) || "0"} págs.${time}`, width - M - 1.5, y + 4, { align: "right" });
     y += 9;
     const dates = breakDates(plan, day);

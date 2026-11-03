@@ -3,9 +3,10 @@ import { createStudioProject, normalizeStudioProject, setModuleData } from "../.
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
-  numberedCast, parseEighths, shortIntExt, BREAK_KINDS, ITEM_KINDS, addBanner, daySchedule, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
+  numberedCast, parseEighths, shortIntExt, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
 } from "./plan.js";
 import { exportPlanPdf } from "./pdf.js";
+import { HoursPicker } from "./widgets.jsx";
 import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView, ProductionView } from "./callsheet.jsx";
 import { BreakdownView } from "./breakdown.jsx";
@@ -314,9 +315,12 @@ function Inspector({ project, plan, selected, onSelect, onChange, onChangeProjec
     <div className="inspector">
       <strong>Jornada {index + 1}</strong>
       <input type="date" value={day.date} onChange={(event) => onChange(updateDay(plan, day.id, { date: event.target.value }))} />
-      <label className="muted" title="Con hora de inicio, cada escena y barra recibe su hora sumando las duraciones">Empieza <input type="time" value={day.start} onChange={(event) => onChange(updateDay(plan, day.id, { start: event.target.value }))} /></label>
-      {day.start && <span className="muted">termina {daySchedule(plan, day).end}</span>}
-      <span className="muted">{day.sceneIds.length} esc. · {formatEighths(dayPages(project, plan, day)) || "0"} págs. · {formatDuration(dayMinutes(plan, day)) || "sin tiempo"} · {dayLocations(project, day).join(" / ") || "sin localización"}</span>
+      <label className="muted" title="Con hora de inicio, cada escena y barra recibe su hora y la jornada su hora de fin">Empieza <input type="time" value={day.start} onChange={(event) => onChange(updateDay(plan, day.id, { start: event.target.value }))} /></label>
+      <span className="muted" title="Duración de esta jornada; la comida y los traslados cuentan dentro">Jornada</span>
+      <HoursPicker value={day.hours} fallback={plan.schedule.dayHours} onChange={(hours) => onChange(updateDay(plan, day.id, { hours }))} />
+      {day.start && <span className="muted">fin {dayEnd(plan, day)}</span>}
+      <span className={dayBudget(plan, day).left < 0 ? "warn-text" : "muted"}>{budgetText(plan, day)}</span>
+      <span className="muted">{day.sceneIds.length} esc. · {formatEighths(dayPages(project, plan, day)) || "0"} págs. · {dayLocations(project, day).join(" / ") || "sin localización"}</span>
       {dayWarnings(plan, day).length > 0 && <span className="warn-text">⚠ {dayWarnings(plan, day).join(" · ")}</span>}
       <input className="notes" placeholder="Notas de la jornada" value={day.notes} onChange={(event) => onChange(updateDay(plan, day.id, { notes: event.target.value }))} />
       <button disabled={index === 0} onClick={() => onChange(moveDay(plan, day.id, -1))} title="Antes">←</button>
@@ -329,12 +333,17 @@ function Inspector({ project, plan, selected, onSelect, onChange, onChangeProjec
       <button onClick={() => onChange(addBreak(plan, day.id, "travel"))} title="Día de viaje después de esta jornada">+ Viaje</button>
       <button onClick={() => onChange(addBreak(plan, day.id, "rehearsal"))} title="Día de ensayo después de esta jornada">+ Ensayo</button>
       <button onClick={() => onChange(autoDates(plan))} disabled={!plan.days.some((item) => item.date)} title="Pone fechas seguidas a todas las jornadas a partir de la primera que tenga fecha, contando descansos y viajes">Fechas seguidas</button>
-      <label className="muted"><input type="checkbox" checked={plan.schedule.skipWeekends} onChange={(event) => onChange(updateSchedule(plan, { skipWeekends: event.target.checked }))} /> sin fines de semana</label>
-      <label className="muted">Horas/jornada <input className="hours" type="number" min="1" max="24" value={plan.schedule.dayHours} onChange={(event) => onChange(updateSchedule(plan, { dayHours: Number(event.target.value) || 10 }))} /></label>
+      <label className="muted" title="Para «Fechas seguidas»; se cambia también en Producción"><input type="checkbox" checked={plan.schedule.skipWeekends} onChange={(event) => onChange(updateSchedule(plan, { skipWeekends: event.target.checked }))} /> sin fines de semana</label>
       <button onClick={() => { onChange(removeDay(plan, day.id)); onClear(); }} title="Sus escenas vuelven a «Sin jornada»">Borrar jornada</button>
       <button onClick={onClear}>Cerrar</button>
     </div>
   );
+}
+
+// Barra de ocupación de la jornada, dentro del «Fin de jornada».
+function DayGauge({ budget }) {
+  const fill = budget.total ? Math.min(100, (budget.used / budget.total) * 100) : 0;
+  return <i className={`gauge ${budget.left < 0 ? "over" : ""}`} aria-hidden="true"><b style={{ height: `${fill}%` }} /></i>;
 }
 
 function DurationInput({ value, onCommit }) {
@@ -413,7 +422,8 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
             <div className={`endbar ${selected?.kind === "day" && selected.id === day.id ? "selected" : ""} ${dayWarnings(plan, day).length ? "warn" : ""}`}
               title={dayWarnings(plan, day).join(" · ") || undefined}
               onClick={() => onSelect({ kind: "day", id: day.id })} onDragOver={allowDrop} onDrop={drop(day.id, Infinity)}>
-              <span>Fin de jornada {index + 1}{day.date ? ` · ${formatDay(day.date)}` : ""} · {formatEighths(dayPages(project, plan, day)) || "0"} págs.{dayMinutes(plan, day) ? ` · ${formatDuration(dayMinutes(plan, day))}` : ""}{day.start ? ` · ${day.start}–${daySchedule(plan, day).end}` : ""}</span>
+              <span>Fin de jornada {index + 1}{day.date ? ` · ${formatDay(day.date)}` : ""} · {formatEighths(dayPages(project, plan, day)) || "0"} págs. · {budgetText(plan, day)}{day.start ? ` · ${day.start}–${dayEnd(plan, day)}` : ""}</span>
+              <DayGauge budget={dayBudget(plan, day)} />
             </div>
             {day.breaksAfter.map((item, at) => (
               <div key={at} className={`breakbar ${item.kind}`}>

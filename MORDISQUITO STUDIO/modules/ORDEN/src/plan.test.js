@@ -90,7 +90,7 @@ test("tiempos, descansos y fechas automáticas", async () => {
   dated = autoDates(updateSchedule(plan, { skipWeekends: true }));
   assert.deepEqual(dated.days.map((day) => day.date), ["2026-11-06", "2026-11-09", "2026-11-11"]);
   const long = setSceneMinutes({ ...plan, days: [createDay({ sceneIds: ["s1"] })] }, "s1", 11 * 60);
-  assert.deepEqual(dayWarnings(long, long.days[0]), ["sin fecha", "11h: pasa de 10 h"]);
+  assert.deepEqual(dayWarnings(long, long.days[0]), ["sin fecha", "1h de más en una jornada de 10 h"]);
 });
 
 test("colores de tira distinguibles en gris", async () => {
@@ -127,4 +127,16 @@ test("partes de una escena INT/EXT, barras y horario de la jornada", async () =>
   assert.equal(moveItem(plan, banner, null).days[0].items.length, 2);
   const joined = moveScene(plan, "s1", plan.days[1].id);
   assert.equal(sceneParts(joined, "s1").length, 1);
+});
+
+test("bolsa de horas de la jornada: la comida cuenta dentro y cada jornada tiene su duración", async () => {
+  const { dayBudget, dayEnd, dayHoursOf, addBanner, updateDay, setSceneMinutes } = await import("./plan.js");
+  let plan = setSceneMinutes({ ...emptyPlan(), days: [createDay({ sceneIds: ["s1"] })] }, "s1", 90);
+  plan = addBanner(plan, plan.days[0].id, "meal").plan;
+  assert.equal(dayHoursOf(plan, plan.days[0]), 10);
+  plan = updateDay(plan, plan.days[0].id, { hours: 8, start: "08:00" });
+  assert.deepEqual(dayBudget(plan, plan.days[0]), { total: 480, used: 150, left: 330 });
+  assert.equal(dayEnd(plan, plan.days[0]), "16:00");
+  plan = updateDay(plan, plan.days[0].id, { hours: 12 });
+  assert.equal(dayEnd(plan, plan.days[0]), "20:00");
 });

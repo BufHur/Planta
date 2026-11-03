@@ -1,6 +1,7 @@
 import React from "react";
 import { actorOf, setActor, setLocationFields } from "./contract.js";
-import { daySchedule, itemPages, castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
+import { HoursPicker } from "./widgets.jsx";
+import { dayEnd, updateSchedule, daySchedule, itemPages, castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
 
 // Filas editables (contactos, créditos, citación del equipo…): cada campo es una columna.
 function RowsEditor({ rows, fields, onChange, addLabel }) {
@@ -39,6 +40,14 @@ export function ProductionView({ project, plan, onChange, onChangeProject }) {
           <Field label="Productora" wide><input value={project.work.production} onChange={work("production")} /></Field>
           <Field label="Dirección" wide><input value={project.work.direction} onChange={work("direction")} /></Field>
         </div>
+      </section>
+      <section>
+        <h2>Calendario del rodaje</h2>
+        <div className="fields">
+          <Field label="Jornada por defecto (la comida cuenta dentro)"><HoursPicker value={plan.schedule.dayHours} onChange={(dayHours) => onChange(updateSchedule(plan, { dayHours }))} /></Field>
+          <label className="field"><span>Fechas seguidas</span><span><input type="checkbox" checked={plan.schedule.skipWeekends} onChange={(event) => onChange(updateSchedule(plan, { skipWeekends: event.target.checked }))} /> sin fines de semana</span></label>
+        </div>
+        <p className="hint">Cada jornada puede tener otra duración: selecciónala en el plan.</p>
       </section>
       <section>
         <h2>Equipo (cabecera de la orden)</h2>
@@ -94,8 +103,11 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
   const day = plan.days[index];
   const call = day.call;
   const set = (fields) => onChange(updateCall(plan, day.id, fields));
+  // Si la jornada tiene hora de inicio, el fin de jornada sale de inicio + duración salvo que se escriba otro.
+  const computed = { wrap: dayEnd(plan, day) };
   const time = (key, label) => (
-    <Field label={label}><input type="time" value={call[key]} onChange={(event) => set({ [key]: event.target.value })} /></Field>
+    <Field label={label}><input type="time" value={call[key] || computed[key] || ""} title={!call[key] && computed[key] ? "Calculado: inicio + duración de la jornada" : undefined}
+      onChange={(event) => set({ [key]: event.target.value })} /></Field>
   );
   const cast = castCallRows(project, plan, day);
   const castNumbers = new Map(numberedCast(project).map(({ character, number }) => [character.id, number]));

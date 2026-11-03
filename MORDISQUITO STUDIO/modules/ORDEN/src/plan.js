@@ -463,12 +463,37 @@ export function sceneWarnings(project, plan, sceneId) {
   ].filter(Boolean);
 }
 
+// Duración de la jornada en horas (8, 10, 12…): la suya o, si no tiene, la del rodaje. La
+// comida, los traslados y las notas con duración cuentan dentro de la jornada.
+export const dayHoursOf = (plan, day) => day.hours ?? plan.schedule?.dayHours ?? 10;
+
+// Bolsa de tiempo de la jornada: total, ocupado y lo que queda (negativo si se pasa).
+export function dayBudget(plan, day) {
+  const total = Math.round(dayHoursOf(plan, day) * 60);
+  const used = dayMinutes(plan, day);
+  return { total, used, left: total - used };
+}
+
+// Hora prevista de fin de jornada: inicio + duración. Sin hora de inicio, vacía.
+export function dayEnd(plan, day) {
+  const start = toMinutes(day.start);
+  return start === null ? "" : toTime(start + Math.round(dayHoursOf(plan, day) * 60));
+}
+
 export function dayWarnings(plan, day) {
-  const hours = plan.schedule?.dayHours ?? 10;
-  const minutes = dayMinutes(plan, day);
+  const { left } = dayBudget(plan, day);
   return [
     !day.date && "sin fecha",
     !day.sceneIds.length && "sin escenas",
-    minutes > hours * 60 && `${formatDuration(minutes)}: pasa de ${hours} h`,
+    left < 0 && `${formatDuration(-left)} de más en una jornada de ${dayHoursOf(plan, day)} h`,
   ].filter(Boolean);
 }
+
+// «Quedan 2h30 de 10 h», «Llena (10 h)» o «45m de más (10 h)».
+export function budgetText(plan, day) {
+  const { left } = dayBudget(plan, day);
+  const hours = `${dayHoursOf(plan, day)} h`;
+  if (left > 0) return `quedan ${formatDuration(left)} de ${hours}`;
+  return left === 0 ? `llena (${hours})` : `${formatDuration(-left)} de más (${hours})`;
+}
+

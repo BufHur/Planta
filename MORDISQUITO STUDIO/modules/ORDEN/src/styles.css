@@ -168,3 +168,13 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .bannerbar.note { background: #8a6a4a; color: #fff; }
 .bannerbar.selected { outline: 2px solid var(--red); outline-offset: -2px; }
 .strip .code sup { font-size: 7px; font-weight: 600; margin-left: 1px; }
+
+/* Duración de la jornada y barra de ocupación en el «Fin de jornada» */
+.hours-picker { display: inline-flex; align-items: center; gap: 3px; }
+.hours-picker button { padding: 3px 8px; }
+.hours-picker button.on { background: var(--ink); color: var(--white); border-color: var(--ink); }
+.hours-picker .link { border: 0; background: none; color: var(--muted); cursor: pointer; }
+.endbar { position: relative; }
+.endbar .gauge { position: absolute; left: 3px; top: 8px; bottom: 8px; width: 4px; background: rgba(255, 255, 255, 0.18); border-radius: 2px; overflow: hidden; }
+.endbar .gauge b { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; }
+.endbar .gauge.over b { background: var(--red); }

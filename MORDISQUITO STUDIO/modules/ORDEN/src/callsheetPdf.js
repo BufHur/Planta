@@ -1,7 +1,7 @@
 // Orden de rodaje (orden del día) de una jornada, A4 vertical: se reparte al equipo la víspera.
 
 import { jsPDF } from "jspdf";
-import { daySchedule, itemPages, castCallRows, dayPages, formatEighths, numberedCast, sceneInfo, scenePages } from "./plan.js";
+import { dayEnd, daySchedule, itemPages, castCallRows, dayPages, formatEighths, numberedCast, sceneInfo, scenePages } from "./plan.js";
 
 const INK = [17, 17, 17];
 const MUTED = [111, 111, 111];
@@ -136,7 +136,7 @@ export function exportCallSheetPdf(project, plan, dayId) {
   }
   let right = y;
   doc.setFont("helvetica", "bold").setFontSize(10);
-  doc.text(`HORARIO DE LA JORNADA: ${[call.generalCall, call.wrap].filter(Boolean).join(" – ") || "—"}`, half, right);
+  doc.text(`HORARIO DE LA JORNADA: ${[call.generalCall, call.wrap || dayEnd(plan, day)].filter(Boolean).join(" – ") || "—"}`, half, right);
   right += 5;
   doc.setFontSize(8.5);
   [["CITACIÓN GENERAL:", call.generalCall], ["LISTOS:", call.ready], ["COMIDA:", call.lunch], ["BOCATA:", call.snack], ["CENA:", call.dinner]]
