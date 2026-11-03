@@ -4,6 +4,7 @@
 
 import { jsPDF } from "jspdf";
 import { drawFrame } from "./pdfFrame.js";
+import { drawPlanSummary } from "./pdfSummary.js";
 import {
   ITEM_KINDS, TONES, budgetText, dayEnd, dayHoursOf, dayPages, daySchedule, dayBudget, formatDuration, formatEighths, itemMinutes,
   itemPages, itemPart, locationKind, sceneInfo, sceneMinutes, shortIntExt, stripTone, unscheduledIds,
@@ -37,6 +38,7 @@ export function exportScheduleListPdf(project, plan) {
     { key: "minutes", label: "DURAC.", w: 14, right: true },
   ];
   columns.find((col) => col.key === "set").w = width - 2 * M - columns.reduce((sum, col) => sum + col.w, 0);
+  drawPlanSummary(doc, project, plan, { margin: M }); // primera página: resumen del rodaje
   let y = M;
 
   const header = () => {

@@ -3,6 +3,7 @@
 
 import { jsPDF } from "jspdf";
 import { drawFrame } from "./pdfFrame.js";
+import { drawPlanSummary } from "./pdfSummary.js";
 import { extrasCount } from "./desglose.js";
 import { locationKind, sheetNumber, budgetText, dayEnd, dayHoursOf, ITEM_KINDS, daySchedule, itemMinutes, itemPages, itemPart, TONES as PLAN_TONES, BREAK_KINDS, breakDates, dayMinutes, formatDuration, sceneMinutes, dayLocations, dayPages, formatEighths, numberedCast, shortIntExt, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
 
@@ -38,6 +39,7 @@ export function exportPlanPdf(project, plan) {
   ];
   const FIG = 9; // columna de figuración, después de los personajes
   const setWidth = width - 2 * M - fixed.reduce((sum, col) => sum + col.w, 0) - cast.length * castWidth - FIG;
+  drawPlanSummary(doc, project, plan, { margin: M }); // primera página: resumen del rodaje
   let y = M;
 
   const tableHeader = () => {
