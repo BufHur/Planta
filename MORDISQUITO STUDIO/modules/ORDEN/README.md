@@ -1,64 +1,91 @@
 # ORDEN
 
-Plan de rodaje de MORDISQUITO STUDIO: reparte las escenas del guion en jornadas.
+Editor de plan de rodaje de MORDISQUITO STUDIO: plan de rodaje, orden del día, desglose y
+producción, a partir del guion de TRAMA o desde cero.
 
 ## Uso
 
-- `npm install`, luego `npm run dev` (abre `app.html`) o `npm run build` (`dist/app.html`, un solo archivo).
-- `npm test`: pruebas de la lógica del plan (`src/plan.test.js`).
+- `npm install`, luego `npm run dev` (abre `app.html`) o `npm run build` (`dist/app.html`, un solo
+  archivo que también se abre con doble clic).
+- `npm test`: pruebas de la lógica (`src/*.test.js`).
 - Desde el lanzador: `app.html?proyecto=prj_…` abre el proyecto común y guarda solo.
-- Suelta: lista los proyectos del almacén o abre un `.json`; con archivo, «Guardar proyecto» descarga el .json con el plan.
+- Suelta: lista los proyectos del almacén, crea uno nuevo («Nuevo plan de rodaje») o abre un
+  `.json`; con archivo, «Guardar proyecto» descarga el .json.
 
-## Qué hace
+Pantalla del design-system (como SET): marca, cabecera con las cuatro vistas y un solo botón
+principal «Exportar PDF» (exporta lo que se ve), panel izquierdo y panel derecho «Propiedades».
 
-Tres documentos sobre los mismos datos: **plan de rodaje** (todo el rodaje), **orden del día**
-(una jornada, para el equipo) y **desglose** (necesidades por escena; próximamente).
+## Plan de rodaje
 
-Plan de rodaje:
+- **Vertical (stripboard)**: una tira por escena con escena, I/E, D/N, Loc./Est., páginas, tiempo,
+  nº de hoja de desglose, localización, personajes por número, figuración y descripción. La
+  columna izquierda es la cabecera de producción (obra, logo, dirección, productora, totales).
+- **Horizontal**: una fila por escena con su hora, como el «Plan de rodaje Pro».
+- Colores clásicos legibles en blanco y negro: INT·DÍA blanco, EXT·DÍA amarillo, AMANECER rosa,
+  ATARDECER naranja, INT·NOCHE azul, EXT·NOCHE verde.
+- Las casillas de la tira se editan con un clic; el resto, en Propiedades.
+- **Jornadas**: fecha, hora de inicio y duración (8, 10, 12 h u otra). La comida y los traslados
+  cuentan dentro; cada «Fin de jornada» dice cuánto queda («quedan 2h30 de 10 h») con una barra.
+- Barras dentro de la jornada (comida, traslado, nota) y días sin rodaje (descanso, viaje, ensayo).
+- **Partes de escena**: «Partir escena» reparte una escena (p. ej. una INT/EXT rodada en dos
+  sitios) en 1/2, 2/2… que se arrastran a otras jornadas. Siguen siendo la misma escena.
+- «Fechas seguidas» (con o sin fines de semana), avisos de lo que falta y «Una jornada por
+  localización» como propuesta inicial.
+- PDF del plan en vertical (A4 apaisado) o en horizontal (A4).
 
-- Stripboard: una tira vertical por escena (escena, I/E, D/N, páginas, localización y sinopsis,
-  personajes por número), color INT/EXT × DÍA/NOCHE. Cada jornada termina en su barra negra
-  «Fin de jornada» con fecha y total de páginas; al final, las escenas «Sin jornada».
-- Arrastrar: sobre una tira (se inserta delante), sobre un «Fin de jornada» (al final) o sobre «Sin jornada».
-- Clic en una tira: páginas en octavos («1 2/8»). Clic en un «Fin de jornada»: fecha, notas, orden, borrar.
-- «Una jornada por localización»: propuesta inicial que no vuelve dos veces al mismo sitio.
-- Leyenda de personajes numerados con sus días de trabajo.
-- «PDF plan de rodaje»: A4 apaisado, jornada a jornada, con columna por personaje.
+Los tiempos los decide la persona: la app solo suma y avisa.
 
-Orden del día (pestaña «Orden del día», una por jornada):
+## Orden del día
 
-- Horario (citación general, listos, comida, bocata, cena, fin), punto de encuentro, amanecer,
-  anochecer y previsión.
-- Escenas en orden de rodaje con hora, efecto, páginas, set y sinopsis, personajes y localización;
-  escena de reserva.
-- Citación de actores: actor, escenas del día, **ECDT** calculado del plan (Empieza, Continúa,
-  Descansa, Termina; «E/T» si trabaja un solo día), recogida, vestuario/maquillaje, listos y fin. Figuración.
-- Citación del equipo técnico por puesto y notas al equipo.
-- «PDF orden de rodaje»: A4 vertical.
+Horario (el fin de jornada sale del inicio + duración), lugar y previsión, escenas con la hora
+calculada del plan, escena de reserva, citación de actores con **ECDT** (Empieza, Continúa,
+Descansa, Termina), figuración sugerida desde el desglose, citación del equipo («Citar a todo el
+equipo») y notas. PDF A4.
 
-Producción (datos fijos del rodaje): equipo por departamentos para la cabecera, contactos,
-hospital más cercano, actor de cada personaje y dirección de cada localización.
+## Desglose
+
+Una hoja por escena (como la plantilla «Desglose de guion»): datos de la escena, página del
+guion y día de ficción, personajes, y por categoría (vestuario, accesorios, figuración,
+decoración, maquillaje, peluquería, especialistas, vehículos y animales, música y sonido, FX/VFX,
+iluminación, equipo especial, producción) los elementos con cantidad, procedencia (propio,
+prestado, alquilado, comprado, fabricado) y personaje o tipo de efecto. «Conseguir» resume qué
+alquilar, comprar o pedir prestado y en qué jornadas (avisa de alquileres en días no seguidos).
+PDF con una hoja por escena.
+
+## Producción
+
+Obra y logo de la productora, calendario (jornada por defecto), equipo técnico por
+departamentos con puestos habituales, reparto (actor, tipo, contacto, representante, medidas y
+primera y última jornada calculadas), cabecera de la orden, contactos, hospital y
+localizaciones (Loc./Est., dirección, contacto, permisos).
+
+Todos los PDF llevan la cabecera y el pie comunes del design-system.
 
 ## Datos
 
-ORDEN solo escribe en `project.modules.ORDEN`:
+Según el contrato común (`core/shared-data/studioProject.js`):
+
+- Escenas, personajes y localizaciones son de TRAMA. ORDEN rellena páginas (`pageEighths`),
+  página del guion (`pageRange`) y día de ficción (`storyDay`) mientras TRAMA no los mande
+  (`filledBy`), y escribe en las localizaciones `address`, `kind`, `contact` y `permits`.
+- Reparto y equipo técnico viven en `people` (dueño ORDEN).
+- Lo propio de ORDEN, en `project.modules.ORDEN`:
 
 ```js
-{ version: 2,
-  days: [{ id: "day_…", date: "2026-11-10", notes: "", sceneIds: ["scn_…"] }],
-  scenes: { "scn_…": { pages: 10 } },   // páginas en octavos, hasta que TRAMA las calcule
-  production: { credits, contacts, hospital, cast: { chr_…: "actor" }, addresses: { loc_…: "dirección" } } }
-// Cada jornada lleva además `call` con los datos de su orden del día.
+{ version: 3,
+  days: [{ id, date, start: "08:00", hours: 10, notes, breaksAfter: [{ kind: "rest" }],
+           items: [{ id, type: "scene", sceneId, eighths?, minutes? }, { id, type: "meal", label, minutes }],
+           call: { … orden del día … } }],
+  scenes: { "scn_…": { minutes: 90, elements: [{ category, name, qty, source, characterId, fxType }], notes, sheetDate } },
+  production: { credits, contacts, hospital },
+  schedule: { dayHours: 10, skipWeekends: false } }
 ```
 
-Escenas, localizaciones y personajes se leen del proyecto (dueño: TRAMA). Una escena que
-desaparece del guion se marca en rojo en su jornada; no se borra del plan.
+Los proyectos de versiones anteriores se migran solos al abrirlos. Todo lo que pasa por el
+contrato está en `src/contract.js`; al guardar, ORDEN solo escribe lo suyo.
 
 ## Empezar sin guion
 
-«Nuevo plan de rodaje» crea un proyecto vacío. Con «+ Escena» se añaden escenas a mano
-(secuencia y letra, INT/EXT, localización, día/noche, personajes separados por comas,
-páginas y sinopsis). Según el contrato, ORDEN las crea como **provisionales** con origen
-ORDEN, igual que los personajes y localizaciones nuevos; solo esas se pueden editar o borrar
-aquí. Si después se escribe el guion en TRAMA, TRAMA las adopta sin cambiar su id y el plan
-sigue funcionando. Las escenas que vienen del guion solo admiten páginas.
+«Nuevo plan de rodaje» crea un proyecto vacío y «+ Escena» añade escenas a mano. ORDEN las crea
+como **provisionales** (igual que sus personajes y localizaciones); si después se escribe el
+guion en TRAMA, TRAMA las adopta sin cambiar su id y el plan sigue funcionando.
