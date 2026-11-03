@@ -139,3 +139,41 @@ export function mergeOwn(stored, project) {
   });
   return merged;
 }
+
+// Equipo técnico y reparto en `people` (dueño ORDEN). Departamentos y puestos habituales, como
+// la plantilla «Gestión de equipo y reparto».
+export const DEPARTMENTS = [
+  { name: "Producción", roles: ["Guionista", "Productor", "Productor ejecutivo", "Jefe de producción", "Ayudante de producción", "Jefe de localizaciones"] },
+  { name: "Dirección", roles: ["Director", "1.er Ayudante de dirección", "2.º Ayudante de dirección", "Script", "Director de casting"] },
+  { name: "Fotografía", roles: ["Director de fotografía", "Operador de cámara", "Foquista", "Auxiliar de cámara", "Jefe de eléctricos", "Jefe de maquinistas", "Best boy"] },
+  { name: "Sonido", roles: ["Jefe de sonido directo", "Ayudante de sonido"] },
+  { name: "Arte", roles: ["Director de arte", "Ayudante de decoración", "Diseñador de vestuario", "Ayudante de vestuario", "Maquillador", "Peluquero", "Jefe de FX"] },
+  { name: "Postproducción", roles: ["Editor", "Artista VFX", "Diseñador de sonido", "Compositor", "Colorista"] },
+];
+
+export const crew = (project) => (project.people ?? []).filter((person) => person.kind === "equipo" && person.status !== "missing");
+
+export function addPerson(project, fields) {
+  const person = createEntity("people", fields, { module: MODULE });
+  return { project: { ...project, people: [...(project.people ?? []), person] }, personId: person.id };
+}
+
+export const updatePerson = (project, personId, fields) => ({ ...project, people: (project.people ?? []).map((person) => (person.id === personId ? { ...person, ...fields } : person)) });
+export const removePerson = (project, personId) => ({ ...project, people: (project.people ?? []).filter((person) => person.id !== personId) });
+
+// Añade los puestos habituales de un departamento que aún no estén (sin nombre, para rellenar).
+export function addUsualRoles(project, department) {
+  const roles = DEPARTMENTS.find((item) => item.name === department)?.roles ?? [];
+  const taken = new Set(crew(project).filter((person) => person.department === department).map((person) => nameKey(person.role)));
+  let next = project;
+  roles.filter((role) => !taken.has(nameKey(role))).forEach((role) => { next = addPerson(next, { kind: "equipo", department, role }).project; });
+  return next;
+}
+
+// Cabecera de la orden del día a partir del equipo: un renglón por departamento con sus nombres.
+export function creditsFromCrew(project) {
+  return DEPARTMENTS.map(({ name }) => ({
+    department: name,
+    names: crew(project).filter((person) => person.department === name && person.name.trim()).map((person) => person.name.trim()).join(", "),
+  })).filter((row) => row.names);
+}

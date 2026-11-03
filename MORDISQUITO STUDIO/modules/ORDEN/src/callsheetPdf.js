@@ -3,6 +3,7 @@
 import { jsPDF } from "jspdf";
 import { drawFrame } from "./pdfFrame.js";
 import { dayExtrasText } from "./desglose.js";
+import { creditsFromCrew } from "./contract.js";
 import { dayEnd, daySchedule, itemPages, castCallRows, dayPages, formatEighths, numberedCast, sceneInfo, scenePages } from "./plan.js";
 
 const INK = [17, 17, 17];
@@ -97,7 +98,9 @@ export function exportCallSheetPdf(project, plan, dayId) {
   };
 
   // Equipo por departamentos
-  const credits = production.credits.filter((row) => row.department || row.names);
+  // Sin cabecera escrita, sale del equipo técnico de Producción.
+  const written = production.credits.filter((row) => row.department || row.names);
+  const credits = written.length ? written : creditsFromCrew(project);
   if (credits.length) {
     doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(...INK);
     const lines = doc.splitTextToSize(credits.map((row) => `${(row.department ?? "").toUpperCase()} – ${row.names ?? ""}`).join(".  "), inner);

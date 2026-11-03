@@ -503,3 +503,12 @@ export function locationKind(project, sceneId) {
   return kind === "natural" ? "Loc." : kind === "estudio" ? "Est." : "";
 }
 
+
+// Primera y última jornada en que trabaja un personaje (con su fecha si la jornada la tiene):
+// son la E y la T del ECDT, las fechas de contratación del actor.
+export function castWindow(project, plan, characterId) {
+  const days = castCalendar(project, plan).find((row) => row.character.id === characterId)?.days ?? [];
+  if (!days.length) return null;
+  const at = (number) => ({ number, date: plan.days[number - 1]?.date ?? "" });
+  return { first: at(days[0]), last: at(days.at(-1)), count: days.length };
+}

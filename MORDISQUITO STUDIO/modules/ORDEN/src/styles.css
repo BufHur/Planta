@@ -296,3 +296,14 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .categoria .add:hover, .categoria .x:hover { color: var(--mordisco); }
 .link { border: 0; background: none; color: var(--mordisco); padding: 0 4px 0 0; text-decoration: underline; }
 .grid small.warn-text { display: block; }
+
+/* Producción: equipo por departamentos, reparto y logo */
+.produccion-vista .departamento { display: grid; gap: 4px; margin-bottom: 12px; }
+.produccion-vista .departamento h3 { margin: 6px 0 2px; font-size: var(--texto-xs); letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; color: var(--piedra); }
+.produccion-vista .row.acciones { gap: 12px; }
+.produccion-vista .add { border: 0; background: none; color: var(--piedra); padding: 2px 0; }
+.produccion-vista .add:hover { color: var(--mordisco); }
+.reparto input, .reparto select { width: 100%; min-width: 70px; }
+.logo-campo { display: inline-flex; align-items: center; gap: 8px; }
+.logo-campo img { max-height: 40px; max-width: 120px; object-fit: contain; background: #fff; border: 1px solid var(--linea); }
+.logo-campo label.ms-boton { cursor: pointer; }

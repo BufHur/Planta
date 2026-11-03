@@ -73,3 +73,14 @@ test("al guardar se respeta lo que TRAMA cambió y solo entra lo de ORDEN", () =
   assert.deepEqual(merged.scenes[0].filledBy, { pageEighths: "ORDEN" });
   assert.equal(merged.locations[0].address, "C. Mayor 1");
 });
+
+test("equipo técnico por departamentos y cabecera de la orden", async () => {
+  const { addUsualRoles, crew, updatePerson, creditsFromCrew, addPerson } = await import("./contract.js");
+  let project = addUsualRoles(scripted(), "Dirección");
+  assert.equal(crew(project).length, 5);
+  assert.equal(crew(addUsualRoles(project, "Dirección")).length, 5);
+  const director = crew(project).find((person) => person.role === "Director");
+  project = updatePerson(project, director.id, { name: "Eva Ferradas" });
+  project = addPerson(project, { kind: "equipo", department: "Sonido", role: "Microfonista", name: "Luis" }).project;
+  assert.deepEqual(creditsFromCrew(project), [{ department: "Dirección", names: "Eva Ferradas" }, { department: "Sonido", names: "Luis" }]);
+});

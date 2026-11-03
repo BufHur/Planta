@@ -1,11 +1,10 @@
 import React from "react";
-import { actorOf, setActor, setLocationFields } from "./contract.js";
-import { HoursPicker } from "./widgets.jsx";
+import { actorOf, crew, setActor } from "./contract.js";
 import { dayExtrasText } from "./desglose.js";
-import { dayEnd, updateSchedule, daySchedule, itemPages, castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
+import { dayEnd, daySchedule, itemPages, castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
 
 // Filas editables (contactos, créditos, citación del equipo…): cada campo es una columna.
-function RowsEditor({ rows, fields, onChange, addLabel }) {
+export function RowsEditor({ rows, fields, onChange, addLabel }) {
   const set = (index, key, value) => onChange(rows.map((row, at) => (at === index ? { ...row, [key]: value } : row)));
   return (
     <div className="rows">
@@ -23,74 +22,11 @@ function RowsEditor({ rows, fields, onChange, addLabel }) {
   );
 }
 
-function Field({ label, children, wide }) {
+export function Field({ label, children, wide }) {
   return <label className={`field ${wide ? "wide" : ""}`}><span>{label}</span>{children}</label>;
 }
 
-// Datos fijos del rodaje: cabecera de equipo, contactos, hospital, reparto y direcciones.
-export function ProductionView({ project, plan, onChange, onChangeProject }) {
-  const production = plan.production;
-  const set = (fields) => onChange(updateProduction(plan, fields));
-  const work = (key) => (event) => onChangeProject({ ...project, work: { ...project.work, [key]: event.target.value } });
-  return (
-    <div className="sheet">
-      <section>
-        <h2>Película</h2>
-        <div className="fields">
-          <Field label="Título" wide><input value={project.work.title} onChange={work("title")} /></Field>
-          <Field label="Productora" wide><input value={project.work.production} onChange={work("production")} /></Field>
-          <Field label="Dirección" wide><input value={project.work.direction} onChange={work("direction")} /></Field>
-        </div>
-      </section>
-      <section>
-        <h2>Calendario del rodaje</h2>
-        <div className="fields">
-          <Field label="Jornada por defecto (la comida cuenta dentro)"><HoursPicker value={plan.schedule.dayHours} onChange={(dayHours) => onChange(updateSchedule(plan, { dayHours }))} /></Field>
-          <label className="field"><span>Fechas seguidas</span><span><input type="checkbox" checked={plan.schedule.skipWeekends} onChange={(event) => onChange(updateSchedule(plan, { skipWeekends: event.target.checked }))} /> sin fines de semana</span></label>
-        </div>
-        <p className="hint">Cada jornada puede tener otra duración: selecciónala en el plan.</p>
-      </section>
-      <section>
-        <h2>Equipo (cabecera de la orden)</h2>
-        <RowsEditor rows={production.credits} addLabel="Departamento" onChange={(credits) => set({ credits })}
-          fields={[{ key: "department", label: "Departamento (Dirección, Producción, Fotografía…)" }, { key: "names", label: "Nombres", flex: 2 }]} />
-      </section>
-      <section>
-        <h2>Contactos en rodaje</h2>
-        <RowsEditor rows={production.contacts} addLabel="Contacto" onChange={(contacts) => set({ contacts })}
-          fields={[{ key: "role", label: "Cargo (Jefe de producción…)" }, { key: "name", label: "Nombre" }, { key: "phone", label: "Teléfono", type: "tel" }]} />
-      </section>
-      <section>
-        <h2>Hospital más cercano</h2>
-        <textarea rows={2} value={production.hospital} placeholder="Nombre, dirección y teléfono" onChange={(event) => set({ hospital: event.target.value })} />
-      </section>
-      <section>
-        <h2>Reparto</h2>
-        {numberedCast(project).map(({ character, number }) => (
-          <div key={character.id} className="row">
-            <span className="tag">{number}. {character.name}</span>
-            <input placeholder="Actor / actriz" value={actorOf(project, character.id)}
-              onChange={(event) => onChangeProject(setActor(project, character.id, event.target.value))} />
-          </div>
-        ))}
-      </section>
-      <section>
-        <h2>Localizaciones</h2>
-        {project.locations.map((location, index) => (
-          <div key={location.id} className="row">
-            <span className="tag">L{index + 1}. {location.name}</span>
-            <select value={location.kind} title="Localización natural o estudio (plató)"
-              onChange={(event) => onChangeProject(setLocationFields(project, location.id, { kind: event.target.value }))}>
-              <option value="">Loc. / Est.</option><option value="natural">Localización</option><option value="estudio">Estudio</option>
-            </select>
-            <input placeholder="Dirección" value={location.address}
-              onChange={(event) => onChangeProject(setLocationFields(project, location.id, { address: event.target.value }))} />
-          </div>
-        ))}
-      </section>
-    </div>
-  );
-}
+// La pestaña Producción está en production.jsx.
 
 export const locationNumber = (project, name) => {
   const index = project.locations.findIndex((location) => location.name === name);
@@ -114,6 +50,10 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
   const castNumbers = new Map(numberedCast(project).map(({ character, number }) => [character.id, number]));
   const setCastCall = (characterId, fields) => set({ castCalls: { ...call.castCalls, [characterId]: { ...call.castCalls[characterId], ...fields } } });
   const schedule = daySchedule(plan, day).times;
+  // Equipo técnico (Producción) que aún no está citado en esta jornada.
+  const crewToCall = crew(project).filter((item) => item.name.trim())
+    .map((item) => ({ label: [item.role, item.name.trim()].filter(Boolean).join(" — ") }))
+    .filter((item) => !call.crew.some((row) => row.role === item.label));
   const extrasSuggestion = dayExtrasText(project, plan, day, (id) => sceneInfo(project, id).code);
   const others = plan.days.flatMap((item) => (item.id === day.id ? [] : item.sceneIds));
 
@@ -207,6 +147,14 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
         <h2>Citación del equipo técnico</h2>
         <RowsEditor rows={call.crew} addLabel="Puesto" onChange={(crew) => set({ crew })}
           fields={[{ key: "role", label: "Puesto (Director, Script, Eléctricos…)", flex: 2 }, { key: "time", label: "Hora", type: "time" }]} />
+        {crewToCall.length > 0 && (
+          <p className="hint">
+            <button className="link" onClick={() => set({ crew: [...call.crew, ...crewToCall.map((item) => ({ role: item.label, time: call.generalCall }))] })}>
+              Citar a todo el equipo ({crewToCall.length})
+            </button>
+            {" "}a la hora de la citación general; luego ajusta la hora de cada uno.
+          </p>
+        )}
       </section>
 
       <section>
