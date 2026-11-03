@@ -3,7 +3,7 @@ import { createStudioProject, normalizeStudioProject, setModuleData } from "../.
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
-  numberedCast, parseEighths, shortIntExt, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
+  numberedCast, parseEighths, shortIntExt, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, hasExtras, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
 } from "./plan.js";
 import { exportPlanPdf } from "./pdf.js";
 import { HoursPicker } from "./widgets.jsx";
@@ -11,7 +11,7 @@ import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView, ProductionView } from "./callsheet.jsx";
 import { BreakdownView } from "./breakdown.jsx";
 import { exportBreakdownPdf } from "./breakdownPdf.js";
-import { actorOf, canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
+import { setLocationFields, actorOf, canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
 import mordisco from "../../../design-system/icons/mordisquito-slashes-red.png";
 import { INT_EXT, TIMES_OF_DAY, addScene, canEditScene, removeScene, sceneForm, toggleCharacter, updateScene } from "./scenes.js";
 
@@ -482,7 +482,8 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
         onPages={part ? (pages) => onChange(updateItem(plan, item.id, { eighths: pages || null }))
           : canEditPages(project, id) ? (pages) => onChangeProject(setScenePages(project, id, pages)) : null}
         onMinutes={part ? (minutes) => onChange(updateItem(plan, item.id, { minutes: minutes || null })) : (minutes) => onChange(setSceneMinutes(plan, id, minutes))}
-        project={project} warnings={sceneWarnings(project, plan, id)} />
+        project={project} warnings={sceneWarnings(project, plan, id)} extras={hasExtras(plan, id)}
+        onLocationKind={(locationId, kind) => onChangeProject(setLocationFields(project, locationId, { kind }))} />
     );
   };
   const banner = (item, dayId, index) => (
@@ -499,14 +500,19 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
         <div className="cell">Escena</div>
         <div className="cell">Int/Ext</div>
         <div className="cell">Día/Noche</div>
+        <div className="cell" title="Localización natural o estudio (plató)">Loc./Est.</div>
         <div className="cell">Págs.</div>
         <div className="cell" title="Tiempo estimado de rodaje">Tiempo</div>
-        <div className="set">Localización · sinopsis</div>
+        <div className="cell" title="Nº de hoja de desglose">Hoja</div>
+        <ProductionHeader project={project} plan={plan} />
+        <div className="cell group">Personajes <b>Nº</b></div>
         {cast.map(({ character, number }) => (
           <div key={character.id} className="cell name">
             <span>{character.name}</span><small title="Jornadas de trabajo">{workdays.get(character.id) ?? 0} d</small><b>{number}</b>
           </div>
         ))}
+        <div className="cell" title="Según la hoja de desglose de cada escena">Figuración</div>
+        <div className="desc">Descripción</div>
       </div>
       <div className="lanes">
         {plan.days.map((day, index) => (
@@ -535,6 +541,25 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
   );
 }
 
+// Cabecera de producción en la columna izquierda, como en la plantilla clásica: documento, obra,
+// logo de la productora, dirección, productora y totales del rodaje.
+function ProductionHeader({ project, plan }) {
+  const { work } = project;
+  const pages = plan.days.reduce((sum, day) => sum + dayPages(project, plan, day), 0);
+  const scenes = new Set(plan.days.flatMap((day) => day.sceneIds)).size;
+  return (
+    <div className="set produccion">
+      <span className="ms-rotulo">Plan de rodaje</span>
+      <strong className="obra">{work.title || "Sin título"}</strong>
+      {work.logo && <img className="logo" src={work.logo} alt={work.production || "Productora"} />}
+      {work.direction && <span>Dirección: {work.direction}</span>}
+      {work.production && <span>{work.production}</span>}
+      <small>{plan.days.length} jornadas · {scenes} esc. · {formatEighths(pages) || "0"} págs.</small>
+      <span className="ms-rotulo pie">Localización</span>
+    </div>
+  );
+}
+
 // D, N, AT (atardecer), AM (amanecer); lo demás, su inicial.
 const shortTime = (value = "") => (/^atard/i.test(value) ? "AT" : /^amanec/i.test(value) ? "AM" : value.slice(0, 1));
 
@@ -556,19 +581,19 @@ function CellEditor({ value, placeholder, list, onCommit, onClose }) {
 }
 
 // Lista desplegada para elegir una opción de la casilla (INT/EXT, día/noche).
-function CellChoice({ value, options, onCommit, onClose }) {
+function CellChoice({ value, options, labels = {}, onCommit, onClose }) {
   return (
     <select className="cell-editor" size={options.length} autoFocus value={value}
       onClick={(event) => event.stopPropagation()}
       onChange={(event) => { onCommit(event.target.value); onClose(); }}
       onBlur={onClose} onKeyDown={(event) => event.key === "Escape" && onClose()}>
-      {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      {options.map((option) => <option key={option} value={option}>{labels[option] ?? option}</option>)}
     </select>
   );
 }
 
 // `edit` llega solo en escenas creadas en ORDEN; las páginas se editan siempre.
-function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, dragData, onToggle, edit, onPages, project, minutes, onMinutes, warnings }) {
+function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, dragData, onToggle, edit, onPages, project, minutes, onMinutes, warnings, extras, onLocationKind }) {
   const present = new Set(info.characters.map((character) => character.id));
   const [editing, setEditing] = useState(null); // "code" | "pages" | "location"
   const open = (field) => (event) => { onSelect(); event.stopPropagation(); setEditing(field); };
@@ -582,8 +607,12 @@ function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, drag
       <div className={`cell code ${edit ? "toggle" : ""}`} title={edit ? "Cambiar número (p. ej. 3B)" : undefined} onClick={edit && open("code")}>{info.code}{part && <sup>{part.n}/{part.of}</sup>}</div>
       <div className={`cell ${edit ? "toggle" : ""}`} title={edit ? "Interior / exterior" : undefined} onClick={edit && open("intExt")}>{shortIntExt(info.intExt)}</div>
       <div className={`cell ${edit ? "toggle" : ""}`} title={edit ? "Día / noche" : undefined} onClick={edit && open("timeOfDay")}>{shortTime(info.timeOfDay)}</div>
+      <div className={`cell ${info.scene?.locationId ? "toggle" : ""}`} title="Localización natural o estudio" onClick={info.scene?.locationId ? open("kind") : undefined}>{locationKind(project, info.id)}</div>
       <div className={`cell ${onPages ? "toggle" : ""}`} title={onPages ? "Páginas (1 2/8)" : "Páginas del guion: se corrigen en TRAMA"} onClick={onPages && open("pages")}>{formatEighths(pages) || <span className="empty">+</span>}</div>
       <div className="cell toggle" title="Tiempo estimado (1h30, 45m)" onClick={open("minutes")}>{formatDuration(minutes) || <span className="empty">+</span>}</div>
+      <div className="cell sheet-no" title="Nº de hoja de desglose">{sheetNumber(project, info.id)}</div>
+      {editing === "kind" && <CellChoice value={project.locations.find((item) => item.id === info.scene.locationId)?.kind || ""} options={["natural", "estudio"]} labels={{ natural: "Localización", estudio: "Estudio" }} onClose={close}
+        onCommit={(value) => onLocationKind(info.scene.locationId, value)} />}
       {editing === "minutes" && <CellEditor value={formatDuration(minutes)} placeholder="1h30" onClose={close} onCommit={(value) => onMinutes(parseDuration(value))} />}
       {editing === "code" && <CellEditor value={info.code === "—" ? "" : info.code} placeholder="3B" onClose={close}
         onCommit={(value) => { const match = value.trim().match(/^(\d+)\s*([a-z]*)$/i); if (match) edit({ number: match[1], letter: match[2] || "A" }); }} />}
@@ -593,8 +622,9 @@ function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, drag
       {editing === "location" && <CellEditor value={info.location} placeholder="Localización" list="strip-locations" onClose={close} onCommit={(value) => edit({ location: value })} />}
       {editing === "location" && <datalist id="strip-locations">{project.locations.map((item) => <option key={item.id} value={item.name} />)}</datalist>}
       <div className={`set ${edit ? "toggle" : ""}`} onClick={edit && open("location")} title={edit ? "Cambiar localización" : undefined}>
-        <span><b>{info.location || (info.scene?.provisional ? "Sin localización" : info.heading) || "Sin encabezado"}</b>{info.missing ? " · ya no está en el guion" : ""}{info.summary ? ` — ${info.summary}` : ""}</span>
+        <span><b>{info.location || (info.scene?.provisional ? "Sin localización" : info.heading) || "Sin encabezado"}</b>{info.missing ? " · ya no está en el guion" : ""}</span>
       </div>
+      <div className="cell group" />
       {cast.map(({ character, number }) => (
         <div key={character.id} className={`cell ${onToggle ? "toggle" : ""}`}
           title={onToggle ? `${present.has(character.id) ? "Quitar a" : "Añadir a"} ${character.name}` : undefined}
@@ -602,6 +632,8 @@ function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, drag
           {present.has(character.id) ? number : ""}
         </div>
       ))}
+      <div className="cell">{extras ? "X" : ""}</div>
+      <div className="desc"><span>{info.summary}</span></div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // PDF de hojas de desglose (A4 vertical): una hoja por escena, en orden de rodaje.
 
 import { jsPDF } from "jspdf";
+import { drawFrame } from "./pdfFrame.js";
 import { BREAKDOWN_CATEGORIES, formatEighths, numberedCast, sceneBreakdown, sceneInfo, scenePages, scenesInPlanOrder } from "./plan.js";
 
 const INK = [17, 17, 17];
@@ -85,13 +86,7 @@ export function exportBreakdownPdf(project, plan) {
     });
   });
 
-  const pages = doc.getNumberOfPages();
-  for (let page = 1; page <= pages; page += 1) {
-    doc.setPage(page);
-    doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(...MUTED);
-    doc.text(`${title} · Desglose`, M, height - 6);
-    doc.text(`${page} / ${pages}`, width - M, height - 6, { align: "right" });
-  }
+  drawFrame(doc, project, "Hoja de desglose", { margin: M });
 
   doc.save(`${title} - desglose.pdf`);
 }

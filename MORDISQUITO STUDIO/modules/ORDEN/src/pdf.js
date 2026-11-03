@@ -2,7 +2,8 @@
 // rodaje, páginas en octavos y una columna por personaje numerado, como el plan clásico.
 
 import { jsPDF } from "jspdf";
-import { budgetText, dayEnd, dayHoursOf, ITEM_KINDS, daySchedule, itemMinutes, itemPages, itemPart, TONES as PLAN_TONES, BREAK_KINDS, breakDates, dayMinutes, formatDuration, sceneMinutes, dayLocations, dayPages, formatEighths, numberedCast, shortIntExt, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
+import { drawFrame } from "./pdfFrame.js";
+import { hasExtras, locationKind, sheetNumber, budgetText, dayEnd, dayHoursOf, ITEM_KINDS, daySchedule, itemMinutes, itemPages, itemPart, TONES as PLAN_TONES, BREAK_KINDS, breakDates, dayMinutes, formatDuration, sceneMinutes, dayLocations, dayPages, formatEighths, numberedCast, shortIntExt, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
 
 const TONES = { ...Object.fromEntries(PLAN_TONES.map((tone) => [tone.key, tone.rgb])), missing: [241, 225, 221] };
 const INK = [17, 17, 17];
@@ -29,10 +30,13 @@ export function exportPlanPdf(project, plan) {
     { key: "code", label: "ESC.", w: 13 },
     { key: "intExt", label: "I/E", w: 11 },
     { key: "timeOfDay", label: "D/N", w: 17 },
+    { key: "kind", label: "L/E", w: 9 },
     { key: "pages", label: "PÁGS.", w: 13 },
     { key: "minutes", label: "TIEMPO", w: 14 },
+    { key: "sheet", label: "HOJA", w: 10 },
   ];
-  const setWidth = width - 2 * M - fixed.reduce((sum, col) => sum + col.w, 0) - cast.length * castWidth;
+  const FIG = 9; // columna de figuración, después de los personajes
+  const setWidth = width - 2 * M - fixed.reduce((sum, col) => sum + col.w, 0) - cast.length * castWidth - FIG;
   let y = M;
 
   const tableHeader = () => {
@@ -43,6 +47,7 @@ export function exportPlanPdf(project, plan) {
     doc.text("LOCALIZACIÓN / SINOPSIS", x + 1.5, y + 4);
     x += setWidth;
     cast.forEach(({ number }) => { doc.text(String(number), x + castWidth / 2, y + 4, { align: "center" }); x += castWidth; });
+    doc.text("FIG.", x + FIG / 2, y + 4, { align: "center" });
     y += 6;
   };
   const ensure = (needed, withHeader = true) => {
@@ -91,7 +96,7 @@ export function exportPlanPdf(project, plan) {
     doc.setFillColor(...TONES[stripTone(info)]).setDrawColor(...LINE).rect(M, y, width - 2 * M, rowHeight, "FD");
     const base = y + 3.8;
     let x = M;
-    const values = { code: part ? `${info.code} ${part.n}/${part.of}` : info.code, intExt: shortIntExt(info.intExt ?? ""), timeOfDay: info.timeOfDay ?? "", pages: formatEighths(item ? itemPages(project, plan, item) : scenePages(project, id)), minutes: formatDuration(item ? itemMinutes(plan, item) : sceneMinutes(plan, id)) };
+    const values = { code: part ? `${info.code} ${part.n}/${part.of}` : info.code, intExt: shortIntExt(info.intExt ?? ""), timeOfDay: info.timeOfDay ?? "", pages: formatEighths(item ? itemPages(project, plan, item) : scenePages(project, id)), minutes: formatDuration(item ? itemMinutes(plan, item) : sceneMinutes(plan, id)), kind: locationKind(project, id), sheet: sheetNumber(project, id) };
     fixed.forEach((col) => {
       doc.setFont("helvetica", col.key === "code" ? "bold" : "normal").setTextColor(...INK);
       doc.text(String(values[col.key]), x + 1.5, base);
@@ -111,6 +116,8 @@ export function exportPlanPdf(project, plan) {
       if (present.has(character.id)) doc.text(String(number), x + castWidth / 2, base, { align: "center" });
       x += castWidth;
     });
+    doc.setDrawColor(...LINE).line(x, y, x, y + rowHeight);
+    if (hasExtras(plan, id)) doc.text("X", x + FIG / 2, base, { align: "center" });
     y += rowHeight;
   };
 
@@ -161,13 +168,7 @@ export function exportPlanPdf(project, plan) {
     pending.forEach((id) => sceneRow(id));
   }
 
-  const pages = doc.getNumberOfPages();
-  for (let page = 1; page <= pages; page += 1) {
-    doc.setPage(page);
-    doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(...MUTED);
-    doc.text(`${title} · Plan de rodaje`, M, height - 6);
-    doc.text(`${page} / ${pages}`, width - M, height - 6, { align: "right" });
-  }
+  drawFrame(doc, project, "Plan de rodaje", { margin: M });
 
   doc.save(`${title} - plan de rodaje.pdf`);
 }

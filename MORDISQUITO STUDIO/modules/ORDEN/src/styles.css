@@ -16,10 +16,11 @@
 
   /* Tiras: los mismos tonos que TONES en plan.js (de claro a oscuro, legibles en gris) */
   --int-day: #ffffff;
-  --ext-day: #f2d75c;
-  --twilight: #eba15e;
-  --int-night: #7690c4;
-  --ext-night: #54805c;
+  --ext-day: #f7e26e;
+  --dawn: #e8a8bc;
+  --dusk: #e88e48;
+  --int-night: #6e88c0;
+  --ext-night: #547a5a;
 }
 
 * { box-sizing: border-box; }
@@ -68,7 +69,7 @@ input { font: inherit; border: 1px solid var(--line); background: var(--white); 
 .inspector .pages { width: 64px; margin-left: 4px; }
 
 /* Stripboard */
-.stripboard { --row: 22px; --set: 240px; --col: 36px; display: flex; flex: 1; overflow: auto; padding: 12px 16px 24px; align-items: flex-start; }
+.stripboard { --row: 22px; --set: 200px; --desc: 170px; --col: 36px; display: flex; flex: 1; overflow: auto; padding: 12px 16px 24px; align-items: flex-start; }
 .legend { position: sticky; left: -16px; z-index: 1; background: var(--paper); border: 1px solid var(--ink); border-right-width: 2px; flex: none; width: 190px; }
 .legend .cell, .strip .cell { height: var(--row); border-bottom: 1px solid var(--line-soft); display: flex; align-items: center; font-size: 11px; }
 .legend .cell { padding: 0 6px; justify-content: flex-end; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-size: 10px; }
@@ -88,7 +89,8 @@ input { font: inherit; border: 1px solid var(--line); background: var(--white); 
 .strip:hover { outline: 1px solid var(--ink); outline-offset: -1px; }
 .strip.selected { outline: 2px solid var(--red); outline-offset: -2px; }
 .tone-ext-day { background: var(--ext-day); }
-.tone-twilight { background: var(--twilight); }
+.tone-dawn { background: var(--dawn); }
+.tone-dusk { background: var(--dusk); }
 .tone-int-night { background: var(--int-night); }
 .tone-ext-night { background: var(--ext-night); }
 .tone-missing { background: var(--red-soft); color: var(--red); }
@@ -152,7 +154,7 @@ input { font: inherit; border: 1px solid var(--line); background: var(--white); 
 select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidden; }
 
 /* Tiempo, avisos y descansos */
-.cell-editor { top: calc(var(--row) * 5 + 4px); }
+.cell-editor { top: calc(var(--row) * 7 + 4px); }
 .warn-text { color: var(--red); font-weight: 600; margin-right: 10px; }
 .warn-dot { position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
 .endbar.warn { box-shadow: inset 0 -4px 0 var(--red); }
@@ -223,3 +225,17 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .welcome .lede { font: 400 17px/1.5 var(--fuente-titulos); }
 .ms-contexto { display: grid; justify-items: center; }
 .propiedades .pareja { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* Tira como la plantilla clásica: cabecera de producción, Loc./Est., hoja, figuración y descripción */
+.legend .produccion { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; padding: 10px 10px 6px; text-transform: none; letter-spacing: 0; color: var(--tinta); font-size: 11px; text-align: center; }
+.legend .produccion .obra { font: 600 20px/1.05 var(--fuente-titulos); margin: 2px 0 4px; }
+.legend .produccion .logo { max-width: 100%; max-height: 54px; object-fit: contain; align-self: center; }
+.legend .produccion small { color: var(--piedra); }
+.legend .produccion .pie { margin-top: auto; text-align: right; }
+.legend .group, .strip .group { background: var(--papel-hondo); }
+.legend .group { justify-content: space-between; color: var(--tinta); }
+.legend .desc, .strip .desc { height: var(--desc); border-top: 1px solid var(--ink); }
+.legend .desc { display: flex; align-items: flex-end; justify-content: flex-end; padding: 6px; font-size: 10px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+.strip .desc { display: flex; justify-content: center; padding: 6px 0; overflow: hidden; }
+.strip .desc span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 100%; font-size: 10.5px; font-weight: 400; }
+.strip .sheet-no { font-weight: 400; }

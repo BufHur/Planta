@@ -1,6 +1,7 @@
 // Orden de rodaje (orden del día) de una jornada, A4 vertical: se reparte al equipo la víspera.
 
 import { jsPDF } from "jspdf";
+import { drawFrame } from "./pdfFrame.js";
 import { dayEnd, daySchedule, itemPages, castCallRows, dayPages, formatEighths, numberedCast, sceneInfo, scenePages } from "./plan.js";
 
 const INK = [17, 17, 17];
@@ -251,13 +252,7 @@ export function exportCallSheetPdf(project, plan, dayId) {
     doc.setFont("helvetica", "normal").text(lines, M + 34, y + 5);
   }
 
-  const pages = doc.getNumberOfPages();
-  for (let page = 1; page <= pages; page += 1) {
-    doc.setPage(page);
-    doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(...MUTED);
-    doc.text(`${title} · Orden de rodaje nº ${index + 1} · ECDT: Empieza, Continúa, Descansa, Termina (último día)`, M, height - 6);
-    doc.text(`${page} / ${pages}`, width - M, height - 6, { align: "right" });
-  }
+  drawFrame(doc, project, `Orden de rodaje nº ${index + 1}`, { margin: M, note: "ECDT: Empieza (primer día), Continúa, Descansa (no trabaja ese día), Termina (último día)." });
 
   doc.save(`${title} - orden de rodaje ${index + 1}.pdf`);
 }

@@ -249,24 +249,28 @@ export function sceneInfo(project, sceneId) {
 }
 
 const isNight = (timeOfDay) => /noche|night/i.test(timeOfDay ?? "");
-const isTwilight = (timeOfDay) => /atardecer|anochecer|amanecer|ocaso|alba/i.test(timeOfDay ?? "");
+const isDawn = (timeOfDay) => /amanecer|alba/i.test(timeOfDay ?? "");
+const isDusk = (timeOfDay) => /atardecer|anochecer|ocaso/i.test(timeOfDay ?? "");
 const isExterior = (intExt) => /ext/i.test(intExt ?? "") && !/^int\.?$/i.test(intExt ?? "");
 
-// Colores de tira del código clásico (blanco, amarillo, azul, verde) más uno para amanecer y
-// atardecer. Van de claro a oscuro con saltos de gris parecidos (gris = 0,299 R + 0,587 G + 0,114 B:
-// 255, 209, 175, 142, 111) para que se distingan también impresos en blanco y negro.
+// Colores de tira del código clásico (blanco, amarillo, azul, verde) más rosa para el amanecer
+// y naranja para el atardecer. Van de claro a oscuro con saltos de gris parecidos (gris =
+// 0,299 R + 0,587 G + 0,114 B: 255, 219, 189, 161, 135, 107) para que se distingan también
+// impresos en blanco y negro; el más oscuro aún se lee con texto negro.
 export const TONES = [
   { key: "int-day", label: "INT · DÍA", rgb: [255, 255, 255] },
-  { key: "ext-day", label: "EXT · DÍA", rgb: [242, 215, 92] },
-  { key: "twilight", label: "AMANECER / ATARDECER", rgb: [235, 161, 94] },
-  { key: "int-night", label: "INT · NOCHE", rgb: [118, 144, 196] },
-  { key: "ext-night", label: "EXT · NOCHE", rgb: [84, 128, 92] },
+  { key: "ext-day", label: "EXT · DÍA", rgb: [247, 226, 110] },
+  { key: "dawn", label: "AMANECER", rgb: [232, 168, 188] },
+  { key: "dusk", label: "ATARDECER", rgb: [232, 142, 72] },
+  { key: "int-night", label: "INT · NOCHE", rgb: [110, 136, 192] },
+  { key: "ext-night", label: "EXT · NOCHE", rgb: [84, 122, 90] },
 ];
 
 // Tono de tira: interior/exterior por día/noche; amanecer y atardecer aparte.
 export function stripTone(info) {
   if (info.missing) return "missing";
-  if (isTwilight(info.timeOfDay)) return "twilight";
+  if (isDawn(info.timeOfDay)) return "dawn";
+  if (isDusk(info.timeOfDay)) return "dusk";
   return `${isExterior(info.intExt) ? "ext" : "int"}-${isNight(info.timeOfDay) ? "night" : "day"}`;
 }
 
@@ -497,3 +501,29 @@ export function budgetText(plan, day) {
   return left === 0 ? `llena (${hours})` : `${formatDuration(-left)} de más (${hours})`;
 }
 
+
+// Escenas vigentes en orden de guion: por número de secuencia y letra.
+export function scriptOrder(project) {
+  const sequence = (scene) => project.sequences.find((item) => item.id === scene.sequenceId);
+  const key = (scene) => [sequence(scene)?.order ?? 0, Number.parseFloat(sequence(scene)?.number) || 0, String(scene.letter ?? "")];
+  return activeScenes(project).slice().sort((a, b) => {
+    const [x, y] = [key(a), key(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]);
+  });
+}
+
+// Nº de hoja de desglose: el orden de la escena en el guion (Hoja #01, #02…).
+export function sheetNumber(project, sceneId) {
+  const index = scriptOrder(project).findIndex((scene) => scene.id === sceneId);
+  return index < 0 ? "" : String(index + 1).padStart(2, "0");
+}
+
+// «Loc.» (localización natural) o «Est.» (estudio, plató), según la localización de la escena.
+export function locationKind(project, sceneId) {
+  const scene = project.scenes.find((item) => item.id === sceneId);
+  const kind = project.locations.find((item) => item.id === scene?.locationId)?.kind;
+  return kind === "natural" ? "Loc." : kind === "estudio" ? "Est." : "";
+}
+
+// ¿Lleva figuración la escena? Lo dice su hoja de desglose.
+export const hasExtras = (plan, sceneId) => Boolean(String(sceneBreakdown(plan, sceneId).extras ?? "").trim());

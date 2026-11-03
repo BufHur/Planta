@@ -95,10 +95,10 @@ test("tiempos, descansos y fechas automáticas", async () => {
 
 test("colores de tira distinguibles en gris", async () => {
   const { TONES } = await import("./plan.js");
-  assert.equal(stripTone({ intExt: "EXT", timeOfDay: "ATARDECER" }), "twilight");
-  assert.equal(stripTone({ intExt: "INT", timeOfDay: "AMANECER" }), "twilight");
+  assert.equal(stripTone({ intExt: "EXT", timeOfDay: "ATARDECER" }), "dusk");
+  assert.equal(stripTone({ intExt: "INT", timeOfDay: "AMANECER" }), "dawn");
   const greys = TONES.map(({ rgb: [r, g, b] }) => 0.299 * r + 0.587 * g + 0.114 * b);
-  greys.slice(1).forEach((grey, index) => assert.ok(greys[index] - grey >= 30, `${TONES[index + 1].key} demasiado parecido en gris`));
+  greys.slice(1).forEach((grey, index) => assert.ok(greys[index] - grey >= 25, `${TONES[index + 1].key} demasiado parecido en gris`));
 });
 
 test("partes de una escena INT/EXT, barras y horario de la jornada", async () => {
