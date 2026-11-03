@@ -38,7 +38,8 @@ SET, ORDEN…) es una puerta a ese proyecto:
   characters: [{ id, name, aliases }],
   locations:  [{ id, name, settingTypes, address, kind, contact, permits }], // kind: natural | estudio
   shots:      [{ id, sceneId, number, description, size, movement, order,
-                 setupMinutes, shootMinutes }],                    // tiempo estimado (SET)
+                 setupMinutes, shootMinutes,                       // tiempo estimado (SET)
+                 angle, equipment, lens, fps, sound, notes }],      // guion técnico (SET)
   people:     [{ id, kind, name, characterIds, department, role,   // kind: reparto | equipo
                  phone, email, agent, measurements, dates }],
   modules: {
@@ -64,7 +65,7 @@ Todos los datos compartidos llevan además:
 | Dato | Dueño | Los demás |
 | --- | --- | --- |
 | Secuencias, escenas, personajes, localizaciones (y episodios) | TRAMA | Los leen; si aún no existen pueden crearlos como provisionales |
-| Planos (`shots`) | SET | Los leen |
+| Planos (`shots`) y guion técnico | SET | Los leen; ORDEN suma los tiempos como sugerencia |
 | Fichas de personaje | BIBLIA, en `modules.BIBLIA` | Las leen |
 | Escenarios dibujados y plantas | SET, en `modules.SET` | Las leen |
 | Días y orden de rodaje, partes de escena (1/2, 2/2) | ORDEN, en `modules.ORDEN` | Los leen |

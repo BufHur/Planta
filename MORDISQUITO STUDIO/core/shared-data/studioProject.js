@@ -61,7 +61,8 @@ const FIELDS = {
   locations: { name: "", settingTypes: [],
     address: "", kind: "", contact: "", permits: "" }, // kind: "natural" | "estudio"
   shots: { sceneId: null, number: "", description: "", size: "", movement: "", order: 0,
-    setupMinutes: null, shootMinutes: null }, // tiempo estimado de preparación y de rodaje (dueño SET)
+    setupMinutes: null, shootMinutes: null, // tiempo estimado de preparación y de rodaje
+    angle: "", equipment: "", lens: "", fps: "", sound: "", notes: "" }, // guion técnico (dueño SET)
   // Reparto (kind "reparto", con characterIds) y equipo técnico (kind "equipo", con department).
   people: { kind: "", name: "", characterIds: [], department: "", role: "", phone: "", email: "",
     agent: "", measurements: "", dates: "" },

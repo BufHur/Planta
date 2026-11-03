@@ -13,13 +13,13 @@ abrirse sola, y por debajo crea un proyecto sencillo con el mismo formato.
 | Módulo | Qué hace | Estado real | Qué datos posee (OWNERSHIP v2) |
 | --- | --- | --- | --- |
 | **TRAMA** | Escribir guion en formato profesional | Funciona (v0.1.0). Exporta el proyecto v2 desde el botón «Studio» (`src/studioExport.js`) | Secuencias, escenas, personajes, localizaciones, episodios; el guion en `modules.TRAMA` |
-| **SET** | Plantas de cámara por escena, con PDF | La más avanzada (v0.2.0-beta.1, con pruebas). Usa el v2: escenarios con varias escenas, escenas provisionales sin guion | Planos (`shots`); escenarios dibujados y plantas en `modules.SET` |
-| **ORDEN** | Plan de rodaje (días y orden) | Solo carpeta con README | Días y orden de rodaje en `modules.ORDEN` (ya previsto en el contrato; tiene `scenesByLocation` listo) |
-| **CORTE** | Desglose de guion (qué hace falta en cada escena) | Solo carpeta con README | Aún sin definir en el contrato |
+| **SET** | Plantas de cámara por escena y guion técnico (lista de planos), con PDF | La más avanzada (v0.2.0-beta.1, con pruebas). Usa el v2: escenarios con varias escenas, escenas provisionales sin guion | Planos (`shots`); escenarios dibujados y plantas en `modules.SET` |
+| **ORDEN** | Plan de rodaje en tiras, orden del día, desglose por escena y calendario de actores | Funciona, con PDF y el diseño común. Puede empezar sin guion | Días y orden de rodaje y partes de escena en `modules.ORDEN`; reparto y equipo (`people`); dirección, tipo, contacto y permisos de localizaciones |
+| **CORTE** | En espera. El desglose de guion vive de momento dentro de ORDEN | Solo carpeta con README | — |
 | **RACCORD** | Continuidad entre planos y escenas | Solo carpeta con README | Aún sin definir |
 | **MOTOR** | Plan de producción | Solo carpeta con README | Aún sin definir |
 | **FONDO** | Financiación y presupuesto | Solo carpeta con README | Aún sin definir |
-| **ENCUADRE** | Composición visual y paletas | Solo carpeta con README | Aún sin definir |
+| **ENCUADRE** | Composición visual, paletas y, más adelante, storyboard (una imagen por plano; los planos siguen siendo de SET) | Solo carpeta con README | Aún sin definir |
 
 Otras piezas:
 
@@ -37,7 +37,6 @@ Otras piezas:
 TRAMA ──escribe──▶ secuencias · escenas · personajes · localizaciones │
 SET   ──escribe──▶ planos · modules.SET (escenarios y plantas)        │
 ORDEN ──escribe──▶ modules.ORDEN (días, orden de rodaje)              │
-CORTE ──escribe──▶ desglose por escena (por definir)                  │
 RACCORD ─escribe─▶ notas de continuidad por plano/escena (por definir)│
 MOTOR / FONDO ───▶ producción y presupuesto (por definir)             │
                  └───────────────────────────────────────────────────┘
@@ -67,7 +66,11 @@ guion), y el dueño los adopta después; lo que desaparece se marca, no se borra
 3. **Importar guiones** de otras herramientas (.fdx de Final Draft/Celtx, .fountain) para no
    obligar a escribir en TRAMA.
 4. **ORDEN**: pasar escenas y planos de SET al plan de rodaje (`scenesByLocation` ya existe).
-5. **TRAMA**, **CORTE**, **RACCORD**, **MOTOR**, **FONDO**, **ENCUADRE**: solo cuando el uso
+Decisiones del 04-11-2026: el guion técnico es la evolución de la lista de planos de SET
+(campos en `shots`); ORDEN sugiere el tiempo de cada escena sumando los de sus planos; el
+desglose se queda en ORDEN y CORTE pasa a espera.
+
+5. **TRAMA**, **CORTE** (en espera), **RACCORD**, **MOTOR**, **FONDO**, **ENCUADRE**: solo cuando el uso
    real lo pida.
 
 El **lanzador** (`launcher/`) queda congelado como prototipo hasta que dos apps aporten valor
