@@ -1,0 +1,56 @@
+# MORDISQUITO STUDIO — instrucciones para Claude
+
+Plataforma modular de herramientas audiovisuales de El Mordisquito Films.
+Ver `README.md` y `docs/architecture.md` para la estructura completa.
+
+## Un chat por aplicacion
+
+El trabajo se organiza en chats separados. Cada chat se ocupa solo de su ambito
+y no salta a otros modulos salvo que se le pida expresamente.
+
+| Chat | Carpeta de trabajo | Ambito |
+|---|---|---|
+| MORDISQUITO STUDIO (central) | `MORDISQUITO STUDIO/` | `core/`, contrato `core/shared-data/studioProject.js`, flujo de datos entre modulos, arquitectura, `design-system/`, `docs/`, launcher y web |
+| SET | `modules/SET/` | Editor de plantas de camara |
+| TRAMA | `modules/TRAMA/` | Escritura de guion |
+| CORTE, ORDEN, MOTOR, FONDO, ENCUADRE, RACCORD | `modules/<APP>/` | Cada uno en su propio chat cuando se desarrolle |
+
+## Reglas
+
+- Si estas en el chat de un modulo, trabaja solo dentro de ese modulo. Si algo
+  requiere cambiar `core/` o afecta a otro modulo, dilo y propon llevarlo al
+  chat central en lugar de hacerlo tu.
+- Las decisiones que afectan a varios modulos (contrato de datos, escenas,
+  personajes, localizaciones, identidad visual) se toman en el chat central;
+  despues cada chat de modulo las implementa.
+- La ubicacion oficial de cada modulo es `modules/<APP>/`. Las copias fuera de
+  `MORDISQUITO STUDIO/modules/` son legado o respaldo.
+
+## Vocabulario de guion
+
+- **Escena**: todo lo que ocurre en un mismo espacio y un tiempo continuo.
+- **Secuencia**: bloque de unidad dramatica; puede abarcar varias escenas (y
+  varios escenarios) o coincidir con una sola escena.
+- No usar "escena" y "secuencia" como sinonimos ni en la interfaz ni en los datos.
+  SET crea una planta de camara por escena; el escenario es el espacio que
+  comparten varias plantas.
+- Una escena INT/EXT es una sola escena continua, sin corte. Si hay que rodarla en
+  dos sitios o jornadas, se reparte en partes (1/2, 2/2) de la misma escena, nunca
+  en escenas nuevas.
+
+## Diseño común
+
+- Todas las apps usan `design-system/` (`tokens.css` y `components.css`, importados,
+  no copiados). La referencia visual es SET: cabecera de tres zonas (marca ·
+  contexto · acciones), panel izquierdo con pestañas, lienzo, panel «Propiedades»,
+  un único botón principal rojo para exportar, y PDF con cabecera y pie comunes.
+  Ver `design-system/README.md`.
+- Si una app necesita un elemento común que no existe, se propone en el chat
+  central; no se inventa dentro del módulo.
+
+## Datos comunes
+
+- El contrato es `core/shared-data/studioProject.js` (ver su README). Antes de
+  guardar un dato aparte en `modules.<APP>`, comprobar si ya tiene sitio en el
+  contrato (escenas, localizaciones, reparto y equipo en `people`, datos de la obra
+  en `work`).

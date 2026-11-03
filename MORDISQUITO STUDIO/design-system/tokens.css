@@ -1,0 +1,49 @@
+/*
+  Tokens comunes de MORDISQUITO STUDIO. Referencia: SET.
+  Cada app importa este archivo (y components.css) en lugar de copiar los valores:
+    import "../../../design-system/tokens.css";
+  Las tipografías se cargan con @fontsource en cada app (ver design-system/typography).
+*/
+:root {
+  /* Color */
+  --papel: #f3efe8;          /* fondo */
+  --papel-claro: #faf8f3;    /* menús, tarjetas, texto sobre rojo */
+  --papel-hondo: #eae4db;    /* zonas hundidas */
+  --tinta: #111111;          /* texto */
+  --mordisco: #8b2e23;       /* rojo de marca: acción principal, selección, acentos */
+  --mordisco-hondo: #74251c; /* rojo al pasar el ratón */
+  --mordisco-suave: #f1e1dd; /* fondo de lo seleccionado */
+  --piedra: #6f6f6f;         /* texto apagado */
+  --piedra-suave: rgba(111, 111, 111, 0.25);
+  --linea: rgba(17, 17, 17, 0.13);
+  --linea-fina: rgba(17, 17, 17, 0.075);
+  --control: rgba(17, 17, 17, 0.035); /* fondo de campos y botones al pasar */
+  --aviso: #fff8e8;
+  --aviso-borde: #c58d42;
+
+  /* Tipografía */
+  --fuente-titulos: "Cormorant Garamond", Georgia, serif;
+  --fuente-interfaz: "Manrope", Arial, sans-serif;
+  --texto-xs: 10.5px;   /* rótulos en mayúsculas */
+  --texto-s: 12px;      /* botones secundarios, estados */
+  --texto-m: 13px;      /* interfaz */
+  --texto-l: 14px;      /* nombre de lo que se edita */
+  --titulo-s: 18px;     /* estados vacíos */
+  --titulo-m: 24px;
+  --titulo-marca: 30px; /* nombre de la app */
+  --rotulo-espaciado: 0.12em; /* mayúsculas espaciadas: «OBJETOS 01» */
+
+  /* Medidas */
+  --cabecera-alto: 76px;
+  --barra-alto: 54px;
+  --control-alto: 34px;
+  --boton-principal-alto: 36px;
+
+  color: var(--tinta);
+  background: var(--papel);
+  font-family: var(--fuente-interfaz);
+  font-size: var(--texto-m);
+  font-synthesis: none;
+}
+
+/* Impresión y PDF: solo tinta, piedra y mordisco; todo debe leerse en blanco y negro. */

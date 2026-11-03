@@ -1,4 +1,3 @@
 # colors
 
-Colores comunes de MORDISQUITO STUDIO.
-
+Ver `../README.md`. Valores en `../tokens.css`.

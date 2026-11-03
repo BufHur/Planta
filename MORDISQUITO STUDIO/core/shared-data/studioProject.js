@@ -13,9 +13,9 @@ export const STUDIO_SCHEMA = "mordisquito-studio-project";
 export const STUDIO_SCHEMA_VERSION = 2;
 export const LEGACY_SCHEMA_V1 = "mordisquito-studio-project-v1";
 
-export const COLLECTIONS = ["episodes", "sequences", "scenes", "characters", "locations", "shots"];
+export const COLLECTIONS = ["episodes", "sequences", "scenes", "characters", "locations", "shots", "people"];
 // Orden de importación: primero lo que otros datos referencian.
-const IMPORT_ORDER = ["episodes", "sequences", "characters", "locations", "scenes", "shots"];
+const IMPORT_ORDER = ["episodes", "sequences", "characters", "locations", "scenes", "shots", "people"];
 
 // Dueño de cada colección compartida. Solo el dueño la define; los demás la leen y, si el
 // dato aún no existe, pueden crearlo como provisional (p. ej. SET usada sin guion). Cuando
@@ -29,24 +29,46 @@ export const OWNERSHIP = {
   characters: "TRAMA",
   locations: "TRAMA",
   shots: "SET",
+  people: "ORDEN", // reparto y equipo técnico; pasará a la futura app de producción
 };
 
-const PREFIX = { project: "prj", episodes: "epi", sequences: "seq", scenes: "scn", characters: "chr", locations: "loc", shots: "sht" };
+// Campos sueltos que un módulo puede escribir aunque el dato sea de otro dueño.
+// - FIELD_OWNERSHIP: el campo es de ese módulo (la dirección de una localización es de ORDEN
+//   aunque la localización sea de TRAMA).
+// - FILLABLE: el campo es del dueño, pero mientras esté vacío cualquier módulo puede
+//   rellenarlo (TRAMA aún no calcula páginas ni día de ficción; cuando lo haga, manda ella).
+export const FIELD_OWNERSHIP = {
+  locations: { address: "ORDEN", kind: "ORDEN", contact: "ORDEN", permits: "ORDEN" },
+};
+export const FILLABLE = {
+  scenes: ["storyDay", "pageEighths", "pageRange"],
+};
+
+const PREFIX = { project: "prj", episodes: "epi", sequences: "seq", scenes: "scn", characters: "chr", locations: "loc", shots: "sht", people: "ppl" };
 
 // Campos que describe cada colección (además de id, origin, provisional y status) y cómo
 // apuntan a otras colecciones: las referencias llegan como `ref` del módulo y se guardan como id.
 const FIELDS = {
   episodes: { number: "", title: "", order: 0 },
   sequences: { episodeId: null, number: "", title: "", order: 0 },
-  scenes: { sequenceId: null, letter: "", heading: "", locationId: null, intExt: "", timeOfDay: "", characterIds: [], summary: "", order: 0 },
+  scenes: { sequenceId: null, letter: "", heading: "", locationId: null, intExt: "", timeOfDay: "", characterIds: [], summary: "", order: 0,
+    storyDay: "",        // día de ficción: «1», «2»… (dueño TRAMA)
+    pageEighths: null,   // extensión en octavos de página: 10 = 1 2/8 (dueño TRAMA)
+    pageRange: "" },     // páginas del guion: «3-4» (dueño TRAMA)
   characters: { name: "", aliases: [] },
-  locations: { name: "", settingTypes: [] },
-  shots: { sceneId: null, number: "", description: "", size: "", movement: "", order: 0 },
+  locations: { name: "", settingTypes: [],
+    address: "", kind: "", contact: "", permits: "" }, // kind: "natural" | "estudio"
+  shots: { sceneId: null, number: "", description: "", size: "", movement: "", order: 0,
+    setupMinutes: null, shootMinutes: null }, // tiempo estimado de preparación y de rodaje (dueño SET)
+  // Reparto (kind "reparto", con characterIds) y equipo técnico (kind "equipo", con department).
+  people: { kind: "", name: "", characterIds: [], department: "", role: "", phone: "", email: "",
+    agent: "", measurements: "", dates: "" },
 };
 const LINKS = {
   sequences: { episodeRef: ["episodeId", "episodes"] },
   scenes: { sequenceRef: ["sequenceId", "sequences"], locationRef: ["locationId", "locations"], characterRefs: ["characterIds", "characters"] },
   shots: { sceneRef: ["sceneId", "scenes"] },
+  people: { characterRefs: ["characterIds", "characters"] },
 };
 
 export function createId(kind) {
@@ -69,13 +91,14 @@ export function createStudioProject({ title = "", createdBy = null } = {}) {
     createdAt: stamp,
     updatedAt: stamp,
     createdBy,
-    work: { title: text(title), production: "", direction: "" },
+    work: { title: text(title), production: "", direction: "", logo: "" }, // logo: imagen (data URL) de la productora
     episodes: [],
     sequences: [],
     scenes: [],
     characters: [],
     locations: [],
     shots: [],
+    people: [],
     modules: {},
   };
 }
@@ -208,7 +231,11 @@ export function importModuleData(project, module, incoming = {}) {
       refs[kind][ref] = current.id;
       const mine = current.origin?.module === module;
       if (!owner && !(current.provisional && mine)) {
-        if (!mine) report.ignored.push({ kind, id: current.id });
+        const fields = foreignFields(kind, module, current, resolved);
+        if (Object.keys(fields).length) {
+          list[index] = { ...current, ...fields };
+          report.updated.push({ kind, id: current.id });
+        } else if (!mine) report.ignored.push({ kind, id: current.id });
         return;
       }
       const adopted = owner && current.provisional && !raw.provisional;
@@ -231,6 +258,15 @@ export function importModuleData(project, module, incoming = {}) {
   if (incoming.data !== undefined) next.modules[module] = incoming.data;
   next.updatedAt = now();
   return { project: next, refs, report };
+}
+
+// Lo que un módulo que no es dueño puede escribir en un dato ajeno (ver FIELD_OWNERSHIP y FILLABLE).
+function foreignFields(kind, module, current, incoming) {
+  const empty = (value) => value === null || value === undefined || text(value) === "";
+  return Object.fromEntries(Object.keys(FIELDS[kind])
+    .filter((key) => incoming[key] !== undefined)
+    .filter((key) => FIELD_OWNERSHIP[kind]?.[key] === module || (FILLABLE[kind]?.includes(key) && empty(current[key])))
+    .map((key) => [key, incoming[key]]));
 }
 
 function pickFields(kind, entity) {

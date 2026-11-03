@@ -5,7 +5,7 @@ import { normalizeStudioProject } from "../core/shared-data/studioProject.js";
 const APPS = [
   { id: "TRAMA", name: "TRAMA", what: "Guion", url: "../modules/TRAMA/dist/app.html" },
   { id: "SET", name: "SET", what: "Plantas de cámara", url: "../modules/SET/dist/app.html" },
-  { id: "ORDEN", name: "ORDEN", what: "Plan de rodaje", url: null },
+  { id: "ORDEN", name: "ORDEN", what: "Plan de rodaje", url: "../modules/ORDEN/dist/app.html" },
   { id: "CORTE", name: "CORTE", what: "Desglose", url: null },
   { id: "RACCORD", name: "RACCORD", what: "Continuidad", url: null },
   { id: "MOTOR", name: "MOTOR", what: "Plan de producción", url: null },

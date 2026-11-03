@@ -1,4 +1,3 @@
 # typography
 
-Tipografias y reglas de texto compartidas.
-
+Ver `../README.md`. Valores en `../tokens.css`.

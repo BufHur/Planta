@@ -1,4 +1,3 @@
 # icons
 
-Iconos compartidos del sistema visual.
-
+Ver `../README.md`. Valores en `../tokens.css`.

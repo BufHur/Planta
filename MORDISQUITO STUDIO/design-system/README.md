@@ -1,6 +1,82 @@
-# design-system
+# design-system — diseño común de MORDISQUITO STUDIO
 
-Base visual comun de MORDISQUITO STUDIO.
+**Norma:** todas las apps comparten este diseño. La referencia es SET. Si una app necesita un
+elemento común que no existe aquí, se propone en el chat central; no se inventa en el módulo.
 
-Aqui viven colores, tipografias, iconos y componentes reutilizables.
+## Archivos
 
+- `tokens.css`: colores, tipografías, tamaños y medidas (variables CSS).
+- `components.css`: cabecera, botones, paneles, pestañas, campos, estados vacíos y avisos
+  (clases con prefijo `ms-`).
+- `icons/mordisquito-slashes-red.png`: el «mordisco» de la marca.
+
+Cada app los importa desde aquí, sin copiarlos:
+
+```js
+import "../../../design-system/tokens.css";
+import "../../../design-system/components.css";
+```
+
+## Color (`colors/`)
+
+| Token | Uso |
+| --- | --- |
+| `--papel` / `--papel-claro` / `--papel-hondo` | Fondo / menús y tarjetas / zonas hundidas |
+| `--tinta` | Texto |
+| `--mordisco` (#8b2e23) | Rojo de marca: botón principal, selección, acentos |
+| `--piedra` | Texto apagado |
+| `--linea` / `--linea-fina` | Bordes |
+| `--control` | Fondo de campos y botones al pasar |
+
+Modo oscuro: **no** de momento (decisión pendiente; SET no lo tiene).
+
+## Tipografía (`typography/`)
+
+- Títulos: **Cormorant Garamond** (400, 400 cursiva, 500, 600). Nombre de la app, estados
+  vacíos y ayudas en cursiva.
+- Interfaz: **Manrope** (400, 500, 600), la que usa SET. Se cargan con `@fontsource`,
+  solo el subconjunto latino en woff2 (ver `modules/SET/src/fonts.css`).
+- Rótulos en mayúsculas espaciadas: `.ms-rotulo` («OBJETOS 01»).
+
+## Estructura de pantalla (`components/`)
+
+```text
+┌ .ms-cabecera ────────────────────────────────────────────────────────────┐
+│ MARCA                    │ CONTEXTO                     │ ACCIONES        │
+│ SET + mordisco           │ Escenario 1                  │ secundarios     │
+│ EDITOR DE PLANTAS …      │ En este navegador · 11:36    │ [Exportar PDF]  │
+│ por El Mordisquito Films │ Guardar copia · ↶ ↷          │ (uno solo, rojo)│
+├──────────────┬───────────┴──────────────────────────────┬───────────────┤
+│ Panel izq.   │ Lienzo central                           │ PROPIEDADES   │
+│ pestañas,    │                                          │ «Ningún …     │
+│ buscador,    │                                          │ seleccionado» │
+│ ayudas en    │                                          │               │
+│ cursiva      │                                          │               │
+└──────────────┴──────────────────────────────────────────┴───────────────┘
+```
+
+## Logos (`icons/`)
+
+Cada app: su nombre en Cormorant Garamond 600, mayúsculas, espaciado 0,105em, seguido del
+mordisco rojo inclinado 3°. Debajo, «EDITOR DE …» (o lo que haga la app) y
+«por El Mordisquito Films». Mismo esquema para TRAMA, ORDEN, etc.
+
+## PDF
+
+Todos los PDF llevan:
+
+- **Cabecera**: título de la obra · productora · nombre del documento (p. ej. «Planta de
+  cámara», «Orden del día»). Logo de la productora si existe (`work.logo`).
+- **Pie**: dirección · fecha · página «n / N».
+- Solo tinta, grises y el rojo de marca; todo debe leerse impreso en blanco y negro.
+- Tipografías: las mismas que en pantalla.
+
+Los datos de la obra salen siempre de `work` en el proyecto común.
+
+## Estado de adopción
+
+| App | Estado |
+| --- | --- |
+| SET | Es la referencia; aún tiene sus valores en `src/styles.css` (pendiente importar tokens) |
+| ORDEN | Usa Montserrat y nombres en inglés (`--paper`, `--red`): pendiente pasar a tokens y Manrope |
+| TRAMA | Pendiente |

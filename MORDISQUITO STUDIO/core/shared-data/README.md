@@ -29,14 +29,18 @@ SET, ORDEN…) es una puerta a ese proyecto:
   schema: "mordisquito-studio-project",
   schemaVersion: 2,
   id: "prj_…", createdAt, updatedAt, createdBy,
-  work: { title, production, direction },
+  work: { title, production, direction, logo },                  // logo: imagen de la productora
   episodes:   [{ id, number, title, order }],                     // opcional (series)
   sequences:  [{ id, episodeId, number: "3", title: "El robo", order }],
   scenes:     [{ id, sequenceId, letter: "B", heading, locationId, intExt, timeOfDay,
-                 characterIds, summary, order }],
+                 characterIds, summary, order,
+                 storyDay, pageEighths, pageRange }],              // día de ficción, octavos (10 = 1 2/8), «3-4»
   characters: [{ id, name, aliases }],
-  locations:  [{ id, name, settingTypes }],
-  shots:      [{ id, sceneId, number, description, size, movement, order }],
+  locations:  [{ id, name, settingTypes, address, kind, contact, permits }], // kind: natural | estudio
+  shots:      [{ id, sceneId, number, description, size, movement, order,
+                 setupMinutes, shootMinutes }],                    // tiempo estimado (SET)
+  people:     [{ id, kind, name, characterIds, department, role,   // kind: reparto | equipo
+                 phone, email, agent, measurements, dates }],
   modules: {
     TRAMA:  { screenplay },          // guion
     BIBLIA: { … },                   // fichas de personaje
@@ -63,9 +67,19 @@ Todos los datos compartidos llevan además:
 | Planos (`shots`) | SET | Los leen |
 | Fichas de personaje | BIBLIA, en `modules.BIBLIA` | Las leen |
 | Escenarios dibujados y plantas | SET, en `modules.SET` | Las leen |
-| Días y orden de rodaje | ORDEN, en `modules.ORDEN` | Los leen |
+| Días y orden de rodaje, partes de escena (1/2, 2/2) | ORDEN, en `modules.ORDEN` | Los leen |
+| Reparto y equipo técnico (`people`) | ORDEN (hasta que exista la app de producción) | Los leen |
+| Dirección, tipo (Loc./Est.), contacto y permisos de cada localización | ORDEN (campo a campo) | Los leen |
+| Día de ficción, octavos y páginas de cada escena | TRAMA | Mientras estén vacíos, cualquiera puede rellenarlos |
+| Tiempo estimado de cada plano | SET (en `shots`) | ORDEN suma por escena |
+| Datos de la obra y logo de la productora (`work`) | Cualquiera | Todas los usan en cabeceras y PDF |
 
-La tabla está en `OWNERSHIP` (`studioProject.js`).
+La tabla está en `OWNERSHIP`; los campos sueltos, en `FIELD_OWNERSHIP` (el campo es de otro
+módulo) y `FILLABLE` (se puede rellenar si está vacío).
+
+Escenas INT./EXT.: una sola escena continua. Si se rueda en dos sitios o jornadas, ORDEN la
+reparte en partes (1/2, 2/2) dentro de `modules.ORDEN`; nunca se crean escenas nuevas.
+
 
 ## Importar y reimportar: `importModuleData(project, module, incoming)`
 

@@ -123,3 +123,50 @@ test("un proyecto v2 se normaliza conservando ids y apartados", () => {
   assert.deepEqual(reopened.scenes.map((item) => item.id), project.scenes.map((item) => item.id));
   assert.deepEqual(reopened.modules.ORDEN, { days: [] });
 });
+
+test("ORDEN escribe la dirección de una localización de TRAMA, pero no su nombre", () => {
+  const { project } = importModuleData(createStudioProject(), "TRAMA", tramaScript());
+  const { project: next, report } = importModuleData(project, "ORDEN", {
+    locations: [{ ref: "x", name: "Banco", address: "Calle Mayor 1", kind: "natural" }],
+  });
+  const banco = next.locations.find((location) => location.name === "Banco");
+  assert.equal(banco.address, "Calle Mayor 1");
+  assert.equal(banco.kind, "natural");
+  assert.equal(banco.provisional, false);
+  assert.equal(report.updated.length, 1);
+});
+
+test("páginas y día de ficción: cualquiera los rellena si están vacíos; luego manda TRAMA", () => {
+  const { project } = importModuleData(createStudioProject(), "TRAMA", tramaScript());
+  const sceneRef = (letter, sequence) => ({ ref: `o-${sequence}${letter}`, sequenceRef: sequence, letter });
+  let { project: next } = importModuleData(project, "ORDEN", {
+    sequences: [{ ref: "seq-1", number: "3" }],
+    scenes: [{ ...sceneRef("A", "seq-1"), storyDay: "1", pageEighths: 10, intExt: "EXT." }],
+  });
+  let scene = next.scenes.find((item) => item.letter === "A" && item.intExt === "INT.");
+  assert.equal(scene.storyDay, "1");
+  assert.equal(scene.pageEighths, 10);
+  ({ project: next } = importModuleData(next, "ORDEN", {
+    sequences: [{ ref: "seq-1", number: "3" }],
+    scenes: [{ ...sceneRef("A", "seq-1"), storyDay: "2" }],
+  }));
+  assert.equal(next.scenes.find((item) => item.id === scene.id).storyDay, "1");
+  ({ project: next } = importModuleData(next, "TRAMA", tramaScript({
+    scenes: tramaScript().scenes.map((item) => (item.ref === "b1" ? { ...item, storyDay: "3" } : item)),
+  })));
+  assert.equal(next.scenes.find((item) => item.id === scene.id).storyDay, "3");
+});
+
+test("reparto y equipo viven en people, enlazados a los personajes", () => {
+  const { project } = importModuleData(createStudioProject(), "TRAMA", tramaScript());
+  const { project: next } = importModuleData(project, "ORDEN", {
+    characters: [{ ref: "lucia", name: "Lucía" }],
+    people: [
+      { ref: "a1", kind: "reparto", name: "Ana Ruiz", characterRefs: ["lucia"], phone: "600000000" },
+      { ref: "e1", kind: "equipo", name: "Leo", department: "Fotografía", role: "Foquista" },
+    ],
+  });
+  const lucia = next.characters.find((character) => character.name === "Lucía");
+  assert.deepEqual(next.people.find((person) => person.name === "Ana Ruiz").characterIds, [lucia.id]);
+  assert.equal(next.people.find((person) => person.name === "Leo").provisional, false);
+});
