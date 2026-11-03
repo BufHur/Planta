@@ -551,3 +551,28 @@ export function lightWarnings(project, plan, day) {
 
 // Todos los avisos de una jornada: los suyos y los de luz.
 export const allDayWarnings = (project, plan, day) => [...dayWarnings(plan, day), ...lightWarnings(project, plan, day)];
+
+// Ordena las escenas de una jornada de un clic; las barras (comida, traslado, nota) se quedan en
+// su posición y las escenas se reparten en los huecos que quedan.
+// - "location": agrupa por localización (en el orden en que aparece cada una) para no ir y volver.
+// - "light": amanecer, día, atardecer y noche; dentro de cada una, por localización.
+const LIGHT_ORDER = (timeOfDay) => (isDawn(timeOfDay) ? 0 : isDusk(timeOfDay) ? 2 : isNight(timeOfDay) ? 3 : 1);
+
+export function sortDayScenes(project, plan, dayId, mode) {
+  return {
+    ...plan,
+    days: plan.days.map((day) => {
+      if (day.id !== dayId) return day;
+      const scenes = day.items.filter((item) => item.type === "scene");
+      const locationOf = (item) => sceneInfo(project, item.sceneId).location || "";
+      const firstSeen = [...new Set(scenes.map(locationOf))];
+      const key = (item) => [mode === "light" ? LIGHT_ORDER(sceneInfo(project, item.sceneId).timeOfDay) : 0, firstSeen.indexOf(locationOf(item))];
+      const sorted = scenes.map((item, index) => ({ item, index })).sort((a, b) => {
+        const [x, y] = [key(a.item), key(b.item)];
+        return x[0] - y[0] || x[1] - y[1] || a.index - b.index;
+      }).map((entry) => entry.item);
+      let next = 0;
+      return { ...day, items: day.items.map((item) => (item.type === "scene" ? sorted[next++] : item)) };
+    }),
+  };
+}

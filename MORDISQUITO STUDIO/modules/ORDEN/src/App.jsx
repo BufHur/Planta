@@ -3,7 +3,7 @@ import { createStudioProject, normalizeStudioProject, setModuleData } from "../.
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
-  numberedCast, parseEighths, shortIntExt, allDayWarnings, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
+  numberedCast, parseEighths, shortIntExt, allDayWarnings, sortDayScenes, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
 } from "./plan.js";
 import { exportPlanPdf } from "./pdf.js";
 import { exportScheduleListPdf } from "./scheduleListPdf.js";
@@ -493,6 +493,8 @@ function Inspector({ project, plan, selected, onSelect, onChange, onChangeProjec
       <button onClick={() => onChange(addBreak(plan, day.id, "rest"))} title="Día sin rodaje después de esta jornada">+ Descanso</button>
       <button onClick={() => onChange(addBreak(plan, day.id, "travel"))} title="Día de viaje después de esta jornada">+ Viaje</button>
       <button onClick={() => onChange(addBreak(plan, day.id, "rehearsal"))} title="Día de ensayo después de esta jornada">+ Ensayo</button>
+      <button onClick={() => onChange(sortDayScenes(project, plan, day.id, "location"))} disabled={day.sceneIds.length < 2} title="Agrupa las escenas por localización para no ir y volver; las barras se quedan en su sitio">Ordenar por localización</button>
+      <button onClick={() => onChange(sortDayScenes(project, plan, day.id, "light"))} disabled={day.sceneIds.length < 2} title="Amanecer, día, atardecer y noche; dentro de cada una, por localización">Ordenar por luz</button>
       <button onClick={() => onChange(autoDates(plan))} disabled={!plan.days.some((item) => item.date)} title="Pone fechas seguidas a todas las jornadas a partir de la primera que tenga fecha, contando descansos y viajes">Fechas seguidas</button>
       <label className="muted" title="Para «Fechas seguidas»; se cambia también en Producción"><input type="checkbox" checked={plan.schedule.skipWeekends} onChange={(event) => onChange(updateSchedule(plan, { skipWeekends: event.target.checked }))} /> sin fines de semana</label>
       <button onClick={() => { onChange(removeDay(plan, day.id)); onClear(); }} title="Sus escenas vuelven a «Sin jornada»">Borrar jornada</button>

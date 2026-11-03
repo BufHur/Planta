@@ -161,3 +161,20 @@ test("aviso de luz para exteriores según amanecer y anochecer", async () => {
   plan = updateDay(plan, dayId, { start: "08:00" });
   assert.match(lightWarnings(project, plan, plan.days[0])[0], /EXT noche\) 15:00–16:00: aún es de día/);
 });
+
+test("ordenar una jornada por localización o por luz sin mover las barras", async () => {
+  const { sortDayScenes, addBanner } = await import("./plan.js");
+  const project = {
+    sequences: [], characters: [], locations: [{ id: "L1", name: "CASA" }, { id: "L2", name: "CALLE" }],
+    scenes: [
+      { id: "a", locationId: "L1", timeOfDay: "NOCHE", characterIds: [] },
+      { id: "b", locationId: "L2", timeOfDay: "DÍA", characterIds: [] },
+      { id: "c", locationId: "L1", timeOfDay: "DÍA", characterIds: [] },
+    ],
+  };
+  let plan = { ...emptyPlan(), days: [createDay({ sceneIds: ["a", "b", "c"] })] };
+  plan = addBanner(plan, plan.days[0].id, "meal", 1).plan;
+  const order = (next) => next.days[0].items.map((item) => item.sceneId ?? item.type);
+  assert.deepEqual(order(sortDayScenes(project, plan, plan.days[0].id, "location")), ["a", "meal", "c", "b"]);
+  assert.deepEqual(order(sortDayScenes(project, plan, plan.days[0].id, "light")), ["c", "meal", "b", "a"]);
+});
