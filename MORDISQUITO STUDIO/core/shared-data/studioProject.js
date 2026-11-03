@@ -36,7 +36,9 @@ export const OWNERSHIP = {
 // - FIELD_OWNERSHIP: el campo es de ese módulo (la dirección de una localización es de ORDEN
 //   aunque la localización sea de TRAMA).
 // - FILLABLE: el campo es del dueño, pero mientras esté vacío cualquier módulo puede
-//   rellenarlo (TRAMA aún no calcula páginas ni día de ficción; cuando lo haga, manda ella).
+//   rellenarlo, y quien lo rellenó puede seguir corrigiéndolo o vaciarlo (queda anotado en
+//   `filledBy`). Cuando el dueño lo manda, lo pisa y la anotación desaparece. (TRAMA aún no
+//   calcula páginas ni día de ficción; cuando lo haga, manda ella.)
 export const FIELD_OWNERSHIP = {
   locations: { address: "ORDEN", kind: "ORDEN", contact: "ORDEN", permits: "ORDEN" },
 };
@@ -115,6 +117,7 @@ function normalizeEntity(kind, entity) {
     origin: entity?.origin?.module ? { module: entity.origin.module, ref: String(entity.origin.ref ?? "") } : null,
     provisional: Boolean(entity?.provisional),
     status: entity?.status === "missing" ? "missing" : "active",
+    ...(entity?.filledBy && Object.keys(entity.filledBy).length ? { filledBy: { ...entity.filledBy } } : {}),
   };
 }
 
@@ -233,13 +236,17 @@ export function importModuleData(project, module, incoming = {}) {
       if (!owner && !(current.provisional && mine)) {
         const fields = foreignFields(kind, module, current, resolved);
         if (Object.keys(fields).length) {
-          list[index] = { ...current, ...fields };
+          const filled = Object.keys(fields).filter((key) => FILLABLE[kind]?.includes(key));
+          const filledBy = { ...current.filledBy, ...Object.fromEntries(filled.map((key) => [key, module])) };
+          list[index] = withFilledBy({ ...current, ...fields }, filledBy);
           report.updated.push({ kind, id: current.id });
         } else if (!mine) report.ignored.push({ kind, id: current.id });
         return;
       }
       const adopted = owner && current.provisional && !raw.provisional;
-      const updated = normalizeEntity(kind, { ...current, ...pickFields(kind, resolved), id: current.id, origin: ref ? { module, ref } : current.origin, provisional: owner ? Boolean(raw.provisional) : current.provisional, status: "active" });
+      const sent = pickFields(kind, resolved);
+      const filledBy = owner ? Object.fromEntries(Object.entries(current.filledBy ?? {}).filter(([key]) => !(key in sent))) : current.filledBy;
+      const updated = normalizeEntity(kind, { ...current, ...sent, filledBy, id: current.id, origin: ref ? { module, ref } : current.origin, provisional: owner ? Boolean(raw.provisional) : current.provisional, status: "active" });
       if (current.status === "missing") report.restored.push({ kind, id: current.id });
       if (adopted) report.adopted.push({ kind, id: current.id });
       report.updated.push({ kind, id: current.id });
@@ -265,8 +272,14 @@ function foreignFields(kind, module, current, incoming) {
   const empty = (value) => value === null || value === undefined || text(value) === "";
   return Object.fromEntries(Object.keys(FIELDS[kind])
     .filter((key) => incoming[key] !== undefined)
-    .filter((key) => FIELD_OWNERSHIP[kind]?.[key] === module || (FILLABLE[kind]?.includes(key) && empty(current[key])))
+    .filter((key) => FIELD_OWNERSHIP[kind]?.[key] === module
+      || (FILLABLE[kind]?.includes(key) && (empty(current[key]) || current.filledBy?.[key] === module)))
     .map((key) => [key, incoming[key]]));
+}
+
+function withFilledBy(entity, filledBy) {
+  const { filledBy: _old, ...rest } = entity;
+  return filledBy && Object.keys(filledBy).length ? { ...rest, filledBy } : rest;
 }
 
 function pickFields(kind, entity) {

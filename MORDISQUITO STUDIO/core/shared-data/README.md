@@ -70,7 +70,7 @@ Todos los datos compartidos llevan además:
 | Días y orden de rodaje, partes de escena (1/2, 2/2) | ORDEN, en `modules.ORDEN` | Los leen |
 | Reparto y equipo técnico (`people`) | ORDEN (hasta que exista la app de producción) | Los leen |
 | Dirección, tipo (Loc./Est.), contacto y permisos de cada localización | ORDEN (campo a campo) | Los leen |
-| Día de ficción, octavos y páginas de cada escena | TRAMA | Mientras estén vacíos, cualquiera puede rellenarlos |
+| Día de ficción, octavos y páginas de cada escena | TRAMA | Si están vacíos, cualquiera puede rellenarlos; quien los rellenó puede corregirlos o vaciarlos (`filledBy`) hasta que TRAMA los mande |
 | Tiempo estimado de cada plano | SET (en `shots`) | ORDEN suma por escena |
 | Datos de la obra y logo de la productora (`work`) | Cualquiera | Todas los usan en cabeceras y PDF |
 

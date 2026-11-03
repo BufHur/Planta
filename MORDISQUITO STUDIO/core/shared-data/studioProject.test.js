@@ -150,11 +150,19 @@ test("páginas y día de ficción: cualquiera los rellena si están vacíos; lue
     sequences: [{ ref: "seq-1", number: "3" }],
     scenes: [{ ...sceneRef("A", "seq-1"), storyDay: "2" }],
   }));
-  assert.equal(next.scenes.find((item) => item.id === scene.id).storyDay, "1");
+  assert.equal(next.scenes.find((item) => item.id === scene.id).storyDay, "2", "quien lo rellenó puede corregirlo");
+  assert.deepEqual(next.scenes.find((item) => item.id === scene.id).filledBy, { storyDay: "ORDEN", pageEighths: "ORDEN" });
+  ({ project: next } = importModuleData(next, "SET", {
+    sequences: [{ ref: "seq-1", number: "3" }],
+    scenes: [{ ref: "s", sequenceRef: "seq-1", letter: "A", storyDay: "9" }],
+  }));
+  assert.equal(next.scenes.find((item) => item.id === scene.id).storyDay, "2", "otro módulo no lo pisa");
   ({ project: next } = importModuleData(next, "TRAMA", tramaScript({
     scenes: tramaScript().scenes.map((item) => (item.ref === "b1" ? { ...item, storyDay: "3" } : item)),
   })));
-  assert.equal(next.scenes.find((item) => item.id === scene.id).storyDay, "3");
+  const final = next.scenes.find((item) => item.id === scene.id);
+  assert.equal(final.storyDay, "3");
+  assert.deepEqual(final.filledBy, { pageEighths: "ORDEN" }, "el dueño pisa y borra la anotación");
 });
 
 test("reparto y equipo viven en people, enlazados a los personajes", () => {
