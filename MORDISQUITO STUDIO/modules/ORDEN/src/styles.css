@@ -12,11 +12,12 @@
   --ui: "Montserrat", Arial, sans-serif;
   --serif: "Cormorant Garamond", Georgia, serif;
 
-  /* Tiras: interior/exterior por día/noche */
-  --int-day: #fffefa;
-  --ext-day: #f6eccb;
-  --int-night: #dfe3ea;
-  --ext-night: #cfd8cf;
+  /* Tiras: los mismos tonos que TONES en plan.js (de claro a oscuro, legibles en gris) */
+  --int-day: #ffffff;
+  --ext-day: #f2d75c;
+  --twilight: #eba15e;
+  --int-night: #7690c4;
+  --ext-night: #54805c;
 }
 
 * { box-sizing: border-box; }
@@ -85,6 +86,7 @@ input { font: inherit; border: 1px solid var(--line); background: var(--white); 
 .strip:hover { outline: 1px solid var(--ink); outline-offset: -1px; }
 .strip.selected { outline: 2px solid var(--red); outline-offset: -2px; }
 .tone-ext-day { background: var(--ext-day); }
+.tone-twilight { background: var(--twilight); }
 .tone-int-night { background: var(--int-night); }
 .tone-ext-night { background: var(--ext-night); }
 .tone-missing { background: var(--red-soft); color: var(--red); }
@@ -146,3 +148,15 @@ input { font: inherit; border: 1px solid var(--line); background: var(--white); 
 .strip:hover .empty { opacity: 1; }
 .cell-editor { position: absolute; top: calc(var(--row) * 4 + 4px); left: 2px; z-index: 5; width: 200px; font: 13px var(--sans, sans-serif); padding: 6px 8px; border: 2px solid var(--red); border-radius: 4px; background: var(--white); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); cursor: text; }
 select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidden; }
+
+/* Tiempo, avisos y descansos */
+.cell-editor { top: calc(var(--row) * 5 + 4px); }
+.warn-text { color: var(--red); font-weight: 600; margin-right: 10px; }
+.warn-dot { position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
+.endbar.warn { box-shadow: inset 0 -4px 0 var(--red); }
+.inspector .hours { width: 52px; }
+.breakbar { width: 26px; flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 6px 0; background: repeating-linear-gradient(45deg, var(--paper-soft), var(--paper-soft) 6px, var(--line-soft) 6px, var(--line-soft) 12px); border-right: 1px solid var(--line); color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: 0.08em; }
+.breakbar span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; flex: 1; text-align: left; }
+.breakbar.travel { color: var(--ink); }
+.breakbar .x { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 0; }
+

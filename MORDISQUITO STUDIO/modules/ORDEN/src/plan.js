@@ -11,7 +11,12 @@ export const PLAN_VERSION = 2;
 // `scenes` guarda lo que ORDEN añade a cada escena mientras no esté en el contrato común
 // (p. ej. la duración en octavos de página: 10 = «1 2/8»).
 export function emptyPlan() {
-  return { version: PLAN_VERSION, days: [], scenes: {}, production: emptyProduction() };
+  return { version: PLAN_VERSION, days: [], scenes: {}, production: emptyProduction(), schedule: emptySchedule() };
+}
+
+// Ajustes del calendario: saltar sábados y domingos al poner fechas y horas de una jornada.
+export function emptySchedule() {
+  return { skipWeekends: false, dayHours: 10 };
 }
 
 // Datos fijos del rodaje para la orden del día. `cast` (actor de cada personaje) y `addresses`
@@ -30,7 +35,7 @@ export function emptyCall() {
 }
 
 export function createDay(fields = {}) {
-  return { id: createId("day"), date: "", notes: "", sceneIds: [], ...fields };
+  return { id: createId("day"), date: "", notes: "", sceneIds: [], breaksAfter: [], ...fields };
 }
 
 // Completa lo que falte y quita escenas repetidas (una escena solo se rueda en una jornada).
@@ -47,6 +52,7 @@ export function normalizePlan(input) {
     days,
     scenes: { ...(input?.scenes ?? {}) },
     production: { ...emptyProduction(), ...(input?.production ?? {}) },
+    schedule: { ...emptySchedule(), ...(input?.schedule ?? {}) },
   };
 }
 
@@ -146,12 +152,25 @@ export function sceneInfo(project, sceneId) {
   };
 }
 
-const isNight = (timeOfDay) => /noche|night|anochecer|atardecer/i.test(timeOfDay ?? "");
+const isNight = (timeOfDay) => /noche|night/i.test(timeOfDay ?? "");
+const isTwilight = (timeOfDay) => /atardecer|anochecer|amanecer|ocaso|alba/i.test(timeOfDay ?? "");
 const isExterior = (intExt) => /ext/i.test(intExt ?? "") && !/^int\.?$/i.test(intExt ?? "");
 
-// Tono de tira clásico: interior/exterior por día/noche.
+// Colores de tira del código clásico (blanco, amarillo, azul, verde) más uno para amanecer y
+// atardecer. Van de claro a oscuro con saltos de gris parecidos (gris = 0,299 R + 0,587 G + 0,114 B:
+// 255, 209, 175, 142, 111) para que se distingan también impresos en blanco y negro.
+export const TONES = [
+  { key: "int-day", label: "INT · DÍA", rgb: [255, 255, 255] },
+  { key: "ext-day", label: "EXT · DÍA", rgb: [242, 215, 92] },
+  { key: "twilight", label: "AMANECER / ATARDECER", rgb: [235, 161, 94] },
+  { key: "int-night", label: "INT · NOCHE", rgb: [118, 144, 196] },
+  { key: "ext-night", label: "EXT · NOCHE", rgb: [84, 128, 92] },
+];
+
+// Tono de tira: interior/exterior por día/noche; amanecer y atardecer aparte.
 export function stripTone(info) {
   if (info.missing) return "missing";
+  if (isTwilight(info.timeOfDay)) return "twilight";
   return `${isExterior(info.intExt) ? "ext" : "int"}-${isNight(info.timeOfDay) ? "night" : "day"}`;
 }
 
@@ -244,3 +263,98 @@ export function scenesInPlanOrder(project, plan) {
 
 // Abreviatura para la tira: INT, EXT, I/E (empieza dentro) o E/I (empieza fuera).
 export const shortIntExt = (value = "") => (/int/i.test(value) && /ext/i.test(value) ? (/^\s*ext/i.test(value) ? "E/I" : "I/E") : value.replace(/\.$/, "").slice(0, 3));
+
+// Tiempo estimado de rodaje de una escena, en minutos. Acepta «90», «1:30», «1h30», «1h», «45m».
+export function parseDuration(value) {
+  const raw = String(value ?? "").trim().toLowerCase();
+  if (!raw) return 0;
+  const match = raw.match(/^(?:(\d+)\s*[h:])?\s*(\d+)?\s*(?:m|min)?$/);
+  if (!match || (!match[1] && !match[2])) return 0;
+  return match[1] !== undefined ? Number(match[1]) * 60 + Number(match[2] ?? 0) : Number(match[2]);
+}
+
+export function formatDuration(minutes) {
+  if (!minutes) return "";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours ? `${hours}h${rest ? String(rest).padStart(2, "0") : ""}` : `${rest}m`;
+}
+
+export const sceneMinutes = (plan, sceneId) => plan.scenes[sceneId]?.minutes ?? 0;
+
+export function setSceneMinutes(plan, sceneId, minutes) {
+  return { ...plan, scenes: { ...plan.scenes, [sceneId]: { ...plan.scenes[sceneId], minutes } } };
+}
+
+export const dayMinutes = (plan, day) => day.sceneIds.reduce((sum, id) => sum + sceneMinutes(plan, id), 0);
+
+export function updateSchedule(plan, fields) {
+  return { ...plan, schedule: { ...emptySchedule(), ...plan.schedule, ...fields } };
+}
+
+// Días sin rodaje tras una jornada: descanso o viaje. No cuentan como jornada ni cambian la numeración.
+export const BREAK_KINDS = { rest: "Descanso", travel: "Viaje" };
+
+export function addBreak(plan, dayId, kind) {
+  return { ...plan, days: plan.days.map((day) => (day.id === dayId ? { ...day, breaksAfter: [...(day.breaksAfter ?? []), { kind, note: "" }] } : day)) };
+}
+
+export function removeBreak(plan, dayId, index) {
+  return { ...plan, days: plan.days.map((day) => (day.id === dayId ? { ...day, breaksAfter: day.breaksAfter.filter((_, at) => at !== index) } : day)) };
+}
+
+const toDate = (value) => new Date(`${value}T12:00:00`);
+const toValue = (date) => date.toISOString().slice(0, 10);
+
+// Fecha siguiente, saltando fines de semana si se pide.
+function nextDate(date, skipWeekends) {
+  const next = new Date(date);
+  do next.setDate(next.getDate() + 1); while (skipWeekends && [0, 6].includes(next.getDay()));
+  return next;
+}
+
+// Rellena las fechas desde la primera jornada con fecha: cada jornada siguiente es el día
+// siguiente, contando sus descansos y viajes y, si se pide, saltando sábados y domingos.
+// Devuelve también la fecha de cada descanso/viaje, en `breakDates[dayId]`.
+export function autoDates(plan) {
+  const start = plan.days.findIndex((day) => day.date);
+  if (start < 0) return plan;
+  const skip = plan.schedule?.skipWeekends;
+  let current = toDate(plan.days[start].date);
+  const days = plan.days.map((day, index) => {
+    if (index < start) return day;
+    if (index > start) current = nextDate(current, skip);
+    const dated = { ...day, date: toValue(current) };
+    (day.breaksAfter ?? []).forEach(() => { current = nextDate(current, skip); });
+    return dated;
+  });
+  return { ...plan, days };
+}
+
+// Fechas de los descansos/viajes de una jornada, según la fecha de la jornada.
+export function breakDates(plan, day) {
+  if (!day.date) return (day.breaksAfter ?? []).map(() => "");
+  let current = toDate(day.date);
+  return (day.breaksAfter ?? []).map(() => { current = nextDate(current, plan.schedule?.skipWeekends); return toValue(current); });
+}
+
+// Lo que falta en una escena para planificarla bien.
+export function sceneWarnings(project, plan, sceneId) {
+  const info = sceneInfo(project, sceneId);
+  if (info.missing) return ["ya no está en el guion"];
+  return [
+    !scenePages(plan, sceneId) && "sin páginas",
+    !info.location && "sin localización",
+    !info.characters.length && "sin personajes",
+  ].filter(Boolean);
+}
+
+export function dayWarnings(plan, day) {
+  const hours = plan.schedule?.dayHours ?? 10;
+  const minutes = dayMinutes(plan, day);
+  return [
+    !day.date && "sin fecha",
+    !day.sceneIds.length && "sin escenas",
+    minutes > hours * 60 && `${formatDuration(minutes)}: pasa de ${hours} h`,
+  ].filter(Boolean);
+}

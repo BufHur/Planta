@@ -77,3 +77,26 @@ test("abreviatura de interior/exterior", async () => {
   const { shortIntExt } = await import("./plan.js");
   assert.deepEqual(["INT.", "EXT", "INT/EXT", "INT./EXT.", "EXT./INT.", "EXT/INT"].map(shortIntExt), ["INT", "EXT", "I/E", "I/E", "E/I", "E/I"]);
 });
+
+test("tiempos, descansos y fechas automáticas", async () => {
+  const { parseDuration, formatDuration, addBreak, autoDates, breakDates, updateSchedule, dayWarnings, setSceneMinutes } = await import("./plan.js");
+  assert.deepEqual(["90", "1:30", "1h30", "1h", "45m", "", "x"].map(parseDuration), [90, 90, 90, 60, 45, 0, 0]);
+  assert.deepEqual([90, 60, 45, 0].map(formatDuration), ["1h30", "1h", "45m", ""]);
+  let plan = { ...emptyPlan(), days: [createDay({ date: "2026-11-06" }), createDay(), createDay()] };
+  plan = addBreak(plan, plan.days[1].id, "rest");
+  let dated = autoDates(plan);
+  assert.deepEqual(dated.days.map((day) => day.date), ["2026-11-06", "2026-11-07", "2026-11-09"]);
+  assert.deepEqual(breakDates(dated, dated.days[1]), ["2026-11-08"]);
+  dated = autoDates(updateSchedule(plan, { skipWeekends: true }));
+  assert.deepEqual(dated.days.map((day) => day.date), ["2026-11-06", "2026-11-09", "2026-11-11"]);
+  const long = setSceneMinutes({ ...plan, days: [createDay({ sceneIds: ["s1"] })] }, "s1", 11 * 60);
+  assert.deepEqual(dayWarnings(long, long.days[0]), ["sin fecha", "11h: pasa de 10 h"]);
+});
+
+test("colores de tira distinguibles en gris", async () => {
+  const { TONES } = await import("./plan.js");
+  assert.equal(stripTone({ intExt: "EXT", timeOfDay: "ATARDECER" }), "twilight");
+  assert.equal(stripTone({ intExt: "INT", timeOfDay: "AMANECER" }), "twilight");
+  const greys = TONES.map(({ rgb: [r, g, b] }) => 0.299 * r + 0.587 * g + 0.114 * b);
+  greys.slice(1).forEach((grey, index) => assert.ok(greys[index] - grey >= 30, `${TONES[index + 1].key} demasiado parecido en gris`));
+});

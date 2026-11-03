@@ -3,7 +3,7 @@ import { createStudioProject, normalizeStudioProject, setModuleData } from "../.
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
-  numberedCast, parseEighths, shortIntExt, proposeByLocation, removeDay, scenePages, sceneInfo, setScenePages, stripTone, unscheduledIds, updateDay,
+  numberedCast, parseEighths, shortIntExt, BREAK_KINDS, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, scenePages, sceneInfo, setScenePages, stripTone, unscheduledIds, updateDay,
 } from "./plan.js";
 import { exportPlanPdf } from "./pdf.js";
 import { exportCallSheetPdf } from "./callsheetPdf.js";
@@ -276,15 +276,29 @@ function Inspector({ project, plan, selected, onChange, onChangeProject, onClear
   }
   const index = plan.days.findIndex((item) => selected?.kind === "day" && item.id === selected.id);
   const day = plan.days[index];
-  if (!day) return <div className="inspector hint">{HINT}</div>;
+  if (!day) {
+    const incomplete = project.scenes.filter((scene) => scene.status !== "missing" && sceneWarnings(project, plan, scene.id).length).length;
+    const undated = plan.days.filter((item) => !item.date).length;
+    const summary = [
+      incomplete && `${incomplete} ${incomplete > 1 ? "escenas incompletas" : "escena incompleta"}`,
+      undated && `${undated} ${undated > 1 ? "jornadas" : "jornada"} sin fecha`,
+    ].filter(Boolean);
+    return <div className="inspector hint">{summary.length > 0 && <span className="warn-text">⚠ {summary.join(" · ")}</span>}{HINT}</div>;
+  }
   return (
     <div className="inspector">
       <strong>Jornada {index + 1}</strong>
       <input type="date" value={day.date} onChange={(event) => onChange(updateDay(plan, day.id, { date: event.target.value }))} />
-      <span className="muted">{day.sceneIds.length} esc. · {formatEighths(dayPages(plan, day)) || "0"} págs. · {dayLocations(project, day).join(" / ") || "sin localización"}</span>
+      <span className="muted">{day.sceneIds.length} esc. · {formatEighths(dayPages(plan, day)) || "0"} págs. · {formatDuration(dayMinutes(plan, day)) || "sin tiempo"} · {dayLocations(project, day).join(" / ") || "sin localización"}</span>
+      {dayWarnings(plan, day).length > 0 && <span className="warn-text">⚠ {dayWarnings(plan, day).join(" · ")}</span>}
       <input className="notes" placeholder="Notas de la jornada" value={day.notes} onChange={(event) => onChange(updateDay(plan, day.id, { notes: event.target.value }))} />
       <button disabled={index === 0} onClick={() => onChange(moveDay(plan, day.id, -1))} title="Antes">←</button>
       <button disabled={index === plan.days.length - 1} onClick={() => onChange(moveDay(plan, day.id, 1))} title="Después">→</button>
+      <button onClick={() => onChange(addBreak(plan, day.id, "rest"))} title="Día sin rodaje después de esta jornada">+ Descanso</button>
+      <button onClick={() => onChange(addBreak(plan, day.id, "travel"))} title="Día de viaje después de esta jornada">+ Viaje</button>
+      <button onClick={() => onChange(autoDates(plan))} disabled={!plan.days.some((item) => item.date)} title="Pone fechas seguidas a todas las jornadas a partir de la primera que tenga fecha, contando descansos y viajes">Fechas seguidas</button>
+      <label className="muted"><input type="checkbox" checked={plan.schedule.skipWeekends} onChange={(event) => onChange(updateSchedule(plan, { skipWeekends: event.target.checked }))} /> sin fines de semana</label>
+      <label className="muted">Horas/jornada <input className="hours" type="number" min="1" max="24" value={plan.schedule.dayHours} onChange={(event) => onChange(updateSchedule(plan, { dayHours: Number(event.target.value) || 10 }))} /></label>
       <button onClick={() => { onChange(removeDay(plan, day.id)); onClear(); }} title="Sus escenas vuelven a «Sin jornada»">Borrar jornada</button>
       <button onClick={onClear}>Cerrar</button>
     </div>
@@ -315,7 +329,8 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
       onSelect={() => onSelect({ kind: "scene", id })} onDrop={drop(dayId, index)}
       onToggle={canEditScene(project, id) ? (characterId) => onChangeProject(toggleCharacter(project, id, characterId)) : null}
       edit={canEditScene(project, id) ? (fields) => onChangeProject(updateScene(project, id, fields)) : null}
-      onPages={(pages) => onChange(setScenePages(plan, id, pages))} project={project} />
+      onPages={(pages) => onChange(setScenePages(plan, id, pages))} project={project}
+      minutes={sceneMinutes(plan, id)} onMinutes={(minutes) => onChange(setSceneMinutes(plan, id, minutes))} warnings={sceneWarnings(project, plan, id)} />
   );
 
   return (
@@ -325,6 +340,7 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
         <div className="cell">Int/Ext</div>
         <div className="cell">Día/Noche</div>
         <div className="cell">Págs.</div>
+        <div className="cell" title="Tiempo estimado de rodaje">Tiempo</div>
         <div className="set">Localización · sinopsis</div>
         {cast.map(({ character, number }) => (
           <div key={character.id} className="cell name">
@@ -336,10 +352,17 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
         {plan.days.map((day, index) => (
           <React.Fragment key={day.id}>
             {day.sceneIds.map((id, at) => strip(id, day.id, at))}
-            <div className={`endbar ${selected?.kind === "day" && selected.id === day.id ? "selected" : ""}`}
+            <div className={`endbar ${selected?.kind === "day" && selected.id === day.id ? "selected" : ""} ${dayWarnings(plan, day).length ? "warn" : ""}`}
+              title={dayWarnings(plan, day).join(" · ") || undefined}
               onClick={() => onSelect({ kind: "day", id: day.id })} onDragOver={allowDrop} onDrop={drop(day.id, Infinity)}>
-              <span>Fin de jornada {index + 1}{day.date ? ` · ${formatDay(day.date)}` : ""} · {formatEighths(dayPages(plan, day)) || "0"} págs.</span>
+              <span>Fin de jornada {index + 1}{day.date ? ` · ${formatDay(day.date)}` : ""} · {formatEighths(dayPages(plan, day)) || "0"} págs.{dayMinutes(plan, day) ? ` · ${formatDuration(dayMinutes(plan, day))}` : ""}</span>
             </div>
+            {day.breaksAfter.map((item, at) => (
+              <div key={at} className={`breakbar ${item.kind}`}>
+                <span>{BREAK_KINDS[item.kind]}{breakDates(plan, day)[at] ? ` · ${formatDay(breakDates(plan, day)[at])}` : ""}</span>
+                <button className="x" title="Quitar" onClick={() => onChange(removeBreak(plan, day.id, at))}>×</button>
+              </div>
+            ))}
           </React.Fragment>
         ))}
         <div className="poolbar" onDragOver={allowDrop} onDrop={drop(null)}>
@@ -384,7 +407,7 @@ function CellChoice({ value, options, onCommit, onClose }) {
 }
 
 // `edit` llega solo en escenas creadas en ORDEN; las páginas se editan siempre.
-function StripColumn({ info, pages, cast, selected, onSelect, onDrop, onToggle, edit, onPages, project }) {
+function StripColumn({ info, pages, cast, selected, onSelect, onDrop, onToggle, edit, onPages, project, minutes, onMinutes, warnings }) {
   const present = new Set(info.characters.map((character) => character.id));
   const [editing, setEditing] = useState(null); // "code" | "pages" | "location"
   const open = (field) => (event) => { onSelect(); event.stopPropagation(); setEditing(field); };
@@ -393,11 +416,14 @@ function StripColumn({ info, pages, cast, selected, onSelect, onDrop, onToggle, 
     <div className={`strip tone-${stripTone(info)} ${selected ? "selected" : ""}`} draggable={!editing}
       onDragStart={(event) => event.dataTransfer.setData("text/scene", info.id)}
       onDragOver={allowDrop} onDrop={onDrop} onClick={onSelect}
-      title={[info.code, info.heading, info.summary].filter(Boolean).join(" — ")}>
+      title={[info.code, info.heading, info.summary, warnings.length && `Falta: ${warnings.join(", ")}`].filter(Boolean).join(" — ")}>
+      {warnings.length > 0 && <span className="warn-dot" />}
       <div className={`cell code ${edit ? "toggle" : ""}`} title={edit ? "Cambiar número (p. ej. 3B)" : undefined} onClick={edit && open("code")}>{info.code}</div>
       <div className={`cell ${edit ? "toggle" : ""}`} title={edit ? "Interior / exterior" : undefined} onClick={edit && open("intExt")}>{shortIntExt(info.intExt)}</div>
       <div className={`cell ${edit ? "toggle" : ""}`} title={edit ? "Día / noche" : undefined} onClick={edit && open("timeOfDay")}>{shortTime(info.timeOfDay)}</div>
       <div className="cell toggle" title="Páginas (1 2/8)" onClick={open("pages")}>{formatEighths(pages) || <span className="empty">+</span>}</div>
+      <div className="cell toggle" title="Tiempo estimado (1h30, 45m)" onClick={open("minutes")}>{formatDuration(minutes) || <span className="empty">+</span>}</div>
+      {editing === "minutes" && <CellEditor value={formatDuration(minutes)} placeholder="1h30" onClose={close} onCommit={(value) => onMinutes(parseDuration(value))} />}
       {editing === "code" && <CellEditor value={info.code === "—" ? "" : info.code} placeholder="3B" onClose={close}
         onCommit={(value) => { const match = value.trim().match(/^(\d+)\s*([a-z]*)$/i); if (match) edit({ number: match[1], letter: match[2] || "A" }); }} />}
       {editing === "intExt" && <CellChoice value={info.intExt} options={INT_EXT} onClose={close} onCommit={(value) => edit({ intExt: value })} />}

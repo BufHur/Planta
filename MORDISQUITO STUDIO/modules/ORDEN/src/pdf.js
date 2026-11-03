@@ -2,15 +2,9 @@
 // rodaje, páginas en octavos y una columna por personaje numerado, como el plan clásico.
 
 import { jsPDF } from "jspdf";
-import { dayLocations, dayPages, formatEighths, numberedCast, shortIntExt, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
+import { TONES as PLAN_TONES, BREAK_KINDS, breakDates, dayMinutes, formatDuration, sceneMinutes, dayLocations, dayPages, formatEighths, numberedCast, shortIntExt, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
 
-const TONES = {
-  "int-day": [255, 254, 250],
-  "ext-day": [246, 236, 203],
-  "int-night": [223, 227, 234],
-  "ext-night": [207, 216, 207],
-  missing: [241, 225, 221],
-};
+const TONES = { ...Object.fromEntries(PLAN_TONES.map((tone) => [tone.key, tone.rgb])), missing: [241, 225, 221] };
 const INK = [17, 17, 17];
 const MUTED = [111, 111, 111];
 const LINE = [212, 203, 192];
@@ -35,6 +29,7 @@ export function exportPlanPdf(project, plan) {
     { key: "intExt", label: "I/E", w: 11 },
     { key: "timeOfDay", label: "D/N", w: 17 },
     { key: "pages", label: "PÁGS.", w: 13 },
+    { key: "minutes", label: "TIEMPO", w: 14 },
   ];
   const setWidth = width - 2 * M - fixed.reduce((sum, col) => sum + col.w, 0) - cast.length * castWidth;
   let y = M;
@@ -72,6 +67,15 @@ export function exportPlanPdf(project, plan) {
     doc.text(legend, M, y);
     y += legend.length * 3.6 + 3;
   }
+  // Leyenda de colores de las tiras
+  let lx = M;
+  doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(...INK);
+  PLAN_TONES.forEach((tone) => {
+    doc.setFillColor(...tone.rgb).setDrawColor(...INK).rect(lx, y - 3, 6, 4, "FD");
+    doc.text(tone.label, lx + 7.5, y);
+    lx += 7.5 + doc.getTextWidth(tone.label) + 6;
+  });
+  y += 4;
   tableHeader();
 
   const sceneRow = (id) => {
@@ -84,7 +88,7 @@ export function exportPlanPdf(project, plan) {
     doc.setFillColor(...TONES[stripTone(info)]).setDrawColor(...LINE).rect(M, y, width - 2 * M, rowHeight, "FD");
     const base = y + 3.8;
     let x = M;
-    const values = { code: info.code, intExt: shortIntExt(info.intExt ?? ""), timeOfDay: info.timeOfDay ?? "", pages: formatEighths(scenePages(plan, id)) };
+    const values = { code: info.code, intExt: shortIntExt(info.intExt ?? ""), timeOfDay: info.timeOfDay ?? "", pages: formatEighths(scenePages(plan, id)), minutes: formatDuration(sceneMinutes(plan, id)) };
     fixed.forEach((col) => {
       doc.setFont("helvetica", col.key === "code" ? "bold" : "normal").setTextColor(...INK);
       doc.text(String(values[col.key]), x + 1.5, base);
@@ -120,8 +124,17 @@ export function exportPlanPdf(project, plan) {
     doc.setFont("helvetica", "bold").setFontSize(7.5).setTextColor(...MUTED);
     const note = day.notes ? `Notas: ${day.notes}` : "";
     doc.text(note, M + 1.5, y + 4, { maxWidth: width - 2 * M - 70 });
-    doc.text(`FIN DE JORNADA ${index + 1} · ${day.sceneIds.length} esc. · ${formatEighths(dayPages(plan, day)) || "0"} págs.`, width - M - 1.5, y + 4, { align: "right" });
+    const time = dayMinutes(plan, day) ? ` · ${formatDuration(dayMinutes(plan, day))}` : "";
+    doc.text(`FIN DE JORNADA ${index + 1} · ${day.sceneIds.length} esc. · ${formatEighths(dayPages(plan, day)) || "0"} págs.${time}`, width - M - 1.5, y + 4, { align: "right" });
     y += 9;
+    const dates = breakDates(plan, day);
+    (day.breaksAfter ?? []).forEach((item, at) => {
+      ensure(8, false);
+      doc.setFillColor(...PAPER).rect(M, y - 2, width - 2 * M, 6, "F");
+      doc.setFont("helvetica", "bold").setFontSize(8).setTextColor(...MUTED);
+      doc.text(`${BREAK_KINDS[item.kind].toUpperCase()}${dates[at] ? `  ·  ${formatDate(dates[at])}` : ""}`, M + 2, y + 2);
+      y += 7;
+    });
   });
 
   const pending = unscheduledIds(project, plan);
