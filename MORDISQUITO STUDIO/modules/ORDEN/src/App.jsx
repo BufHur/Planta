@@ -3,7 +3,7 @@ import { createStudioProject, normalizeStudioProject, setModuleData } from "../.
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
-  numberedCast, parseEighths, shortIntExt, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
+  numberedCast, parseEighths, shortIntExt, allDayWarnings, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
 } from "./plan.js";
 import { exportPlanPdf } from "./pdf.js";
 import { exportScheduleListPdf } from "./scheduleListPdf.js";
@@ -328,7 +328,7 @@ function PlanSidebar({ project, plan, pending, selected, onSelect }) {
           {plan.days.map((day, index) => (
             <li key={day.id} className={selected?.kind === "day" && selected.id === day.id ? "activa" : ""} onClick={() => onSelect({ kind: "day", id: day.id })}>
               <b>Jornada {index + 1}</b> {day.date ? formatDay(day.date) : "sin fecha"}
-              <small className={dayWarnings(plan, day).length ? "warn-text" : ""}>{day.sceneIds.length} esc. · {formatEighths(dayPages(project, plan, day)) || "0"} págs. · {budgetText(plan, day)}</small>
+              <small className={allDayWarnings(project, plan, day).length ? "warn-text" : ""}>{day.sceneIds.length} esc. · {formatEighths(dayPages(project, plan, day)) || "0"} págs. · {budgetText(plan, day)}</small>
             </li>
           ))}
           {!plan.days.length && <p className="ms-ayuda">Crea jornadas con «+ Jornada» o «Una jornada por localización».</p>}
@@ -482,7 +482,7 @@ function Inspector({ project, plan, selected, onSelect, onChange, onChangeProjec
       {day.start && <span className="muted">fin {dayEnd(plan, day)}</span>}
       <span className={dayBudget(plan, day).left < 0 ? "warn-text" : "muted"}>{budgetText(plan, day)}</span>
       <span className="muted">{day.sceneIds.length} esc. · {formatEighths(dayPages(project, plan, day)) || "0"} págs. · {dayLocations(project, day).join(" / ") || "sin localización"}</span>
-      {dayWarnings(plan, day).length > 0 && <span className="warn-text">⚠ {dayWarnings(plan, day).join(" · ")}</span>}
+      {allDayWarnings(project, plan, day).length > 0 && <span className="warn-text">⚠ {allDayWarnings(project, plan, day).join(" · ")}</span>}
       <input className="notes" placeholder="Notas de la jornada" value={day.notes} onChange={(event) => onChange(updateDay(plan, day.id, { notes: event.target.value }))} />
       <button disabled={index === 0} onClick={() => onChange(moveDay(plan, day.id, -1))} title="Antes">←</button>
       <button disabled={index === plan.days.length - 1} onClick={() => onChange(moveDay(plan, day.id, 1))} title="Después">→</button>
@@ -586,8 +586,8 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
         {plan.days.map((day, index) => (
           <React.Fragment key={day.id}>
             {day.items.map((item, at) => (item.type === "scene" ? strip(item.sceneId, day.id, at, item) : banner(item, day.id, at)))}
-            <div className={`endbar ${selected?.kind === "day" && selected.id === day.id ? "selected" : ""} ${dayWarnings(plan, day).length ? "warn" : ""}`}
-              title={dayWarnings(plan, day).join(" · ") || undefined}
+            <div className={`endbar ${selected?.kind === "day" && selected.id === day.id ? "selected" : ""} ${allDayWarnings(project, plan, day).length ? "warn" : ""}`}
+              title={allDayWarnings(project, plan, day).join(" · ") || undefined}
               onClick={() => onSelect({ kind: "day", id: day.id })} onDragOver={allowDrop} onDrop={drop(day.id, Infinity)}>
               <span>Fin de jornada {index + 1}{day.date ? ` · ${formatDay(day.date)}` : ""} · {formatEighths(dayPages(project, plan, day)) || "0"} págs. · {budgetText(plan, day)}{day.start ? ` · ${day.start}–${dayEnd(plan, day)}` : ""}</span>
               <DayGauge budget={dayBudget(plan, day)} />

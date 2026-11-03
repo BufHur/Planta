@@ -143,3 +143,21 @@ test("calendario de actores: E, C, D, T por jornada y totales", async () => {
     assert.ok(row.statuses.filter(Boolean)[0].startsWith("E"));
   });
 });
+
+test("aviso de luz para exteriores según amanecer y anochecer", async () => {
+  const { lightWarnings, updateDay, updateCall, setSceneMinutes } = await import("./plan.js");
+  const project = {
+    scenes: [{ id: "a", intExt: "EXT", timeOfDay: "DÍA", characterIds: [] }, { id: "b", intExt: "EXT", timeOfDay: "NOCHE", characterIds: [] }, { id: "c", intExt: "INT", timeOfDay: "DÍA", characterIds: [] }],
+    sequences: [], locations: [], characters: [],
+  };
+  let plan = { ...emptyPlan(), days: [createDay({ sceneIds: ["c", "a", "b"] })] };
+  plan = setSceneMinutes(setSceneMinutes(setSceneMinutes(plan, "a", 120), "b", 60), "c", 300);
+  const dayId = plan.days[0].id;
+  assert.deepEqual(lightWarnings(project, plan, plan.days[0]), []);
+  plan = updateCall(updateDay(plan, dayId, { start: "12:00" }), dayId, { sunrise: "07:30", sunset: "18:30" });
+  const warnings = lightWarnings(project, plan, plan.days[0]);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /EXT día\) 17:00–19:00: anochece a las 18:30/);
+  plan = updateDay(plan, dayId, { start: "08:00" });
+  assert.match(lightWarnings(project, plan, plan.days[0])[0], /EXT noche\) 15:00–16:00: aún es de día/);
+});

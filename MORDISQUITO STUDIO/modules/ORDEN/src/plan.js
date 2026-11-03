@@ -524,3 +524,30 @@ export function castDayOutOfDays(project, plan) {
     return { character, number, actor: actorOf(project, character.id), statuses, worked, rest, total: worked + rest, window: castWindow(project, plan, character.id) };
   }).filter((row) => row.worked);
 }
+
+// Aviso de luz: con amanecer y anochecer en la orden del día y la jornada con hora de inicio,
+// un exterior de día que acaba después del anochecer (o empieza antes del amanecer) y un
+// exterior de noche que empieza antes del anochecer. Solo avisa: decide la persona.
+export function lightWarnings(project, plan, day) {
+  const sunrise = toMinutes(day.call?.sunrise);
+  const sunset = toMinutes(day.call?.sunset);
+  if (sunrise === null || sunset === null || !day.start) return [];
+  const { times } = daySchedule(plan, day);
+  return day.items.filter((item) => item.type === "scene").flatMap((item) => {
+    const info = sceneInfo(project, item.sceneId);
+    if (!isExterior(info.intExt)) return [];
+    const start = toMinutes(times[item.id]);
+    const end = start + itemMinutes(plan, item);
+    const span = `${toTime(start)}–${toTime(end)}`;
+    if (isNight(info.timeOfDay)) {
+      return start < sunset && end > sunrise ? [`${info.code} (EXT noche) ${span}: aún es de día (anochece a las ${day.call.sunset})`] : [];
+    }
+    if (isDawn(info.timeOfDay) || isDusk(info.timeOfDay)) return [];
+    if (end > sunset) return [`${info.code} (EXT día) ${span}: anochece a las ${day.call.sunset}`];
+    if (start < sunrise) return [`${info.code} (EXT día) ${span}: amanece a las ${day.call.sunrise}`];
+    return [];
+  });
+}
+
+// Todos los avisos de una jornada: los suyos y los de luz.
+export const allDayWarnings = (project, plan, day) => [...dayWarnings(plan, day), ...lightWarnings(project, plan, day)];

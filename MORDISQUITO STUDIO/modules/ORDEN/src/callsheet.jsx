@@ -1,7 +1,7 @@
 import React from "react";
 import { actorOf, crew, setActor } from "./contract.js";
 import { dayExtrasText } from "./desglose.js";
-import { dayEnd, daySchedule, itemPages, castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
+import { lightWarnings, dayEnd, daySchedule, itemPages, castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
 
 // Filas editables (contactos, créditos, citación del equipo…): cada campo es una columna.
 export function RowsEditor({ rows, fields, onChange, addLabel }) {
@@ -85,6 +85,8 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
           {time("sunrise", "Amanecer")}{time("sunset", "Anochecer")}
           <Field label="Previsión meteorológica" wide><input value={call.weather} placeholder="Nubes y claros, 19 °C / 13 °C" onChange={(event) => set({ weather: event.target.value })} /></Field>
         </div>
+        {lightWarnings(project, plan, day).map((warning) => <p key={warning} className="warn-text">⚠ {warning}</p>)}
+        {(!call.sunrise || !call.sunset || !day.start) && <p className="hint">Con amanecer, anochecer y la hora de inicio de la jornada (en el plan), ORDEN avisa de los exteriores que se quedan sin luz.</p>}
       </section>
 
       <section>

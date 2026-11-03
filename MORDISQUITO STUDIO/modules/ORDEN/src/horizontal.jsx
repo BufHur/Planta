@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  ITEM_KINDS, budgetText, dayBudget, dayEnd, dayPages, daySchedule, dayWarnings, formatDuration, formatEighths, itemMinutes,
+  ITEM_KINDS, allDayWarnings, budgetText, dayBudget, dayEnd, dayPages, daySchedule, dayWarnings, formatDuration, formatEighths, itemMinutes,
   itemPages, itemPart, locationKind, moveItem, moveScene, sceneInfo, sceneMinutes, shortIntExt, stripTone,
 } from "./plan.js";
 import { scenePages } from "./contract.js";
@@ -50,7 +50,7 @@ export function ScheduleTable({ project, plan, pending, selected, onSelect, onCh
         </thead>
         {plan.days.map((day, index) => {
           const { times } = daySchedule(plan, day);
-          const warnings = dayWarnings(plan, day);
+          const warnings = allDayWarnings(project, plan, day);
           return (
             <tbody key={day.id}>
               <tr className={`dia ${selected?.kind === "day" && selected.id === day.id ? "selected" : ""}`} onClick={() => onSelect({ kind: "day", id: day.id })}>
