@@ -1,6 +1,7 @@
 import React from "react";
 import { actorOf, setActor, setLocationFields } from "./contract.js";
 import { HoursPicker } from "./widgets.jsx";
+import { dayExtrasText } from "./desglose.js";
 import { dayEnd, updateSchedule, daySchedule, itemPages, castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
 
 // Filas editables (contactos, créditos, citación del equipo…): cada campo es una columna.
@@ -113,6 +114,7 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
   const castNumbers = new Map(numberedCast(project).map(({ character, number }) => [character.id, number]));
   const setCastCall = (characterId, fields) => set({ castCalls: { ...call.castCalls, [characterId]: { ...call.castCalls[characterId], ...fields } } });
   const schedule = daySchedule(plan, day).times;
+  const extrasSuggestion = dayExtrasText(project, plan, day, (id) => sceneInfo(project, id).code);
   const others = plan.days.flatMap((item) => (item.id === day.id ? [] : item.sceneIds));
 
   return (
@@ -195,7 +197,10 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
           </tbody>
         </table>
         {!cast.length && <p className="hint">Ningún personaje en las escenas de esta jornada.</p>}
-        <Field label="Figuración" wide><textarea rows={2} value={call.extras} placeholder="11 hombres, 9 mujeres jóvenes (25-30 años) · citación 12:00" onChange={(event) => set({ extras: event.target.value })} /></Field>
+        <Field label="Figuración" wide>
+          <textarea rows={2} value={call.extras} placeholder={extrasSuggestion || "11 hombres, 9 mujeres jóvenes (25-30 años) · citación 12:00"} onChange={(event) => set({ extras: event.target.value })} />
+        </Field>
+        {extrasSuggestion && !call.extras && <p className="hint">Sugerencia del desglose (en gris): <button className="link" onClick={() => set({ extras: extrasSuggestion })}>Usar el desglose</button> y editarla. Si lo dejas vacío, el PDF usa la del desglose.</p>}
       </section>
 
       <section>

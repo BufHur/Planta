@@ -2,6 +2,7 @@
 
 import { jsPDF } from "jspdf";
 import { drawFrame } from "./pdfFrame.js";
+import { dayExtrasText } from "./desglose.js";
 import { dayEnd, daySchedule, itemPages, castCallRows, dayPages, formatEighths, numberedCast, sceneInfo, scenePages } from "./plan.js";
 
 const INK = [17, 17, 17];
@@ -219,7 +220,8 @@ export function exportCallSheetPdf(project, plan, dayId) {
     String(row.castNumber), { text: row.character.name, bold: true }, row.actor, row.scenes.join(", "), { text: row.status, bold: true },
     row.call.pickup ?? "", row.call.makeup ?? "", row.call.ready ?? "", row.call.end ?? "",
   ]);
-  if (call.extras) castRows.push(["", { text: "FIGURACIÓN", bold: true }, call.extras, "", "", "", "", "", ""]);
+  const extras = call.extras || dayExtrasText(project, plan, day, (id) => sceneInfo(project, id).code).replaceAll("\n", "; ");
+  if (extras) castRows.push(["", { text: "FIGURACIÓN", bold: true }, extras, "", "", "", "", "", ""]);
   if (castRows.length) {
     table([
       { label: "Nº", w: 6 }, { label: "PERSONAJE", w: 20, align: "left" }, { label: "ACTOR / ACTRIZ", w: 24, align: "left" }, { label: "ESC.", w: 14 },

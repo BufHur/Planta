@@ -3,11 +3,12 @@ import { createStudioProject, normalizeStudioProject, setModuleData } from "../.
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
-  numberedCast, parseEighths, shortIntExt, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, hasExtras, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
+  numberedCast, parseEighths, shortIntExt, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
 } from "./plan.js";
 import { exportPlanPdf } from "./pdf.js";
 import { exportScheduleListPdf } from "./scheduleListPdf.js";
 import { ScheduleTable } from "./horizontal.jsx";
+import { extrasCount } from "./desglose.js";
 import { HoursPicker } from "./widgets.jsx";
 import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView, ProductionView } from "./callsheet.jsx";
@@ -217,7 +218,7 @@ function Planner({ project, source, onChange }) {
       )}
       {view === "call" && <main className="area"><CallSheetView project={project} plan={plan} dayId={callDay?.id} onSelectDay={setCallDayId} onChange={change} onChangeProject={changeProject} /></main>}
       {view === "production" && <main className="area"><ProductionView project={project} plan={plan} onChange={change} onChangeProject={changeProject} /></main>}
-      {view === "breakdown" && <main className="area"><BreakdownView project={project} plan={plan} sceneId={breakdownSceneId} onSelectScene={setBreakdownSceneId} onChange={change} /></main>}
+      {view === "breakdown" && <main className="area"><BreakdownView project={project} plan={plan} sceneId={breakdownSceneId} onSelectScene={setBreakdownSceneId} onChange={change} onChangeProject={changeProject} /></main>}
     </div>
   );
 }
@@ -494,7 +495,7 @@ function Stripboard({ project, plan, pending, selected, onSelect, onChange, onCh
         onPages={part ? (pages) => onChange(updateItem(plan, item.id, { eighths: pages || null }))
           : canEditPages(project, id) ? (pages) => onChangeProject(setScenePages(project, id, pages)) : null}
         onMinutes={part ? (minutes) => onChange(updateItem(plan, item.id, { minutes: minutes || null })) : (minutes) => onChange(setSceneMinutes(plan, id, minutes))}
-        project={project} warnings={sceneWarnings(project, plan, id)} extras={hasExtras(plan, id)}
+        project={project} warnings={sceneWarnings(project, plan, id)} extras={extrasCount(plan, id)}
         onLocationKind={(locationId, kind) => onChangeProject(setLocationFields(project, locationId, { kind }))} />
     );
   };
@@ -644,7 +645,7 @@ function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, drag
           {present.has(character.id) ? number : ""}
         </div>
       ))}
-      <div className="cell">{extras ? "X" : ""}</div>
+      <div className="cell" title={extras.present ? `Figuración: ${extras.total || "sí"}` : undefined}>{extras.present ? extras.total || "X" : ""}</div>
       <div className="desc"><span>{info.summary}</span></div>
     </div>
   );

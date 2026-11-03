@@ -3,7 +3,8 @@
 
 import { jsPDF } from "jspdf";
 import { drawFrame } from "./pdfFrame.js";
-import { hasExtras, locationKind, sheetNumber, budgetText, dayEnd, dayHoursOf, ITEM_KINDS, daySchedule, itemMinutes, itemPages, itemPart, TONES as PLAN_TONES, BREAK_KINDS, breakDates, dayMinutes, formatDuration, sceneMinutes, dayLocations, dayPages, formatEighths, numberedCast, shortIntExt, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
+import { extrasCount } from "./desglose.js";
+import { locationKind, sheetNumber, budgetText, dayEnd, dayHoursOf, ITEM_KINDS, daySchedule, itemMinutes, itemPages, itemPart, TONES as PLAN_TONES, BREAK_KINDS, breakDates, dayMinutes, formatDuration, sceneMinutes, dayLocations, dayPages, formatEighths, numberedCast, shortIntExt, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
 
 const TONES = { ...Object.fromEntries(PLAN_TONES.map((tone) => [tone.key, tone.rgb])), missing: [241, 225, 221] };
 const INK = [17, 17, 17];
@@ -117,7 +118,8 @@ export function exportPlanPdf(project, plan) {
       x += castWidth;
     });
     doc.setDrawColor(...LINE).line(x, y, x, y + rowHeight);
-    if (hasExtras(plan, id)) doc.text("X", x + FIG / 2, base, { align: "center" });
+    const extras = extrasCount(plan, id);
+    if (extras.present) doc.text(String(extras.total || "X"), x + FIG / 2, base, { align: "center" });
     y += rowHeight;
   };
 

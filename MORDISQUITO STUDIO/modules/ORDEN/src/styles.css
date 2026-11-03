@@ -271,3 +271,28 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .plan-h .fin.warn td { color: var(--mordisco); }
 .plan-h .sin-jornada td { padding-top: 18px; color: var(--piedra); text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; border-bottom: 1px dashed var(--piedra-suave); }
 .plan-h .sin-jornada small { text-transform: none; letter-spacing: 0; }
+
+/* Hoja de desglose con elementos (como la plantilla «Desglose de guion») */
+.breakdown { flex: 1; min-height: 0; display: grid; grid-template-columns: 290px minmax(0, 1fr); }
+.breakdown .scene-list { width: auto; border-right: 1px solid var(--linea); }
+.hoja { max-width: 1000px; }
+.hoja-cabecera { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--linea); padding-bottom: 8px; }
+.hoja-cabecera h2 { font: 600 var(--titulo-m) var(--fuente-titulos); text-transform: none; letter-spacing: 0; margin: 2px 0 0; }
+.hoja-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.hoja-datos > div { display: grid; gap: 3px; padding: 6px 8px; background: var(--papel-hondo); }
+.hoja-datos .ms-campo input { min-height: 30px; }
+.hoja-descripcion { margin: 0; font: 400 16px/1.4 var(--fuente-titulos); }
+.categorias { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.categoria { background: var(--papel-claro); border: 1px solid var(--linea); padding: 10px 12px; display: grid; gap: 6px; align-content: start; }
+.categoria h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: var(--texto-xs); letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; }
+.categoria h3 i { display: inline-grid; place-items: center; width: 14px; height: 14px; color: #fff; font-style: normal; font-size: 10px; }
+.categoria p { margin: 0; }
+.elemento { display: flex; gap: 4px; align-items: center; }
+.elemento input, .elemento select { min-height: 28px; padding: 0 6px; border: 0; border-bottom: 1px solid var(--piedra-suave); border-radius: 0; background: var(--control); font: inherit; font-size: 12px; }
+.elemento .nombre { flex: 1; min-width: 80px; }
+.elemento .cantidad { width: 58px; }
+.elemento select { max-width: 120px; }
+.categoria .add, .categoria .x { border: 0; background: none; color: var(--piedra); padding: 2px 4px; text-align: left; }
+.categoria .add:hover, .categoria .x:hover { color: var(--mordisco); }
+.link { border: 0; background: none; color: var(--mordisco); padding: 0 4px 0 0; text-decoration: underline; }
+.grid small.warn-text { display: block; }

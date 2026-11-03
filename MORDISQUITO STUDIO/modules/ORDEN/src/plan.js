@@ -329,29 +329,7 @@ export function castCallRows(project, plan, day) {
     .filter((row) => row.scenes.length);
 }
 
-// Hoja de desglose de cada escena: un texto libre por departamento (un elemento por línea).
-// El reparto principal se lee del guion; aquí solo se añade lo que el guion no dice.
-export const BREAKDOWN_CATEGORIES = [
-  { key: "secondary", label: "Secundarios y pequeñas partes" },
-  { key: "extras", label: "Figuración" },
-  { key: "stunts", label: "Especialistas / dobles" },
-  { key: "wardrobe", label: "Vestuario" },
-  { key: "props", label: "Atrezo" },
-  { key: "set", label: "Escenografía / decorado" },
-  { key: "makeup", label: "Maquillaje y peluquería" },
-  { key: "vehicles", label: "Vehículos y animales" },
-  { key: "sfx", label: "Efectos especiales" },
-  { key: "sound", label: "Sonido / música" },
-  { key: "crew", label: "Personal y material técnico" },
-  { key: "production", label: "Varios producción" },
-];
-
-export const sceneBreakdown = (plan, sceneId) => plan.scenes[sceneId]?.breakdown ?? {};
-
-export function updateBreakdown(plan, sceneId, fields) {
-  const current = plan.scenes[sceneId] ?? {};
-  return { ...plan, scenes: { ...plan.scenes, [sceneId]: { ...current, breakdown: { ...current.breakdown, ...fields } } } };
-}
+// La hoja de desglose de cada escena está en desglose.js.
 
 // Escenas en el orden del plan (jornada a jornada) y después las que no tienen jornada. Una
 // escena repartida en partes sale una vez, en la jornada de su primera parte.
@@ -525,5 +503,3 @@ export function locationKind(project, sceneId) {
   return kind === "natural" ? "Loc." : kind === "estudio" ? "Est." : "";
 }
 
-// ¿Lleva figuración la escena? Lo dice su hoja de desglose.
-export const hasExtras = (plan, sceneId) => Boolean(String(sceneBreakdown(plan, sceneId).extras ?? "").trim());
