@@ -512,3 +512,15 @@ export function castWindow(project, plan, characterId) {
   const at = (number) => ({ number, date: plan.days[number - 1]?.date ?? "" });
   return { first: at(days[0]), last: at(days.at(-1)), count: days.length };
 }
+
+// Calendario de actores («day out of days»): por personaje con jornadas, su estado en cada
+// jornada (E, C, D, T o E/T; vacío fuera de su tramo) y los totales: jornadas de trabajo,
+// días de descanso dentro del tramo y días contratados (de la primera a la última).
+export function castDayOutOfDays(project, plan) {
+  return numberedCast(project).map(({ character, number }) => {
+    const statuses = plan.days.map((_, index) => workStatus(project, plan, character.id, index + 1));
+    const worked = statuses.filter((status) => status && status !== "D").length;
+    const rest = statuses.filter((status) => status === "D").length;
+    return { character, number, actor: actorOf(project, character.id), statuses, worked, rest, total: worked + rest, window: castWindow(project, plan, character.id) };
+  }).filter((row) => row.worked);
+}

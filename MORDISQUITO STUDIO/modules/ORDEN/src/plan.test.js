@@ -130,3 +130,16 @@ test("bolsa de horas de la jornada: la comida cuenta dentro y cada jornada tiene
   plan = updateDay(plan, plan.days[0].id, { hours: 12 });
   assert.equal(dayEnd(plan, plan.days[0]), "20:00");
 });
+
+test("calendario de actores: E, C, D, T por jornada y totales", async () => {
+  const { castDayOutOfDays } = await import("./plan.js");
+  const project = sample();
+  const plan = { ...emptyPlan(), days: [createDay({ sceneIds: ["s1"] }), createDay({ sceneIds: ["s2"] }), createDay({ sceneIds: ["s3"] })] };
+  const rows = castDayOutOfDays(project, plan);
+  assert.ok(rows.length > 0);
+  rows.forEach((row) => {
+    assert.equal(row.statuses.length, 3);
+    assert.equal(row.total, row.worked + row.rest);
+    assert.ok(row.statuses.filter(Boolean)[0].startsWith("E"));
+  });
+});

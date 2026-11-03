@@ -7,6 +7,7 @@ import {
 } from "./plan.js";
 import { exportPlanPdf } from "./pdf.js";
 import { exportScheduleListPdf } from "./scheduleListPdf.js";
+import { exportCastCalendarPdf } from "./castCalendarPdf.js";
 import { ScheduleTable } from "./horizontal.jsx";
 import { extrasCount } from "./desglose.js";
 import { HoursPicker } from "./widgets.jsx";
@@ -221,6 +222,7 @@ function Planner({ project, source, onChange }) {
     plan: () => (layout === "horizontal" ? exportScheduleListPdf(project, plan) : exportPlanPdf(project, plan)),
     call: callDay && (() => exportCallSheetPdf(project, plan, callDay.id)),
     breakdown: project.scenes.length > 0 && (() => exportBreakdownPdf(project, plan)),
+    production: plan.days.length > 0 && (() => exportCastCalendarPdf(project, plan)),
   }[view];
 
   return (

@@ -3,7 +3,7 @@ import {
   DEPARTMENTS, actorOf, addPerson, addUsualRoles, castPerson, creditsFromCrew, crew, removePerson, setActor, setLocationFields, updatePerson,
 } from "./contract.js";
 import { HoursPicker } from "./widgets.jsx";
-import { castWindow, numberedCast, updateProduction, updateSchedule } from "./plan.js";
+import { castDayOutOfDays, castWindow, numberedCast, updateProduction, updateSchedule } from "./plan.js";
 import { Field, RowsEditor } from "./callsheet.jsx";
 
 const shortDate = (value) => (value ? new Date(`${value}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : "");
@@ -114,6 +114,12 @@ export function ProductionView({ project, plan, onChange, onChangeProject }) {
       </section>
 
       <section>
+        <h2>Calendario de actores</h2>
+        <CastCalendar project={project} plan={plan} />
+        <p className="hint">E: empieza · C: continúa · D: descansa (está contratado pero no rueda) · T: termina. «Exportar PDF» saca este cuadro.</p>
+      </section>
+
+      <section>
         <h2>Cabecera de la orden del día</h2>
         <RowsEditor rows={production.credits} addLabel="Departamento" onChange={(credits) => set({ credits })}
           fields={[{ key: "department", label: "Departamento (Dirección, Producción, Fotografía…)" }, { key: "names", label: "Nombres", flex: 2 }]} />
@@ -153,6 +159,34 @@ export function ProductionView({ project, plan, onChange, onChangeProject }) {
         ))}
         {!project.locations.length && <p className="hint">Sin localizaciones todavía.</p>}
       </section>
+    </div>
+  );
+}
+
+// Calendario de actores («day out of days»): estado de cada personaje en cada jornada.
+function CastCalendar({ project, plan }) {
+  const rows = castDayOutOfDays(project, plan);
+  if (!plan.days.length || !rows.length) return <p className="hint">Aparece cuando haya jornadas con personajes.</p>;
+  return (
+    <div className="calendario-scroll">
+      <table className="grid calendario">
+        <thead>
+          <tr>
+            <th>Nº</th><th>Personaje</th><th>Actor / actriz</th>
+            {plan.days.map((day, index) => <th key={day.id} title={day.date ? shortDate(day.date) : "sin fecha"}>J{index + 1}<small>{shortDate(day.date)}</small></th>)}
+            <th title="Jornadas de trabajo">Trab.</th><th title="Días de descanso dentro de su tramo">Desc.</th><th title="Días contratados">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.character.id}>
+              <td>{row.number}</td><td><b>{row.character.name}</b></td><td>{row.actor || "—"}</td>
+              {row.statuses.map((status, index) => <td key={index} className={status && status !== "D" ? "estado trabaja" : "estado"}>{status}</td>)}
+              <td><b>{row.worked}</b></td><td>{row.rest}</td><td><b>{row.total}</b></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
