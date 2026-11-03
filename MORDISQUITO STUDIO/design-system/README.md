@@ -78,5 +78,5 @@ Los datos de la obra salen siempre de `work` en el proyecto común.
 | App | Estado |
 | --- | --- |
 | SET | Es la referencia; aún tiene sus valores en `src/styles.css` (pendiente importar tokens) |
-| ORDEN | Pendiente: pasar de Montserrat a Manrope y de sus variables en inglés (`--paper`, `--red`) a los tokens |
+| ORDEN | Adoptado (tokens, componentes `ms-`, Manrope y Cormorant); aún tiene alias en `styles.css` (`--paper`→`--papel`…) que irán desapareciendo. Pendiente: cabecera y pie comunes en los PDF |
 | TRAMA | Pendiente |
