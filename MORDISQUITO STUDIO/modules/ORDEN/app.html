@@ -6,9 +6,20 @@
     <meta name="theme-color" content="#f3efe8" />
     <meta name="description" content="ORDEN, plan de rodaje de El Mordisquito Films." />
     <title>ORDEN — Plan de rodaje</title>
+    <script>
+      // Abierto con doble clic desde el código fuente: lleva a la versión compilada.
+      if (location.protocol === "file:" && !/\/dist\/app\.html$/i.test(location.pathname)) {
+        location.replace("dist/app.html" + location.search);
+      }
+      // Si la app no arranca, que se vea el motivo en lugar de una página en blanco.
+      addEventListener("error", (event) => {
+        const root = document.getElementById("root");
+        if (root && !root.dataset.mounted) root.innerHTML = '<p style="font:14px sans-serif;padding:24px;color:#8b2e23">ORDEN no ha podido arrancar: ' + String(event.message).replace(/</g, "&lt;") + "</p>";
+      });
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p style="font:14px sans-serif;padding:24px;color:#6f6f6f">Cargando ORDEN…</p></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

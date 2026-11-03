@@ -72,3 +72,8 @@ test("desglose por escena sin perder las páginas", async () => {
   assert.deepEqual(sceneBreakdown(plan, "s1"), { props: "Pistola", wardrobe: "Abrigo" });
   assert.deepEqual(sceneBreakdown(plan, "s2"), {});
 });
+
+test("abreviatura de interior/exterior", async () => {
+  const { shortIntExt } = await import("./plan.js");
+  assert.deepEqual(["INT.", "EXT", "INT/EXT", "INT./EXT.", "EXT./INT.", "EXT/INT"].map(shortIntExt), ["INT", "EXT", "I/E", "I/E", "E/I", "E/I"]);
+});

@@ -7,7 +7,7 @@
 import { canEdit, createEntity, nameKey } from "../../../core/shared-data/studioProject.js";
 import { MODULE } from "./plan.js";
 
-export const INT_EXT = ["INT", "EXT", "INT/EXT"];
+export const INT_EXT = ["INT", "EXT", "INT/EXT", "EXT/INT"];
 export const TIMES_OF_DAY = ["DÍA", "NOCHE", "ATARDECER", "AMANECER"];
 
 const provisional = (kind, fields) => createEntity(kind, fields, { module: MODULE, provisional: true });
@@ -109,4 +109,14 @@ export function sceneForm(project, scene) {
     characters: scene.characterIds.map((id) => project.characters.find((item) => item.id === id)?.name).filter(Boolean).join(", "),
     summary: scene.summary,
   };
+}
+
+// Mete o saca un personaje de una escena (casilla de la tira).
+export function toggleCharacter(project, sceneId, characterId) {
+  const current = project.scenes.find((scene) => scene.id === sceneId);
+  if (!canEdit("scenes", current, MODULE)) return project;
+  const characterIds = current.characterIds.includes(characterId)
+    ? current.characterIds.filter((id) => id !== characterId)
+    : [...current.characterIds, characterId];
+  return prune({ ...project, scenes: project.scenes.map((scene) => (scene.id === sceneId ? { ...scene, characterIds } : scene)) });
 }

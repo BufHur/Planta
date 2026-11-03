@@ -33,3 +33,18 @@ test("las escenas del guion no se tocan", () => {
   assert.equal(updateScene(project, "s1", { summary: "x" }), project);
   assert.equal(removeScene(project, "s1"), project);
 });
+
+test("casilla de personaje: meter y sacar", async () => {
+  const { toggleCharacter } = await import("./scenes.js");
+  let project = createStudioProject();
+  let a, b;
+  ({ project, sceneId: a } = addScene(project, { characters: "Ana, Luis" }));
+  ({ project, sceneId: b } = addScene(project, {}));
+  const luis = project.characters.find((item) => item.name === "LUIS").id;
+  project = toggleCharacter(project, b, luis);
+  assert.equal(project.scenes[1].characterIds.length, 1);
+  project = toggleCharacter(project, a, luis);
+  assert.ok(project.characters.some((item) => item.id === luis));
+  project = toggleCharacter(project, b, luis);
+  assert.ok(!project.characters.some((item) => item.id === luis));
+});

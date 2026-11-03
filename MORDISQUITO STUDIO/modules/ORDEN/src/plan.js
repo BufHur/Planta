@@ -241,3 +241,6 @@ export function scenesInPlanOrder(project, plan) {
     ...unscheduledIds(project, plan).map((id) => ({ id, dayNumber: 0 })),
   ];
 }
+
+// Abreviatura para la tira: INT, EXT, I/E (empieza dentro) o E/I (empieza fuera).
+export const shortIntExt = (value = "") => (/int/i.test(value) && /ext/i.test(value) ? (/^\s*ext/i.test(value) ? "E/I" : "I/E") : value.replace(/\.$/, "").slice(0, 3));

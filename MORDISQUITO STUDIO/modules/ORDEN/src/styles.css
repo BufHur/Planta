@@ -137,3 +137,12 @@ input { font: inherit; border: 1px solid var(--line); background: var(--white); 
 .scene-editor .num { width: 48px; }
 .scene-editor .letter { width: 36px; text-transform: uppercase; }
 .scene-editor .wide { flex: 1; min-width: 200px; }
+.strip .cell.toggle { cursor: pointer; }
+.strip .cell.toggle:hover { background: rgba(139, 46, 35, 0.12); }
+.strip { position: relative; }
+.strip .set.toggle { cursor: pointer; }
+.strip .set.toggle:hover { background: rgba(139, 46, 35, 0.08); }
+.strip .empty { color: var(--muted); font-weight: 400; opacity: 0; }
+.strip:hover .empty { opacity: 1; }
+.cell-editor { position: absolute; top: calc(var(--row) * 4 + 4px); left: 2px; z-index: 5; width: 200px; font: 13px var(--sans, sans-serif); padding: 6px 8px; border: 2px solid var(--red); border-radius: 4px; background: var(--white); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); cursor: text; }
+select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidden; }

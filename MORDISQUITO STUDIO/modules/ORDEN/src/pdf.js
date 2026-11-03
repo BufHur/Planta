@@ -2,7 +2,7 @@
 // rodaje, páginas en octavos y una columna por personaje numerado, como el plan clásico.
 
 import { jsPDF } from "jspdf";
-import { dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
+import { dayLocations, dayPages, formatEighths, numberedCast, shortIntExt, sceneInfo, scenePages, stripTone, unscheduledIds } from "./plan.js";
 
 const TONES = {
   "int-day": [255, 254, 250],
@@ -84,7 +84,7 @@ export function exportPlanPdf(project, plan) {
     doc.setFillColor(...TONES[stripTone(info)]).setDrawColor(...LINE).rect(M, y, width - 2 * M, rowHeight, "FD");
     const base = y + 3.8;
     let x = M;
-    const values = { code: info.code, intExt: info.intExt ?? "", timeOfDay: info.timeOfDay ?? "", pages: formatEighths(scenePages(plan, id)) };
+    const values = { code: info.code, intExt: shortIntExt(info.intExt ?? ""), timeOfDay: info.timeOfDay ?? "", pages: formatEighths(scenePages(plan, id)) };
     fixed.forEach((col) => {
       doc.setFont("helvetica", col.key === "code" ? "bold" : "normal").setTextColor(...INK);
       doc.text(String(values[col.key]), x + 1.5, base);
