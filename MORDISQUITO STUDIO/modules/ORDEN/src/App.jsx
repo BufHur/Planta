@@ -11,7 +11,8 @@ import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView, ProductionView } from "./callsheet.jsx";
 import { BreakdownView } from "./breakdown.jsx";
 import { exportBreakdownPdf } from "./breakdownPdf.js";
-import { canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
+import { actorOf, canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
+import mordisco from "../../../design-system/icons/mordisquito-slashes-red.png";
 import { INT_EXT, TIMES_OF_DAY, addScene, canEditScene, removeScene, sceneForm, toggleCharacter, updateScene } from "./scenes.js";
 
 const store = createProjectStore();
@@ -70,13 +71,13 @@ function Welcome({ projects, error, onPick, onFile, onCreate }) {
   const [title, setTitle] = useState("");
   return (
     <main className="welcome">
-      <p className="eyebrow">MORDISQUITO STUDIO</p>
-      <h1>ORDEN</h1>
+      <p className="ms-rotulo">MORDISQUITO STUDIO</p>
+      <Brand />
       <p className="lede">Plan de rodaje, orden del día y desglose. Empieza desde cero o a partir del guion escrito en TRAMA.</p>
       {error && <p className="error">{error}</p>}
       <form className="new-project" onSubmit={(event) => { event.preventDefault(); onCreate(title.trim()); }}>
         <input placeholder="Título de la película" value={title} onChange={(event) => setTitle(event.target.value)} />
-        <button className="primary" type="submit">Nuevo plan de rodaje</button>
+        <button className="ms-boton-principal" type="submit">Nuevo plan de rodaje</button>
       </form>
       {projects.length > 0 && (
         <section>
@@ -108,7 +109,7 @@ function Planner({ project, source, onChange }) {
   const [breakdownSceneId, setBreakdownSceneId] = useState(null);
   const [selected, setSelected] = useState(null); // { kind: "scene" | "day", id }
   const [callDayId, setCallDayId] = useState(null);
-  const [saved, setSaved] = useState("guardado");
+  const [saved, setSaved] = useState(clock());
   const dirty = useRef(false);
   const sharedDirty = useRef(false);
 
@@ -138,7 +139,7 @@ function Planner({ project, source, onChange }) {
     if (!dirty.current || source !== "store") return;
     const timer = setTimeout(() => {
       const saving = sharedDirty.current ? store.getProject(project.id).then((stored) => store.saveProject(mergeOwn(stored, project))) : store.saveModuleData(project.id, MODULE, plan);
-      saving.then(() => { sharedDirty.current = false; setSaved("guardado"); }).catch(() => setSaved("error al guardar"));
+      saving.then(() => { sharedDirty.current = false; setSaved(clock()); }).catch(() => setSaved("error al guardar"));
     }, 500);
     return () => clearTimeout(timer);
   }, [project, plan, source]);
@@ -161,47 +162,128 @@ function Planner({ project, source, onChange }) {
 
   const pending = unscheduledIds(project, plan);
   const callDay = plan.days.find((day) => day.id === callDayId) ?? plan.days[0];
+  // Un solo botón principal por pantalla: exportar el PDF de lo que se está viendo.
+  const exportPdf = {
+    plan: () => exportPlanPdf(project, plan),
+    call: callDay && (() => exportCallSheetPdf(project, plan, callDay.id)),
+    breakdown: project.scenes.length > 0 && (() => exportBreakdownPdf(project, plan)),
+  }[view];
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="brand"><strong>ORDEN</strong><span>{project.work.title || "Sin título"}</span></div>
-        <nav className="tabs">
-          <button className={view === "plan" ? "on" : ""} onClick={() => setView("plan")}>Plan de rodaje</button>
-          <button className={view === "call" ? "on" : ""} onClick={() => setView("call")}>Orden del día</button>
-          <button className={view === "production" ? "on" : ""} onClick={() => setView("production")}>Producción</button>
-          <button className={view === "breakdown" ? "on" : ""} onClick={() => setView("breakdown")}>Desglose</button>
-        </nav>
-        <div className="actions">
-          <span className="status">{saved}</span>
-          {view === "plan" && pending.length > 0 && <button onClick={() => change(proposeByLocation(project, plan))}>Una jornada por localización</button>}
-          {view === "plan" && <button onClick={addNewScene} title="Si hay una jornada seleccionada, la escena entra en ella">+ Escena</button>}
-          {view === "plan" && <button onClick={addDay}>+ Jornada</button>}
-          {view === "plan" && <button className="primary" onClick={() => exportPlanPdf(project, plan)}>PDF plan de rodaje</button>}
-          {view === "call" && callDay && <button className="primary" onClick={() => exportCallSheetPdf(project, plan, callDay.id)}>PDF orden de rodaje</button>}
-          {view === "breakdown" && project.scenes.length > 0 && <button className="primary" onClick={() => exportBreakdownPdf(project, plan)}>PDF desglose</button>}
-          {source === "file" && <button onClick={exportFile} title="Abierto desde archivo: guarda el proyecto con el plan">Guardar proyecto</button>}
+      <header className="ms-cabecera">
+        <Brand />
+        <div className="ms-contexto">
+          <div className="ms-contexto-nombre">{project.work.title || "Sin título"}</div>
+          <nav className="vistas">
+            {VIEWS.map(([key, label]) => <button key={key} className={view === key ? "activa" : ""} onClick={() => setView(key)}>{label}</button>)}
+          </nav>
+          <div className="ms-estado-guardado">{source === "store" ? `En este navegador · ${saved}` : `Abierto desde archivo · ${saved}`}</div>
+        </div>
+        <div className="ms-acciones">
+          {view === "plan" && pending.length > 0 && <button className="ms-boton" onClick={() => change(proposeByLocation(project, plan))} title="Crea una jornada por cada localización con las escenas que aún no tienen jornada">Una jornada por localización</button>}
+          {view === "plan" && <button className="ms-boton" onClick={addNewScene} title="Si hay una jornada seleccionada, la escena entra en ella">+ Escena</button>}
+          {view === "plan" && <button className="ms-boton" onClick={addDay}>+ Jornada</button>}
+          {source === "file" && <button className="ms-boton" onClick={exportFile} title="Abierto desde archivo: guarda el proyecto con el plan">Guardar proyecto</button>}
+          {exportPdf && <button className="ms-boton-principal" onClick={exportPdf}>Exportar PDF</button>}
         </div>
       </header>
 
       {view === "plan" && (
+        <div className="area area-plan">
+          <PlanSidebar project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} />
+          <main className="lienzo">
+            {project.scenes.length === 0
+              ? <div className="ms-vacio"><h2>Aún no hay escenas</h2><p>Créalas con «+ Escena» o escribe el guion en TRAMA.</p></div>
+              : <Stripboard project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} onChange={change} onChangeProject={changeProject} />}
+          </main>
+          <aside className="ms-panel propiedades">
+            <div className="ms-panel-titulo">Propiedades <span className="ms-panel-indice">02</span></div>
+            <Inspector project={project} plan={plan} selected={selected} onSelect={setSelected} onChange={change} onChangeProject={changeProject} onClear={() => setSelected(null)} />
+          </aside>
+        </div>
+      )}
+      {view === "call" && <main className="area"><CallSheetView project={project} plan={plan} dayId={callDay?.id} onSelectDay={setCallDayId} onChange={change} onChangeProject={changeProject} /></main>}
+      {view === "production" && <main className="area"><ProductionView project={project} plan={plan} onChange={change} onChangeProject={changeProject} /></main>}
+      {view === "breakdown" && <main className="area"><BreakdownView project={project} plan={plan} sceneId={breakdownSceneId} onSelectScene={setBreakdownSceneId} onChange={change} /></main>}
+    </div>
+  );
+}
+
+// Hora de guardado, como en SET: «En este navegador · 11:36».
+const clock = () => new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+
+const VIEWS = [["plan", "Plan de rodaje"], ["call", "Orden del día"], ["breakdown", "Desglose"], ["production", "Producción"]];
+
+// Marca común de las apps (design-system): nombre, mordisco y «EDITOR DE …».
+function Brand() {
+  return (
+    <div className="ms-marca">
+      <div className="ms-marca-nombre">ORDEN<img className="ms-marca-mordisco" src={mordisco} alt="" /></div>
+      <div className="ms-marca-sub"><span>Editor de plan de rodaje</span><small>por El Mordisquito Films</small></div>
+    </div>
+  );
+}
+
+// Panel izquierdo del plan: escenas sin jornada (para arrastrar), jornadas y reparto.
+function PlanSidebar({ project, plan, pending, selected, onSelect }) {
+  const [tab, setTab] = useState("escenas");
+  const [query, setQuery] = useState("");
+  const match = (text) => !query.trim() || String(text).toLowerCase().includes(query.trim().toLowerCase());
+  const calendar = new Map(castCalendar(project, plan).map((row) => [row.character.id, row.days]));
+  return (
+    <aside className="ms-panel lateral">
+      <div className="ms-pestanas">
+        {[["escenas", "Escenas"], ["jornadas", "Jornadas"], ["reparto", "Reparto"]].map(([key, label]) => (
+          <button key={key} className={tab === key ? "activa" : ""} onClick={() => setTab(key)}>{label}</button>
+        ))}
+      </div>
+      {tab === "escenas" && (
         <>
-          <Inspector project={project} plan={plan} selected={selected} onSelect={setSelected} onChange={change} onChangeProject={changeProject} onClear={() => setSelected(null)} />
-          {project.scenes.length === 0
-            ? <p className="hint pad">Este proyecto aún no tiene escenas. Créalas con «+ Escena» o escribe el guion en TRAMA.</p>
-            : <Stripboard project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} onChange={change} onChangeProject={changeProject} />}
+          <div className="ms-panel-titulo">Sin jornada <span className="ms-panel-indice">{String(pending.length).padStart(2, "0")}</span></div>
+          <input className="ms-buscador" placeholder="Buscar escena o localización" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <ul className="lista">
+            {pending.map((id) => sceneInfo(project, id)).filter((info) => match(`${info.code} ${info.location} ${info.heading} ${info.summary ?? ""}`)).map((info) => (
+              <li key={info.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/scene", info.id)}
+                className={selected?.kind === "scene" && selected.id === info.id ? "activa" : ""} onClick={() => onSelect({ kind: "scene", id: info.id, itemId: null })}>
+                <i className={`muestra tone-${stripTone(info)}`} /><b>{info.code}</b> {info.location || info.heading || "Sin localización"}
+                <small>{[shortIntExt(info.intExt), info.timeOfDay, formatEighths(scenePages(project, info.id)) && `${formatEighths(scenePages(project, info.id))} págs.`].filter(Boolean).join(" · ")}</small>
+              </li>
+            ))}
+          </ul>
+          {!pending.length && <p className="ms-ayuda">Todas las escenas tienen jornada.</p>}
+          <p className="ms-ayuda">Arrastra una escena al plan: sobre una tira la coloca delante; sobre un «Fin de jornada», al final de esa jornada.</p>
         </>
       )}
-      {view === "call" && <CallSheetView project={project} plan={plan} dayId={callDay?.id} onSelectDay={setCallDayId} onChange={change} onChangeProject={changeProject} />}
-      {view === "production" && <ProductionView project={project} plan={plan} onChange={change} onChangeProject={changeProject} />}
-      {view === "breakdown" && <BreakdownView project={project} plan={plan} sceneId={breakdownSceneId} onSelectScene={setBreakdownSceneId} onChange={change} />}
-    </div>
+      {tab === "jornadas" && (
+        <ul className="lista">
+          {plan.days.map((day, index) => (
+            <li key={day.id} className={selected?.kind === "day" && selected.id === day.id ? "activa" : ""} onClick={() => onSelect({ kind: "day", id: day.id })}>
+              <b>Jornada {index + 1}</b> {day.date ? formatDay(day.date) : "sin fecha"}
+              <small className={dayWarnings(plan, day).length ? "warn-text" : ""}>{day.sceneIds.length} esc. · {formatEighths(dayPages(project, plan, day)) || "0"} págs. · {budgetText(plan, day)}</small>
+            </li>
+          ))}
+          {!plan.days.length && <p className="ms-ayuda">Crea jornadas con «+ Jornada» o «Una jornada por localización».</p>}
+        </ul>
+      )}
+      {tab === "reparto" && (
+        <ul className="lista">
+          {numberedCast(project).map(({ character, number }) => (
+            <li key={character.id}>
+              <b>{number}. {character.name}</b> {actorOf(project, character.id)}
+              <small>{calendar.get(character.id)?.length ? `Jornadas ${calendar.get(character.id).join(", ")}` : "sin jornadas"}</small>
+            </li>
+          ))}
+          <p className="ms-ayuda">El actor o actriz de cada personaje se escribe en Producción.</p>
+        </ul>
+      )}
+    </aside>
   );
 }
 
 const allowDrop = (event) => event.preventDefault();
 const dragged = (event) => event.dataTransfer.getData("text/scene");
-const HINT = "Selecciona una tira o un «Fin de jornada» para editarlo. Arrastra las tiras para ordenarlas: suéltalas sobre otra tira, sobre un «Fin de jornada» o sobre «Sin jornada».";
+const HINT = "Arrastra las tiras para ordenarlas: suéltalas sobre otra tira, sobre un «Fin de jornada» o sobre «Sin jornada». Las casillas de cada tira se editan con un clic.";
 
 function formatDay(value) {
   return value ? new Date(`${value}T12:00:00`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }) : "";
@@ -226,15 +308,19 @@ function SceneEditor({ project, plan, sceneId, selected, onChange, onChangeProje
   );
   return (
     <div className="inspector scene-editor">
-      <strong>ESC.</strong>
-      {text("number", { className: "num", title: "Secuencia", placeholder: "1" })}
-      {text("letter", { className: "letter", title: "Letra de la escena", placeholder: "A" })}
-      {choice("intExt", INT_EXT)}
-      {text("location", { placeholder: "Localización", list: "orden-locations" })}
-      {choice("timeOfDay", TIMES_OF_DAY)}
-      {text("characters", { className: "wide", placeholder: "Personajes, separados por comas", list: "orden-characters" })}
-      <label>Págs. <PagesInput value={scenePages(project, sceneId)} onCommit={(pages) => onChangeProject(setScenePages(project, sceneId, pages))} /></label>
-      {text("summary", { className: "wide", placeholder: "Sinopsis" })}
+      <strong>Escena {sceneInfo(project, sceneId).code}</strong>
+      <div className="pareja">
+        <label>Secuencia {text("number", { className: "num", placeholder: "1" })}</label>
+        <label>Escena {text("letter", { className: "letter", placeholder: "A" })}</label>
+      </div>
+      <div className="pareja">
+        <label>Int / Ext {choice("intExt", INT_EXT)}</label>
+        <label>Día / Noche {choice("timeOfDay", TIMES_OF_DAY)}</label>
+      </div>
+      <label>Localización {text("location", { placeholder: "Cocina, calle…", list: "orden-locations" })}</label>
+      <label>Personajes {text("characters", { className: "wide", placeholder: "Separados por comas", list: "orden-characters" })}</label>
+      <label>Páginas <PagesInput value={scenePages(project, sceneId)} onCommit={(pages) => onChangeProject(setScenePages(project, sceneId, pages))} /></label>
+      <label>Sinopsis {text("summary", { className: "wide", placeholder: "Qué ocurre" })}</label>
       <datalist id="orden-locations">{project.locations.map((item) => <option key={item.id} value={item.name} />)}</datalist>
       <datalist id="orden-characters">{project.characters.map((item) => <option key={item.id} value={item.name} />)}</datalist>
       <span className="spacer" />
@@ -309,7 +395,14 @@ function Inspector({ project, plan, selected, onSelect, onChange, onChangeProjec
       incomplete && `${incomplete} ${incomplete > 1 ? "escenas incompletas" : "escena incompleta"}`,
       undated && `${undated} ${undated > 1 ? "jornadas" : "jornada"} sin fecha`,
     ].filter(Boolean);
-    return <div className="inspector hint">{summary.length > 0 && <span className="warn-text">⚠ {summary.join(" · ")}</span>}{HINT}</div>;
+    return (
+      <div className="ms-vacio">
+        <h2>Ninguna tira seleccionada</h2>
+        <p>Selecciona una escena, una barra o un «Fin de jornada» para editarlo aquí.</p>
+        {summary.length > 0 && <p className="warn-text">⚠ {summary.join(" · ")}</p>}
+        <p className="ms-ayuda">{HINT}</p>
+      </div>
+    );
   }
   return (
     <div className="inspector">

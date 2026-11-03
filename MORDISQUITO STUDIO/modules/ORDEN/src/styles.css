@@ -1,16 +1,18 @@
+/* Colores y tipografías: los del design-system (tokens.css). Estos alias mantienen los nombres
+   que ya usaba ORDEN; lo nuevo usa directamente los tokens comunes (--papel, --mordisco…). */
 :root {
-  --paper: #f3efe8;
-  --paper-soft: #faf8f3;
-  --paper-table: #e8e1d7;
-  --ink: #111111;
-  --muted: #6f6f6f;
-  --line: #d4cbc0;
-  --line-soft: #e5ddd2;
-  --red: #8b2e23;
-  --red-soft: #f1e1dd;
-  --white: #fffefa;
-  --ui: "Montserrat", Arial, sans-serif;
-  --serif: "Cormorant Garamond", Georgia, serif;
+  --paper: var(--papel);
+  --paper-soft: var(--papel-claro);
+  --paper-table: var(--papel-hondo);
+  --ink: var(--tinta);
+  --muted: var(--piedra);
+  --line: var(--linea);
+  --line-soft: var(--linea-fina);
+  --red: var(--mordisco);
+  --red-soft: var(--mordisco-suave);
+  --white: var(--papel-claro);
+  --ui: var(--fuente-interfaz);
+  --serif: var(--fuente-titulos);
 
   /* Tiras: los mismos tonos que TONES en plan.js (de claro a oscuro, legibles en gris) */
   --int-day: #ffffff;
@@ -178,3 +180,46 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .endbar .gauge { position: absolute; left: 3px; top: 8px; bottom: 8px; width: 4px; background: rgba(255, 255, 255, 0.18); border-radius: 2px; overflow: hidden; }
 .endbar .gauge b { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; }
 .endbar .gauge.over b { background: var(--red); }
+
+/* Pantalla común (design-system): cabecera, panel izquierdo, lienzo y Propiedades */
+.app { height: 100vh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ms-cabecera { flex: none; background: var(--papel); }
+.ms-marca-nombre img { display: block; }
+.vistas { display: inline-flex; gap: 2px; margin-top: 6px; }
+.vistas button { height: 26px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--piedra); font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.vistas button:hover:not(:disabled) { color: var(--tinta); border-color: transparent; }
+.vistas button.activa { color: var(--tinta); border-bottom-color: var(--mordisco); }
+.ms-boton, .ms-boton-principal, .ms-pestanas button { border-radius: 0; }
+.area { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.area-plan { display: grid; grid-template-columns: 270px minmax(0, 1fr) 320px; overflow: hidden; }
+.area-plan > .lateral { border-right: 1px solid var(--linea); }
+.area-plan > .propiedades { border-left: 1px solid var(--linea); }
+.lienzo { min-width: 0; min-height: 0; overflow: auto; display: flex; background: var(--papel); }
+.ms-panel { display: flex; flex-direction: column; gap: 12px; }
+.lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.lista li { padding: 7px 8px; cursor: pointer; border-left: 2px solid transparent; }
+.lista li:hover { background: var(--control); }
+.lista li.activa { background: var(--mordisco-suave); border-left-color: var(--mordisco); }
+.lista li[draggable] { cursor: grab; }
+.lista small { display: block; color: var(--piedra); margin-top: 2px; }
+.lista .muestra { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--tinta); margin-right: 6px; vertical-align: -1px; }
+
+/* El editor de lo seleccionado, en vertical dentro de Propiedades */
+.propiedades .inspector { flex-direction: column; align-items: stretch; gap: 10px; padding: 0; min-height: 0; border: 0; background: none; }
+.propiedades .inspector > * { width: 100%; }
+.propiedades .inspector .spacer { display: none; }
+.propiedades .inspector label { display: grid; gap: 4px; color: var(--piedra); font-size: var(--texto-xs); font-weight: 600; letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; }
+.propiedades .inspector input, .propiedades .inspector select { min-height: var(--control-alto); padding: 0 10px; border: 0; border-bottom: 1px solid var(--piedra-suave); border-radius: 0; background: var(--control); font: inherit; text-transform: none; letter-spacing: 0; color: var(--tinta); }
+.propiedades .inspector input[type="checkbox"] { min-height: 0; width: auto; }
+.propiedades .inspector button { border-radius: 0; text-align: left; }
+.propiedades .inspector strong { font: 600 var(--titulo-s) var(--fuente-titulos); }
+.propiedades .inspector .hours-picker { width: 100%; }
+.propiedades .inspector .hours-picker .hours { width: 64px; }
+.propiedades .scene-editor .num, .propiedades .scene-editor .letter, .propiedades .scene-editor .wide { width: 100%; min-width: 0; }
+.propiedades .ms-vacio { padding-top: 30px; }
+.welcome .ms-marca { margin: 10px 0 18px; }
+.welcome .ms-marca-nombre { font-size: 56px; }
+.welcome .ms-marca-mordisco { width: 40px; height: 46px; }
+.welcome .lede { font: 400 17px/1.5 var(--fuente-titulos); }
+.ms-contexto { display: grid; justify-items: center; }
+.propiedades .pareja { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
