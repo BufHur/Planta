@@ -100,3 +100,31 @@ test("colores de tira distinguibles en gris", async () => {
   const greys = TONES.map(({ rgb: [r, g, b] }) => 0.299 * r + 0.587 * g + 0.114 * b);
   greys.slice(1).forEach((grey, index) => assert.ok(greys[index] - grey >= 30, `${TONES[index + 1].key} demasiado parecido en gris`));
 });
+
+test("partes de una escena INT/EXT, barras y horario de la jornada", async () => {
+  const { splitItem, moveItem, itemPart, itemPages, itemMinutes, addBanner, daySchedule, dayPages, dayMinutes, updateDay, updateItem, setSceneMinutes, sceneParts } = await import("./plan.js");
+  const project = { scenes: [{ id: "s1", pageEighths: 11 }, { id: "s2", pageEighths: 8 }] };
+  let plan = setSceneMinutes({ ...emptyPlan(), days: [createDay({ sceneIds: ["s1", "s2"] }), createDay()] }, "s1", 90);
+  plan = splitItem(plan, plan.days[0].items[0].id);
+  assert.deepEqual(plan.days[0].items.map((item) => item.sceneId), ["s1", "s1", "s2"]);
+  const second = plan.days[0].items[1];
+  plan = moveItem(plan, second.id, plan.days[1].id, 0);
+  assert.deepEqual(plan.days.map((day) => day.sceneIds), [["s1", "s2"], ["s1"]]);
+  const [first, last] = sceneParts(plan, "s1").map((part) => part.item);
+  assert.deepEqual([itemPart(plan, first), itemPart(plan, last)], [{ n: 1, of: 2 }, { n: 2, of: 2 }]);
+  assert.deepEqual([itemPages(project, plan, first), itemPages(project, plan, last)], [6, 5]);
+  assert.deepEqual([itemMinutes(plan, first), itemMinutes(plan, last)], [45, 45]);
+  plan = updateItem(plan, last.id, { eighths: 3 });
+  assert.equal(itemPages(project, plan, sceneParts(plan, "s1")[0].item), 8);
+  assert.equal(dayPages(project, plan, plan.days[0]), 16);
+  let banner;
+  ({ plan, itemId: banner } = addBanner(plan, plan.days[0].id, "meal", 1));
+  plan = updateDay(plan, plan.days[0].id, { start: "08:00" });
+  const { times, end } = daySchedule(plan, plan.days[0]);
+  assert.deepEqual(plan.days[0].items.map((item) => times[item.id]), ["08:00", "08:45", "09:45"]);
+  assert.equal(end, "09:45");
+  assert.equal(dayMinutes(plan, plan.days[0]), 105);
+  assert.equal(moveItem(plan, banner, null).days[0].items.length, 2);
+  const joined = moveScene(plan, "s1", plan.days[1].id);
+  assert.equal(sceneParts(joined, "s1").length, 1);
+});

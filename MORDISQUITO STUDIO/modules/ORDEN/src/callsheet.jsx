@@ -1,6 +1,6 @@
 import React from "react";
 import { actorOf, setActor, setLocationFields } from "./contract.js";
-import { castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
+import { daySchedule, itemPages, castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
 
 // Filas editables (contactos, créditos, citación del equipo…): cada campo es una columna.
 function RowsEditor({ rows, fields, onChange, addLabel }) {
@@ -100,6 +100,7 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
   const cast = castCallRows(project, plan, day);
   const castNumbers = new Map(numberedCast(project).map(({ character, number }) => [character.id, number]));
   const setCastCall = (characterId, fields) => set({ castCalls: { ...call.castCalls, [characterId]: { ...call.castCalls[characterId], ...fields } } });
+  const schedule = daySchedule(plan, day).times;
   const others = plan.days.flatMap((item) => (item.id === day.id ? [] : item.sceneIds));
 
   return (
@@ -112,7 +113,7 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
         ))}
       </nav>
       <p className="muted">
-        Jornada {index + 1} · {day.date ? new Date(`${day.date}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) : "sin fecha (ponla en el plan)"} · {day.sceneIds.length} esc. · {formatEighths(dayPages(project, day)) || "0"} págs. · {dayLocations(project, day).join(" / ") || "sin localización"}
+        Jornada {index + 1} · {day.date ? new Date(`${day.date}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) : "sin fecha (ponla en el plan)"} · {day.sceneIds.length} esc. · {formatEighths(dayPages(project, plan, day)) || "0"} págs. · {dayLocations(project, day).join(" / ") || "sin localización"}
       </p>
 
       <section>
@@ -139,12 +140,13 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
           <tbody>
             {day.sceneIds.map((id) => {
               const info = sceneInfo(project, id);
+              const item = day.items.find((entry) => entry.type === "scene" && entry.sceneId === id);
               return (
                 <tr key={id}>
-                  <td><input type="time" value={call.times[id] ?? ""} onChange={(event) => set({ times: { ...call.times, [id]: event.target.value } })} /></td>
+                  <td><input type="time" value={call.times[id] || schedule[item.id] || ""} title={call.times[id] ? "Hora escrita a mano" : "Hora calculada desde el inicio de la jornada"} onChange={(event) => set({ times: { ...call.times, [id]: event.target.value } })} /></td>
                   <td><b>{info.code}</b></td>
                   <td>{[info.intExt, info.timeOfDay].filter(Boolean).join("/")}</td>
-                  <td>{formatEighths(scenePages(project, id))}</td>
+                  <td>{formatEighths(itemPages(project, plan, item))}</td>
                   <td><b>{info.location || info.heading}</b>{info.summary && <small>{info.summary}</small>}</td>
                   <td>{info.characters.map((character) => castNumbers.get(character.id)).join(", ")}</td>
                   <td>{locationNumber(project, info.location)}</td>

@@ -1,7 +1,7 @@
 // Orden de rodaje (orden del día) de una jornada, A4 vertical: se reparte al equipo la víspera.
 
 import { jsPDF } from "jspdf";
-import { castCallRows, dayPages, formatEighths, numberedCast, sceneInfo, scenePages } from "./plan.js";
+import { daySchedule, itemPages, castCallRows, dayPages, formatEighths, numberedCast, sceneInfo, scenePages } from "./plan.js";
 
 const INK = [17, 17, 17];
 const MUTED = [111, 111, 111];
@@ -186,16 +186,18 @@ export function exportCallSheetPdf(project, plan, dayId) {
   y += 5;
 
   // Escenas en orden de rodaje (+ escena de reserva)
+  const schedule = daySchedule(plan, day).times;
   const sceneRow = (id, reserve) => {
     const info = sceneInfo(project, id);
+    const item = day.items.find((entry) => entry.type === "scene" && entry.sceneId === id);
     return [
-      reserve ? "Reserva" : call.times[id] ?? "",
+      reserve ? "Reserva" : call.times[id] || (item && schedule[item.id]) || "",
       locationNumber(info.location),
       { text: info.code, bold: true },
       { title: info.location || info.heading || "", text: info.summary ?? "", muted: true },
       [info.intExt, info.timeOfDay].filter(Boolean).join("/"),
       info.characters.map((character) => castNumbers.get(character.id)).join(", "),
-      formatEighths(scenePages(project, id)),
+      formatEighths(item ? itemPages(project, plan, item) : scenePages(project, id)),
     ];
   };
   const sceneRows = day.sceneIds.map((id) => sceneRow(id, false));
@@ -208,7 +210,7 @@ export function exportCallSheetPdf(project, plan, dayId) {
     { label: "HORA", w: 12 }, { label: "LOC.", w: 9 }, { label: "ESC.", w: 10 }, { label: "SET – SINOPSIS", w: 70, align: "left" },
     { label: "EFECTO", w: 20 }, { label: "PERS.", w: 14 }, { label: "PÁGS.", w: 11 },
   ], sceneRows, fills);
-  doc.setFont("helvetica", "bold").setFontSize(8.5).text(`TOTAL PÁGS.: ${formatEighths(dayPages(project, day)) || "0"}`, width - M, y + 4.5, { align: "right" });
+  doc.setFont("helvetica", "bold").setFontSize(8.5).text(`TOTAL PÁGS.: ${formatEighths(dayPages(project, plan, day)) || "0"}`, width - M, y + 4.5, { align: "right" });
   y += 10;
 
   // Citación de actores y figuración

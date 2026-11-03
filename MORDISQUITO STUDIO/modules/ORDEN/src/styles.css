@@ -160,3 +160,11 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .breakbar.travel { color: var(--ink); }
 .breakbar .x { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 0; }
 
+
+/* Barras dentro de la jornada (comida, traslado, nota) y partes de escena */
+.bannerbar { width: 22px; flex: none; align-self: stretch; display: flex; align-items: flex-end; justify-content: center; padding: 6px 0; background: var(--paper-soft); border-right: 1px solid var(--line); color: var(--ink); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; cursor: grab; }
+.bannerbar span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.bannerbar.meal, .bannerbar.move { background: repeating-linear-gradient(0deg, var(--paper-soft), var(--paper-soft) 4px, var(--line-soft) 4px, var(--line-soft) 5px); }
+.bannerbar.note { background: #8a6a4a; color: #fff; }
+.bannerbar.selected { outline: 2px solid var(--red); outline-offset: -2px; }
+.strip .code sup { font-size: 7px; font-weight: 600; margin-left: 1px; }

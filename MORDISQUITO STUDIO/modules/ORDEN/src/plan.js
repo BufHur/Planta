@@ -2,6 +2,14 @@
 //
 // Vive en `project.modules.ORDEN` y solo guarda ids de escena: el resto (encabezado,
 // localización, personajes) se lee siempre del proyecto común, que es de TRAMA.
+//
+// Cada jornada es una lista de elementos (`items`) en orden de rodaje:
+// - { type: "scene", sceneId, eighths?, minutes? }: una escena o una parte de ella. Una escena
+//   que aparece en varios elementos está repartida en partes (1/2, 2/2…): sigue siendo la misma
+//   escena (p. ej. una INT/EXT rodada en dos sitios), nunca escenas nuevas. Las páginas y el
+//   tiempo se reparten a partes iguales salvo que la parte diga los suyos.
+// - { type: "meal" | "move" | "note", label, minutes }: comida, traslado o nota dentro de la jornada.
+// `day.sceneIds` se calcula siempre a partir de `items` (las escenas de la jornada, sin repetir).
 
 import { createId, sceneCode, scenesByLocation } from "../../../core/shared-data/studioProject.js";
 import { actorOf, scenePages } from "./contract.js";
@@ -37,19 +45,33 @@ export function emptyCall() {
   };
 }
 
+export const ITEM_KINDS = { meal: "Comida", move: "Traslado", note: "Nota" };
+
+export const sceneItem = (sceneId, fields = {}) => ({ id: createId("itm"), type: "scene", sceneId, ...fields });
+export const bannerItem = (type, fields = {}) => ({ id: createId("itm"), type, label: ITEM_KINDS[type] ?? "", minutes: type === "note" ? 0 : 60, ...fields });
+
+// Recalcula las escenas de la jornada a partir de sus elementos.
+const withSceneIds = (day) => ({ ...day, sceneIds: [...new Set(day.items.filter((item) => item.type === "scene").map((item) => item.sceneId))] });
+
+// `sceneIds` se acepta como atajo para crear la jornada con esas escenas.
 export function createDay(fields = {}) {
-  return { id: createId("day"), date: "", notes: "", sceneIds: [], breaksAfter: [], ...fields };
+  const { sceneIds, ...rest } = fields;
+  return withSceneIds({ id: createId("day"), date: "", start: "", notes: "", items: (sceneIds ?? []).map((id) => sceneItem(id)), breaksAfter: [], ...rest });
 }
 
-// Completa lo que falte y quita escenas repetidas (una escena solo se rueda en una jornada).
+// Completa lo que falte. Los planes de la versión 2 (solo `sceneIds`) pasan a elementos; en
+// ellos una escena repetida era un error (aún no había partes) y se queda solo la primera.
 export function normalizePlan(input) {
   const seen = new Set();
-  const days = (input?.days ?? []).map((day) => ({
-    ...createDay(),
-    ...day,
-    sceneIds: (day.sceneIds ?? []).filter((id) => !seen.has(id) && seen.add(id)),
-    call: { ...emptyCall(), ...(day.call ?? {}) },
-  }));
+  const days = (input?.days ?? []).map((day) => {
+    const { sceneIds, ...rest } = day;
+    return withSceneIds({
+      ...createDay(),
+      ...rest,
+      items: day.items ?? (sceneIds ?? []).filter((id) => !seen.has(id) && seen.add(id)).map((id) => sceneItem(id)),
+      call: { ...emptyCall(), ...(day.call ?? {}) },
+    });
+  });
   return {
     version: PLAN_VERSION,
     days,
@@ -76,7 +98,7 @@ export function formatEighths(eighths) {
   return [whole || "", rest ? `${rest}/8` : ""].filter(Boolean).join(" ");
 }
 
-export const dayPages = (project, day) => day.sceneIds.reduce((sum, id) => sum + scenePages(project, id), 0);
+export const dayPages = (project, plan, day) => day.items.filter((item) => item.type === "scene").reduce((sum, item) => sum + itemPages(project, plan, item), 0);
 
 // Personajes numerados como en el plan clásico (1, 2, 3…), en el orden del proyecto.
 export function numberedCast(project) {
@@ -99,13 +121,90 @@ export function unscheduledByLocation(project, plan) {
   return groups;
 }
 
-// Mueve una escena a una jornada (o fuera del plan con dayId null) en la posición indicada.
+// Pone una escena entera en una jornada (o la saca del plan con dayId null) en la posición
+// indicada de sus elementos. Si estaba repartida en partes, vuelve a ser una sola.
 export function moveScene(plan, sceneId, dayId, index = Infinity) {
-  const days = plan.days.map((day) => ({ ...day, sceneIds: day.sceneIds.filter((id) => id !== sceneId) }));
+  const days = plan.days.map((day) => ({ ...day, items: day.items.filter((item) => !(item.type === "scene" && item.sceneId === sceneId)) }));
   const target = days.find((day) => day.id === dayId);
-  if (target) target.sceneIds.splice(Math.min(index, target.sceneIds.length), 0, sceneId);
+  if (target) target.items.splice(Math.min(index, target.items.length), 0, sceneItem(sceneId));
+  return { ...plan, days: days.map(withSceneIds) };
+}
+
+// Mueve un elemento (una parte de escena o una barra) a otra posición o jornada; con dayId
+// null lo quita del plan.
+export function moveItem(plan, itemId, dayId, index = Infinity) {
+  const item = plan.days.flatMap((day) => day.items).find((entry) => entry.id === itemId);
+  if (!item) return plan;
+  let removedAt = -1;
+  const days = plan.days.map((day) => {
+    const at = day.items.findIndex((entry) => entry.id === itemId);
+    if (at >= 0 && day.id === dayId) removedAt = at;
+    return at < 0 ? day : { ...day, items: day.items.filter((entry) => entry.id !== itemId) };
+  });
+  const target = days.find((day) => day.id === dayId);
+  if (target) {
+    // Dentro de la misma jornada, la posición de destino ya no cuenta el hueco que deja.
+    const position = removedAt >= 0 && index > removedAt ? index - 1 : index;
+    target.items.splice(Math.min(position, target.items.length), 0, item);
+  }
+  return { ...plan, days: days.map(withSceneIds) };
+}
+
+export function updateItem(plan, itemId, fields) {
+  return { ...plan, days: plan.days.map((day) => withSceneIds({ ...day, items: day.items.map((item) => (item.id === itemId ? { ...item, ...fields } : item)) })) };
+}
+
+// Añade una barra (comida, traslado, nota) al final de la jornada o en la posición dada.
+export function addBanner(plan, dayId, type, index = Infinity) {
+  const banner = bannerItem(type);
+  const days = plan.days.map((day) => {
+    if (day.id !== dayId) return day;
+    const items = [...day.items];
+    items.splice(Math.min(index, items.length), 0, banner);
+    return { ...day, items };
+  });
+  return { plan: { ...plan, days }, itemId: banner.id };
+}
+
+// Parte una escena: añade otra parte justo después de la elegida, en la misma jornada.
+// Las partes se arrastran luego a otras jornadas.
+export function splitItem(plan, itemId) {
+  const days = plan.days.map((day) => {
+    const at = day.items.findIndex((item) => item.id === itemId);
+    if (at < 0 || day.items[at].type !== "scene") return day;
+    const items = [...day.items];
+    items.splice(at + 1, 0, sceneItem(day.items[at].sceneId));
+    return withSceneIds({ ...day, items });
+  });
   return { ...plan, days };
 }
+
+// Partes de una escena en orden de plan: [{ day, dayIndex, item }].
+export function sceneParts(plan, sceneId) {
+  return plan.days.flatMap((day, dayIndex) => day.items.filter((item) => item.type === "scene" && item.sceneId === sceneId).map((item) => ({ day, dayIndex, item })));
+}
+
+// Número de parte de un elemento de escena: { n, of }, o null si la escena va entera.
+export function itemPart(plan, item) {
+  const parts = sceneParts(plan, item.sceneId);
+  if (parts.length < 2) return null;
+  return { n: parts.findIndex((part) => part.item.id === item.id) + 1, of: parts.length };
+}
+
+// Reparte un total entre las partes: las que dicen su valor se respetan y el resto se divide
+// a partes iguales (lo que sobra va a las primeras).
+function share(parts, key, total, item) {
+  const own = (entry) => entry[key] !== undefined && entry[key] !== null;
+  if (parts.length < 2) return total;
+  if (own(item)) return item[key];
+  const free = parts.filter((part) => !own(part.item));
+  const rest = Math.max(0, total - parts.filter((part) => own(part.item)).reduce((sum, part) => sum + part.item[key], 0));
+  const at = free.findIndex((part) => part.item.id === item.id);
+  return Math.floor(rest / free.length) + (at < rest % free.length ? 1 : 0);
+}
+
+export const itemPages = (project, plan, item) => share(sceneParts(plan, item.sceneId), "eighths", scenePages(project, item.sceneId), item);
+export const itemMinutes = (plan, item) => (item.type === "scene" ? share(sceneParts(plan, item.sceneId), "minutes", sceneMinutes(plan, item.sceneId), item) : item.minutes ?? 0);
 
 export function moveDay(plan, dayId, delta) {
   const days = [...plan.days];
@@ -250,10 +349,12 @@ export function updateBreakdown(plan, sceneId, fields) {
   return { ...plan, scenes: { ...plan.scenes, [sceneId]: { ...current, breakdown: { ...current.breakdown, ...fields } } } };
 }
 
-// Escenas en el orden del plan (jornada a jornada) y después las que no tienen jornada.
+// Escenas en el orden del plan (jornada a jornada) y después las que no tienen jornada. Una
+// escena repartida en partes sale una vez, en la jornada de su primera parte.
 export function scenesInPlanOrder(project, plan) {
+  const seen = new Set();
   return [
-    ...plan.days.flatMap((day, index) => day.sceneIds.map((id) => ({ id, dayNumber: index + 1 }))),
+    ...plan.days.flatMap((day, index) => day.sceneIds.filter((id) => !seen.has(id) && seen.add(id)).map((id) => ({ id, dayNumber: index + 1 }))),
     ...unscheduledIds(project, plan).map((id) => ({ id, dayNumber: 0 })),
   ];
 }
@@ -283,14 +384,30 @@ export function setSceneMinutes(plan, sceneId, minutes) {
   return { ...plan, scenes: { ...plan.scenes, [sceneId]: { ...plan.scenes[sceneId], minutes } } };
 }
 
-export const dayMinutes = (plan, day) => day.sceneIds.reduce((sum, id) => sum + sceneMinutes(plan, id), 0);
+export const dayMinutes = (plan, day) => day.items.reduce((sum, item) => sum + itemMinutes(plan, item), 0);
+
+const toMinutes = (time) => { const match = String(time ?? "").match(/^(\d{1,2}):(\d{2})/); return match ? Number(match[1]) * 60 + Number(match[2]) : null; };
+const toTime = (minutes) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+// Horario de la jornada: desde la hora de inicio, cada elemento empieza cuando acaba el
+// anterior. Devuelve { times: { [itemId]: "HH:MM" }, end: "HH:MM" }; sin hora de inicio, vacío.
+export function daySchedule(plan, day) {
+  let current = toMinutes(day.start);
+  if (current === null) return { times: {}, end: "" };
+  const times = {};
+  day.items.forEach((item) => {
+    times[item.id] = toTime(current);
+    current += itemMinutes(plan, item);
+  });
+  return { times, end: toTime(current) };
+}
 
 export function updateSchedule(plan, fields) {
   return { ...plan, schedule: { ...emptySchedule(), ...plan.schedule, ...fields } };
 }
 
-// Días sin rodaje tras una jornada: descanso o viaje. No cuentan como jornada ni cambian la numeración.
-export const BREAK_KINDS = { rest: "Descanso", travel: "Viaje" };
+// Días sin rodaje tras una jornada: descanso, viaje o ensayo. No cuentan como jornada ni cambian la numeración.
+export const BREAK_KINDS = { rest: "Descanso", travel: "Viaje", rehearsal: "Ensayo" };
 
 export function addBreak(plan, dayId, kind) {
   return { ...plan, days: plan.days.map((day) => (day.id === dayId ? { ...day, breaksAfter: [...(day.breaksAfter ?? []), { kind, note: "" }] } : day)) };
