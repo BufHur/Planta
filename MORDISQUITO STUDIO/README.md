@@ -2,7 +2,10 @@
 
 MORDISQUITO STUDIO es la plataforma modular de herramientas audiovisuales de El Mordisquito Films.
 
-La plataforma se organiza como una sola base de trabajo con modulos internos conectados por un nucleo comun. SET y TRAMA son los primeros modulos funcionales. El resto quedan preparados como espacios de futuro.
+Un proyecto en el centro, varias puertas: cada app funciona sola y todas comparten un mismo
+formato de proyecto (`core/shared-data`). Hoy funcionan **SET** (plantas de cámara), **ORDEN**
+(plan de rodaje) y **TRAMA** (guion). Estado completo y próximos pasos en
+[docs/MAPA-DE-LA-SUITE.md](docs/MAPA-DE-LA-SUITE.md).
 
 ## Estructura principal
 
@@ -24,7 +27,8 @@ MORDISQUITO STUDIO/
 │   ├── FONDO/
 │   ├── ENCUADRE/
 │   └── RACCORD/
-├── design-system/
+├── design-system/      (diseño común: tokens.css, components.css)
+├── launcher/           (lanzador de proyectos, congelado)
 ├── docs/
 └── web_mordisquito_studio/
 ```
@@ -32,8 +36,9 @@ MORDISQUITO STUDIO/
 ## Ubicacion oficial de modulos
 
 - SET: `modules/SET/`
+- ORDEN: `modules/ORDEN/`
 - TRAMA: `modules/TRAMA/`
-- Modulos futuros: `modules/CORTE/`, `modules/ORDEN/`, `modules/MOTOR/`, `modules/FONDO/`, `modules/ENCUADRE/`, `modules/RACCORD/`
+- En espera o futuros: `modules/CORTE/`, `modules/ENCUADRE/`, `modules/RACCORD/`, `modules/MOTOR/`, `modules/FONDO/`
 
 Las copias que puedan existir fuera de `MORDISQUITO STUDIO/modules/` deben tratarse como legado o respaldo, no como lugar principal de desarrollo.
 
@@ -48,5 +53,4 @@ La prioridad es que todos los modulos puedan compartir datos de proyecto audiovi
 - assets
 - datos compartidos entre modulos
 
-SET debe poder consumir informacion generada por TRAMA, y los siguientes modulos deben apoyarse en ese mismo nucleo comun.
-
+Cada dato tiene una app dueña; las demás lo leen. Ver `core/shared-data/README.md`.

@@ -2,5 +2,5 @@
 
 Modulos internos de MORDISQUITO STUDIO.
 
-SET y TRAMA contienen trabajo funcional. CORTE, ORDEN, MOTOR, FONDO, ENCUADRE y RACCORD son placeholders.
+SET, ORDEN y TRAMA funcionan. CORTE está en espera; ENCUADRE, RACCORD, MOTOR y FONDO son carpetas para el futuro. Estado en `../docs/MAPA-DE-LA-SUITE.md`.
 
