@@ -134,14 +134,19 @@ export function canEdit(kind, entity, module) {
 }
 
 // Acepta un proyecto v2 (completando lo que falte) o uno v1 (migrándolo).
+// Conserva lo que no conoce (campos que añada una versión más nueva del contrato o de otra
+// app): abrir y guardar un proyecto nunca borra datos.
 export function normalizeStudioProject(input) {
   if (input?.schemaVersion === LEGACY_SCHEMA_V1) return migrateV1(input);
   const project = createStudioProject();
+  const unknown = (source, known) => Object.fromEntries(Object.entries(source ?? {}).filter(([key]) => !known.has(key)));
+  const knownEntity = (kind) => new Set([...Object.keys(FIELDS[kind]), "id", "origin", "provisional", "status", "filledBy"]);
   return {
+    ...unknown(input, new Set([...Object.keys(project), "schema", "schemaVersion"])),
     ...project,
     ...Object.fromEntries(["id", "createdAt", "updatedAt", "createdBy"].filter((key) => input?.[key]).map((key) => [key, input[key]])),
     work: { ...project.work, ...(input?.work ?? {}) },
-    ...Object.fromEntries(COLLECTIONS.map((kind) => [kind, (input?.[kind] ?? []).map((entity) => normalizeEntity(kind, entity))])),
+    ...Object.fromEntries(COLLECTIONS.map((kind) => [kind, (input?.[kind] ?? []).map((entity) => ({ ...unknown(entity, knownEntity(kind)), ...normalizeEntity(kind, entity) }))])),
     modules: { ...(input?.modules ?? {}) },
   };
 }
