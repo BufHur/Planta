@@ -62,7 +62,7 @@ ORDEN ──escribe──▶ modules.ORDEN (jornadas) · people · datos de loca
    (Chat de SET, cuando Juan lo priorice.)
 2. **SET: diseño común** (importar `tokens.css`) y cabecera y pie comunes del PDF (la hoja de
    planta conserva su columna derecha; solo lleva el pie común).
-3. **Archivo de proyecto en el ordenador** (`.mordisquito`), no solo en el navegador: base de
+3. **Archivo de proyecto en el ordenador** (`.mordi`), no solo en el navegador: base de
    la app de escritorio y de que SET y ORDEN abran el mismo proyecto. (Chat central.)
 4. **Importar guiones** de Celtx/Final Draft (.fdx) y .fountain, para no obligar a escribir en
    TRAMA.

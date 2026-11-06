@@ -1,0 +1,60 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createEntity, createStudioProject, importModuleData } from "./studioProject.js";
+import { canWriteField, mergeOwnModule, writeFields } from "./mergeModule.js";
+
+const base = () => importModuleData(createStudioProject({ title: "La cena" }), "TRAMA", {
+  sequences: [{ ref: "q1", number: "1" }],
+  locations: [{ ref: "l1", name: "Cocina" }],
+  scenes: [{ ref: "s1", sequenceRef: "q1", letter: "A", locationRef: "l1" }],
+}).project;
+
+test("otra app guarda entretanto: se conservan su apartado, sus planos y su título", () => {
+  const opened = base();
+  let local = { ...opened, work: { ...opened.work, production: "Mordisquito" }, modules: { ORDEN: { days: [1] } } };
+  local = writeFields(local, "locations", local.locations[0].id, { address: "Calle Mayor 1", name: "Otra" }, "ORDEN");
+  const sceneId = opened.scenes[0].id;
+  const disk = importModuleData({ ...opened, work: { ...opened.work, title: "La gran cena" } }, "SET", {
+    shots: [{ ref: "p1", sceneRef: "x", number: "1" }],
+    data: { plans: [1] },
+  }).project;
+  const merged = mergeOwnModule(disk, local, "ORDEN", { baseWork: opened.work });
+  assert.equal(merged.work.title, "La gran cena");
+  assert.equal(merged.work.production, "Mordisquito");
+  assert.deepEqual(merged.modules, { SET: { plans: [1] }, ORDEN: { days: [1] } });
+  assert.equal(merged.shots.length, 1);
+  assert.equal(merged.locations[0].address, "Calle Mayor 1");
+  assert.equal(merged.locations[0].name, "Cocina", "el nombre es de TRAMA");
+  assert.equal(merged.scenes[0].id, sceneId);
+});
+
+test("campos FILLABLE: se rellenan con su anotación y se pueden vaciar", () => {
+  const opened = base();
+  const id = opened.scenes[0].id;
+  let local = writeFields(opened, "scenes", id, { pageEighths: 10 }, "ORDEN");
+  let merged = mergeOwnModule(opened, local, "ORDEN");
+  assert.equal(merged.scenes[0].pageEighths, 10);
+  assert.deepEqual(merged.scenes[0].filledBy, { pageEighths: "ORDEN" });
+  assert.equal(canWriteField("scenes", merged.scenes[0], "pageEighths", "SET"), false);
+  local = writeFields(merged, "scenes", id, { pageEighths: null }, "ORDEN");
+  merged = mergeOwnModule(merged, local, "ORDEN");
+  assert.equal(merged.scenes[0].pageEighths, null);
+  assert.equal(merged.scenes[0].filledBy, undefined);
+});
+
+test("colecciones propias: la copia de la app, más lo que otras crearon entretanto", () => {
+  const opened = base();
+  const local = { ...opened, people: [createEntity("people", { kind: "equipo", name: "Leo" }, { module: "ORDEN" })] };
+  const disk = { ...opened, people: [createEntity("people", { kind: "reparto", name: "Ana" }, { module: "SET", provisional: true })] };
+  const names = mergeOwnModule(disk, local, "ORDEN").people.map((person) => person.name).sort();
+  assert.deepEqual(names, ["Ana", "Leo"]);
+});
+
+test("un provisional propio que el dueño ya adoptó en el disco no se pisa", () => {
+  const empty = createStudioProject();
+  const { project: local } = importModuleData(empty, "ORDEN", { locations: [{ ref: "x", name: "Bar" }] });
+  const { project: disk } = importModuleData(local, "TRAMA", { locations: [{ ref: "bar", name: "Bar" }] });
+  const merged = mergeOwnModule(disk, local, "ORDEN");
+  assert.equal(merged.locations.length, 1);
+  assert.equal(merged.locations[0].provisional, false);
+});

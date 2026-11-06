@@ -1,10 +1,10 @@
-# Archivo de proyecto: `.mordisquito`
+# Archivo de proyecto: `.mordi`
 
 **Aprobado por Juan el 06-11-2026.** Prioridad: que las apps funcionen con este archivo.
 
 ## Qué es
 
-Un proyecto = **un archivo** en tu ordenador: `La cena.mordisquito`. Como un `.docx`: se
+Un proyecto = **un archivo** en tu ordenador: `La cena.mordi`. Como un `.docx`: se
 copia, se envía, se guarda en un pendrive o en Drive, y se abre en otro ordenador.
 
 - Lo abren igual **la Suite y cada app suelta** (SET, ORDEN, TRAMA…), en web y en escritorio.
@@ -54,14 +54,14 @@ copia, se envía, se guarda en un pendrive o en Drive, y se abre en otro ordenad
   vale.
 - `writeProjectFile(proyecto, { app })` → texto para guardar.
 - `saveIntoProjectFile(textoDelDisco, app, datos)` → guarda solo lo de esa app.
-- `projectFileName(proyecto)` → «La cena.mordisquito».
+- `projectFileName(proyecto)` → «La cena.mordi».
 - El contrato ya no pierde campos desconocidos al abrir y guardar.
 
 ## Qué tendría que hacer cada app (cuando Juan lo apruebe)
 
-- **SET**: guardar y abrir `.mordisquito` con estas funciones, con sus plantas en
-  `modules.SET`. Abrir sus `.set.json` antiguos y guardarlos ya como `.mordisquito`.
-- **ORDEN**: cambiar «Guardar proyecto» de `.mordisquito.json` a `.mordisquito` y abrir con
+- **SET**: guardar y abrir `.mordi` con estas funciones, con sus plantas en
+  `modules.SET`. Abrir sus `.set.json` antiguos y guardarlos ya como `.mordi`.
+- **ORDEN**: cambiar «Guardar proyecto» de `.mordisquito.json` a `.mordi` y abrir con
   `readProjectFile`.
 - **TRAMA**: cuando se retome.
 - **Escritorio**: se hará al empaquetar las apps; usará las mismas funciones.

@@ -53,6 +53,6 @@ test("archivos que no son proyecto dan un mensaje claro", () => {
 });
 
 test("nombre de archivo a partir del título", () => {
-  assert.equal(projectFileName(sample()), "La cena.mordisquito");
-  assert.equal(projectFileName(createStudioProject({ title: 'A/B: "C"' })), "AB C.mordisquito");
+  assert.equal(projectFileName(sample()), "La cena.mordi");
+  assert.equal(projectFileName(createStudioProject({ title: 'A/B: "C"' })), "AB C.mordi");
 });

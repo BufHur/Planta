@@ -1,4 +1,4 @@
-// Archivo de proyecto de MORDISQUITO STUDIO: «Mi corto.mordisquito».
+// Archivo de proyecto de MORDISQUITO STUDIO: «Mi corto.mordi».
 //
 // Es el proyecto v2 tal cual, en JSON (UTF-8), en un solo archivo. Lo abren igual la Suite y
 // cada app suelta, en web y en escritorio. Las imágenes van dentro (data URL) en el apartado de
@@ -6,10 +6,10 @@
 
 import { LEGACY_SCHEMA_V1, STUDIO_SCHEMA, STUDIO_SCHEMA_VERSION, importModuleData, normalizeStudioProject } from "./studioProject.js";
 
-export const PROJECT_EXTENSION = ".mordisquito";
-export const PROJECT_MIME = "application/x-mordisquito+json";
-// Para los selectores de archivo: también se aceptan los .json exportados hasta ahora.
-export const PROJECT_FILE_TYPES = [{ description: "Proyecto de MORDISQUITO STUDIO", accept: { [PROJECT_MIME]: [PROJECT_EXTENSION, ".json"] } }];
+export const PROJECT_EXTENSION = ".mordi";
+export const PROJECT_MIME = "application/x-mordi+json";
+// Para los selectores de archivo: también se aceptan los .json y .mordisquito guardados hasta ahora.
+export const PROJECT_FILE_TYPES = [{ description: "Proyecto de MORDISQUITO STUDIO", accept: { [PROJECT_MIME]: [PROJECT_EXTENSION, ".mordisquito", ".json"] } }];
 
 export class ProjectFileError extends Error {}
 
