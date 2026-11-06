@@ -1,7 +1,6 @@
 # Archivo de proyecto: `.mordisquito`
 
-Propuesta del chat central (05-11-2026), pendiente del visto bueno de Juan antes de pedir
-cambios a las apps.
+**Aprobado por Juan el 06-11-2026.** Prioridad: que las apps funcionen con este archivo.
 
 ## Qué es
 
@@ -66,3 +65,16 @@ copia, se envía, se guarda en un pendrive o en Drive, y se abre en otro ordenad
   `readProjectFile`.
 - **TRAMA**: cuando se retome.
 - **Escritorio**: se hará al empaquetar las apps; usará las mismas funciones.
+
+## Para más adelante (decidido no hacerlo ahora)
+
+Juan ha contado lo que le ha hecho perder trabajo: falta de organización y versiones mezcladas
+o sobrescritas. Y quiere que nadie modifique el trabajo de otro y poder trabajar en varios
+sitios, también con iPad. Queda para cuando las apps funcionen:
+
+- Aviso antes de sobrescribir si el archivo cambió desde que se abrió.
+- Historial de versiones (quién, cuándo, con qué app) y versiones con nombre.
+- Equipo con roles; cada cosa firmada por quien la hizo y aviso antes de tocar lo de otro.
+- Nube con usuarios, permisos reales y sincronización entre ordenadores e iPad.
+
+Entregas al profesor: basta el PDF.
