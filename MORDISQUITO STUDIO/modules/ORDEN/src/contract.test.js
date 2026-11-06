@@ -98,7 +98,7 @@ test("sugerencia de tiempo desde los planos de SET", async () => {
   assert.deepEqual(suggestedMinutes(project, "s1"), { minutes: 35, shots: 3 });
 });
 
-test("guardar encima de un .mordisquito: solo cambia lo de ORDEN y respeta lo que guardó SET", async () => {
+test("guardar encima del archivo de proyecto: solo cambia lo de ORDEN y respeta lo que guardó SET", async () => {
   const { readProjectFile, writeProjectFile } = await import("../../../core/shared-data/projectFile.js");
   const opened = readProjectFile(writeProjectFile(scripted(), { app: "TRAMA" })).project;
   // Mientras ORDEN trabaja, SET guarda sus plantas y un plano en el mismo archivo.

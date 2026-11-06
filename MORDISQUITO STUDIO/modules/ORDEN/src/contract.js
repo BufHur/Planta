@@ -6,36 +6,16 @@
 // - Reparto y equipo técnico viven en `people`, cuyo dueño es ORDEN.
 // Todo pasa por aquí para que el resto de la app no sepa dónde vive cada dato.
 
-import { FIELD_OWNERSHIP, FILLABLE, canEdit, createEntity, nameKey } from "../../../core/shared-data/studioProject.js";
+import { createEntity, nameKey } from "../../../core/shared-data/studioProject.js";
+import { canWriteField as canWriteFieldOf, mergeOwnModule, writeFields as writeFieldsOf } from "../../../core/shared-data/mergeModule.js";
 import { MODULE } from "./plan.js";
 
-const empty = (value) => value === null || value === undefined || String(value).trim() === "";
-
-const filling = (kind, entity, key) => FILLABLE[kind]?.includes(key) && !canEdit(kind, entity, MODULE);
-
-// ¿Puede ORDEN escribir este campo de este dato? Mismas reglas que importModuleData: un campo
+// Reglas comunes de escritura (core/shared-data/mergeModule.js), en nombre de ORDEN: un campo
 // FILLABLE se escribe si está vacío o si lo rellenó ORDEN (filledBy), hasta que lo mande el dueño.
-export function canWriteField(kind, entity, key) {
-  if (!entity) return false;
-  return canEdit(kind, entity, MODULE) || FIELD_OWNERSHIP[kind]?.[key] === MODULE
-    || (FILLABLE[kind]?.includes(key) && (empty(entity[key]) || entity.filledBy?.[key] === MODULE));
-}
+export const canWriteField = (kind, entity, key) => canWriteFieldOf(kind, entity, key, MODULE);
+export const writeFields = (project, kind, id, fields) => writeFieldsOf(project, kind, id, fields, MODULE);
 
-// Escribe los campos permitidos de un dato compartido; los demás se ignoran. Al rellenar un
-// campo FILLABLE ajeno se anota en `filledBy`; al vaciarlo, la anotación desaparece.
-export function writeFields(project, kind, id, fields) {
-  const entity = project[kind].find((item) => item.id === id);
-  const allowed = Object.fromEntries(Object.entries(fields).filter(([key]) => canWriteField(kind, entity, key)));
-  if (!Object.keys(allowed).length) return project;
-  const filledBy = { ...entity.filledBy };
-  Object.entries(allowed).filter(([key]) => filling(kind, entity, key)).forEach(([key, value]) => {
-    if (empty(value)) delete filledBy[key];
-    else filledBy[key] = MODULE;
-  });
-  const { filledBy: _old, ...rest } = { ...entity, ...allowed };
-  const updated = Object.keys(filledBy).length ? { ...rest, filledBy } : rest;
-  return { ...project, [kind]: project[kind].map((item) => (item.id === id ? updated : item)) };
-}
+const empty = (value) => value === null || value === undefined || String(value).trim() === "";
 
 const scene = (project, sceneId) => project.scenes.find((item) => item.id === sceneId);
 
@@ -106,44 +86,11 @@ export function migrateToContract(project) {
   return { project: { ...next, modules: { ...next.modules, [MODULE]: { ...plan, scenes, production } } }, changed };
 }
 
-// Al guardar sobre la versión almacenada, solo se aplica lo que ORDEN puede tocar: su apartado,
-// sus provisionales, `people` (es suyo), los campos sueltos que le permite el contrato y, de la
-// obra (`work`, sin dueño), solo los campos que ORDEN cambió desde `baseWork` (la obra tal como
-// se leyó al abrir o al guardar por última vez). Lo demás (p. ej. lo que TRAMA o SET hayan
-// cambiado mientras tanto) se respeta. Sin `baseWork`, se copia la obra entera.
-export function mergeOwn(stored, project, baseWork = null) {
-  if (!stored) return project;
-  const own = (entity) => entity.provisional && entity.origin?.module === MODULE;
-  const changedWork = baseWork
-    ? Object.fromEntries(Object.entries(project.work).filter(([key, value]) => value !== baseWork[key]))
-    : project.work;
-  const merged = {
-    ...stored,
-    work: { ...stored.work, ...changedWork },
-    modules: { ...stored.modules, [MODULE]: project.modules[MODULE] },
-    people: project.people ?? [],
-  };
-  ["sequences", "scenes", "characters", "locations"].forEach((kind) => {
-    const mine = new Map(project[kind].filter(own).map((entity) => [entity.id, entity]));
-    const ours = new Map(project[kind].map((entity) => [entity.id, entity]));
-    const list = stored[kind].filter((entity) => !mine.has(entity.id)).map((entity) => {
-      const local = ours.get(entity.id);
-      if (!local) return entity;
-      const fields = Object.keys(local).filter((key) => key in entity && local[key] !== entity[key] && canWriteField(kind, entity, key));
-      if (!fields.length) return entity;
-      // Los campos rellenados llevan su anotación `filledBy` (las de otros módulos se respetan).
-      const filledBy = { ...entity.filledBy };
-      fields.filter((key) => filling(kind, entity, key)).forEach((key) => {
-        if (local.filledBy?.[key] === MODULE) filledBy[key] = MODULE;
-        else delete filledBy[key];
-      });
-      const { filledBy: _old, ...rest } = { ...entity, ...Object.fromEntries(fields.map((key) => [key, local[key]])) };
-      return Object.keys(filledBy).length ? { ...rest, filledBy } : rest;
-    });
-    merged[kind] = [...list, ...mine.values()];
-  });
-  return merged;
-}
+// Al guardar sobre el almacén o el archivo, solo se aplica lo que es de ORDEN según el contrato
+// (core/shared-data/mergeModule.js): su apartado, sus provisionales, `people`, los campos sueltos
+// que le permite el contrato y, de la obra, solo lo que cambió desde `baseWork` (la obra tal
+// como se leyó al abrir o al guardar por última vez).
+export const mergeOwn = (stored, project, baseWork = null) => mergeOwnModule(stored, project, MODULE, { baseWork });
 
 // Equipo técnico y reparto en `people` (dueño ORDEN). Departamentos y puestos habituales, como
 // la plantilla «Gestión de equipo y reparto».

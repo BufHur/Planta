@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createStudioProject, normalizeStudioProject, setModuleData } from "../../../core/shared-data/studioProject.js";
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
-import { PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError, projectFileName, readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
+import { PROJECT_EXTENSION, PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError, projectFileName, readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
   numberedCast, parseEighths, shortIntExt, allDayWarnings, sortDayScenes, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
@@ -53,7 +53,7 @@ export default function App() {
     }
   }
 
-  // Archivo de proyecto («La cena.mordisquito», ver docs/ARCHIVO-DE-PROYECTO.md): el archivo
+  // Archivo de proyecto («La cena.mordi», ver docs/ARCHIVO-DE-PROYECTO.md): el archivo
   // manda y el almacén del navegador es la copia de trabajo. `handle` (Chrome/Edge) permite
   // guardar luego encima del mismo archivo.
   const [file, setFile] = useState(null); // { handle, name, readOnly }
@@ -126,9 +126,9 @@ function Welcome({ projects, error, onPick, onFile, onPickFile, onCreate }) {
           </ul>
         </section>
       )}
-      <button className="file-button" onClick={() => onPickFile(() => input.current?.click())}>Abrir proyecto (.mordisquito)</button>
-      <input ref={input} type="file" hidden accept=".mordisquito,.json,application/json" onChange={(event) => event.target.files[0] && onFile(event.target.files[0])} />
-      {projects.length === 0 && <p className="hint">Si ya tienes el proyecto en otra app del estudio, abre su archivo .mordisquito (también valen los .json de antes).</p>}
+      <button className="file-button" onClick={() => onPickFile(() => input.current?.click())}>Abrir proyecto ({PROJECT_EXTENSION})</button>
+      <input ref={input} type="file" hidden accept={OPEN_ACCEPT} onChange={(event) => event.target.files[0] && onFile(event.target.files[0])} />
+      {projects.length === 0 && <p className="hint">Si ya tienes el proyecto en otra app del estudio, abre su archivo {PROJECT_EXTENSION} (también valen los .mordisquito y .json de antes).</p>}
     </main>
   );
 }
@@ -229,7 +229,7 @@ function Planner({ project, source, file, onFile, onChange }) {
     return () => clearTimeout(timer);
   }, [project, plan, source]);
 
-  // Guardar el archivo .mordisquito:
+  // Guardar el archivo de proyecto (PROJECT_EXTENSION):
   // - abierto en Chrome/Edge: encima del mismo archivo, releyéndolo antes y cambiando solo lo de
   //   ORDEN (así no se pisa lo que otra app haya guardado entretanto);
   // - si no, Chrome/Edge preguntan dónde guardarlo; Safari/Firefox descargan una copia.
@@ -310,7 +310,7 @@ function Planner({ project, source, file, onFile, onChange }) {
           {view === "plan" && <button className="ms-boton" onClick={addNewScene} title="Si hay una jornada seleccionada, la escena entra en ella">+ Escena</button>}
           {view === "plan" && <button className="ms-boton" onClick={addDay}>+ Jornada</button>}
           <button className="ms-boton" onClick={saveFile} disabled={file?.readOnly}
-            title={file?.handle ? `Guarda en ${file.name} (solo cambia lo de ORDEN)` : "Guarda el proyecto en un archivo .mordisquito"}>{file?.handle ? "Guardar" : "Guardar archivo"}</button>
+            title={file?.handle ? `Guarda en ${file.name} (solo cambia lo de ORDEN)` : `Guarda el proyecto en un archivo ${PROJECT_EXTENSION}`}>{file?.handle ? "Guardar" : "Guardar archivo"}</button>
           {exportPdf && <button className="ms-boton-principal" onClick={exportPdf}>Exportar PDF</button>}
         </div>
       </header>
@@ -337,6 +337,9 @@ function Planner({ project, source, file, onFile, onChange }) {
     </div>
   );
 }
+
+// Extensiones que se pueden abrir: la actual y las anteriores (.mordisquito, .json).
+const OPEN_ACCEPT = [...PROJECT_FILE_TYPES.flatMap((type) => Object.entries(type.accept).flatMap(([mime, extensions]) => [mime, ...extensions])), "application/json"].join(",");
 
 // Escribe un archivo con el permiso del navegador (Chrome/Edge lo piden la primera vez).
 async function writeHandle(handle, text) {

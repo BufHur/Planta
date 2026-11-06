@@ -10,10 +10,10 @@ producción, a partir del guion de TRAMA o desde cero.
 - `npm test`: pruebas de la lógica (`src/*.test.js`).
 - Desde el lanzador: `app.html?proyecto=prj_…` abre el proyecto común y guarda solo.
 - Suelta: lista los proyectos del almacén, crea uno nuevo («Nuevo plan de rodaje») o abre un
-  archivo de proyecto **.mordisquito** (también los .json de antes). Ver docs/ARCHIVO-DE-PROYECTO.md:
+  archivo de proyecto **.mordi** (también los .mordisquito y .json de antes). Ver docs/ARCHIVO-DE-PROYECTO.md:
   el archivo manda y el navegador guarda la copia de trabajo. «Guardar» escribe encima del mismo
   archivo en Chrome/Edge (releyéndolo y cambiando solo lo de ORDEN); si no, «Guardar archivo»
-  pregunta dónde o descarga `Título.mordisquito`. Un archivo de una versión más nueva se abre en
+  pregunta dónde o descarga `Título.mordi`. Un archivo de una versión más nueva se abre en
   solo lectura.
 
 Pantalla del design-system (como SET): marca, cabecera con las cuatro vistas y un solo botón
