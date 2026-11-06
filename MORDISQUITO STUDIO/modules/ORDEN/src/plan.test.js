@@ -178,3 +178,15 @@ test("ordenar una jornada por localización o por luz sin mover las barras", asy
   assert.deepEqual(order(sortDayScenes(project, plan, plan.days[0].id, "location")), ["a", "meal", "c", "b"]);
   assert.deepEqual(order(sortDayScenes(project, plan, plan.days[0].id, "light")), ["c", "meal", "b", "a"]);
 });
+
+test("cada actor con la hora de su primera escena del día", async () => {
+  const { castCallRows, updateDay, setSceneMinutes } = await import("./plan.js");
+  const project = sample();
+  let plan = { ...emptyPlan(), days: [createDay({ sceneIds: ["s1", "s2", "s3"] })] };
+  plan = updateDay(setSceneMinutes(setSceneMinutes(plan, "s1", 60), "s2", 90), plan.days[0].id, { start: "08:00" });
+  const rows = castCallRows(project, normalizePlan(plan), normalizePlan(plan).days[0]);
+  assert.ok(rows.length > 0);
+  rows.forEach((row) => assert.match(row.firstTime, /^\d{2}:\d{2}$/));
+  const times = { s1: "08:00", s2: "09:00", s3: "10:30" };
+  rows.forEach((row) => assert.equal(row.firstTime, times[row.items[0].sceneId]));
+});

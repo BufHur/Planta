@@ -315,17 +315,26 @@ export function workStatus(project, plan, characterId, dayNumber) {
 }
 
 // Citación de actores de una jornada: los que trabajan, con sus escenas del día.
+// Cada actor se cita a su hora: `items` son sus escenas (o partes) del día en orden de rodaje y
+// `firstTime` la hora a la que empieza la primera, según el horario de la jornada (vacía si la
+// jornada no tiene hora de inicio). Sirve para decidir su recogida y su paso por maquillaje.
 export function castCallRows(project, plan, day) {
   const number = plan.days.findIndex((item) => item.id === day.id) + 1;
+  const { times } = daySchedule(plan, day);
   return numberedCast(project)
-    .map(({ character, number: castNumber }) => ({
-      character,
-      castNumber,
-      actor: actorOf(project, character.id),
-      scenes: day.sceneIds.map((id) => sceneInfo(project, id)).filter((info) => info.characters.some((item) => item.id === character.id)).map((info) => info.code),
-      status: workStatus(project, plan, character.id, number),
-      call: day.call.castCalls[character.id] ?? {},
-    }))
+    .map(({ character, number: castNumber }) => {
+      const items = day.items.filter((item) => item.type === "scene" && sceneInfo(project, item.sceneId).characters.some((person) => person.id === character.id));
+      return {
+        character,
+        castNumber,
+        actor: actorOf(project, character.id),
+        scenes: [...new Set(items.map((item) => sceneInfo(project, item.sceneId).code))],
+        items,
+        firstTime: items.length ? times[items[0].id] ?? "" : "",
+        status: workStatus(project, plan, character.id, number),
+        call: day.call.castCalls[character.id] ?? {},
+      };
+    })
     .filter((row) => row.scenes.length);
 }
 

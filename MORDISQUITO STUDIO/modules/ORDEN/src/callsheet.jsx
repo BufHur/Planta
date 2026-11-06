@@ -1,6 +1,7 @@
 import React from "react";
 import { actorOf, crew, setActor } from "./contract.js";
 import { dayExtrasText } from "./desglose.js";
+import { exportActorCallsPdf } from "./actorCallPdf.js";
 import { lightWarnings, dayEnd, daySchedule, itemPages, castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
 
 // Filas editables (contactos, créditos, citación del equipo…): cada campo es una columna.
@@ -47,6 +48,8 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
       onChange={(event) => set({ [key]: event.target.value })} /></Field>
   );
   const cast = castCallRows(project, plan, day);
+  // Aviso: el actor queda listo después de que empiece su primera escena.
+  const late = (row) => Boolean(row.firstTime && row.call.ready && row.call.ready > row.firstTime);
   const castNumbers = new Map(numberedCast(project).map(({ character, number }) => [character.id, number]));
   const setCastCall = (characterId, fields) => set({ castCalls: { ...call.castCalls, [characterId]: { ...call.castCalls[characterId], ...fields } } });
   const schedule = daySchedule(plan, day).times;
@@ -122,7 +125,7 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
       <section>
         <h2>Citación de actores</h2>
         <table className="grid">
-          <thead><tr><th>Nº</th><th>Personaje</th><th>Actor / actriz</th><th>Escenas</th><th title="Empieza · Continúa · Descansa · Termina">ECDT</th><th>Recogida</th><th>Vest./Maq./Pel.</th><th>Listos</th><th>Fin</th></tr></thead>
+          <thead><tr><th>Nº</th><th>Personaje</th><th>Actor / actriz</th><th>Escenas</th><th title="Hora a la que empieza su primera escena, según el horario de la jornada">1.ª escena</th><th title="Empieza · Continúa · Descansa · Termina">ECDT</th><th>Recogida</th><th>Vest./Maq./Pel.</th><th>Listos</th><th>Fin</th><th /></tr></thead>
           <tbody>
             {cast.map((row) => (
               <tr key={row.character.id}>
@@ -130,15 +133,23 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
                 <td><b>{row.character.name}</b></td>
                 <td><input value={row.actor} placeholder="—" onChange={(event) => onChangeProject(setActor(project, row.character.id, event.target.value))} /></td>
                 <td>{row.scenes.join(", ")}</td>
+                <td className={late(row) ? "warn-text" : ""} title={late(row) ? `Listo a las ${row.call.ready}, después de que empiece su primera escena` : undefined}><b>{row.firstTime || "—"}</b>{late(row) && " ⚠"}</td>
                 <td><b>{row.status}</b></td>
                 {["pickup", "makeup", "ready", "end"].map((key) => (
                   <td key={key}><input type="time" value={row.call[key] ?? ""} onChange={(event) => setCastCall(row.character.id, { [key]: event.target.value })} /></td>
                 ))}
+                <td><button className="link" title="PDF de citación solo para este actor, para enviárselo" onClick={() => exportActorCallsPdf(project, plan, day.id, [row.character.id])}>Citación</button></td>
               </tr>
             ))}
           </tbody>
         </table>
         {!cast.length && <p className="hint">Ningún personaje en las escenas de esta jornada.</p>}
+        {cast.length > 0 && (
+          <p className="hint">
+            Cada actor se cita a su hora: la columna «1.ª escena» dice cuándo entra a rodar{day.start ? "" : " (pon la hora de inicio de la jornada en el plan para verla)"}.{" "}
+            <button className="link" onClick={() => exportActorCallsPdf(project, plan, day.id)}>Citaciones individuales (PDF, una hoja por actor)</button>
+          </p>
+        )}
         <Field label="Figuración" wide>
           <textarea rows={2} value={call.extras} placeholder={extrasSuggestion || "11 hombres, 9 mujeres jóvenes (25-30 años) · citación 12:00"} onChange={(event) => set({ extras: event.target.value })} />
         </Field>
