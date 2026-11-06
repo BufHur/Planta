@@ -106,15 +106,20 @@ export function migrateToContract(project) {
   return { project: { ...next, modules: { ...next.modules, [MODULE]: { ...plan, scenes, production } } }, changed };
 }
 
-// Al guardar sobre la versión almacenada, solo se aplica lo que ORDEN puede tocar: la obra,
-// su apartado, sus provisionales, `people` (es suyo) y los campos sueltos que le permite el
-// contrato. Lo demás (p. ej. lo que TRAMA haya cambiado mientras tanto) se respeta.
-export function mergeOwn(stored, project) {
+// Al guardar sobre la versión almacenada, solo se aplica lo que ORDEN puede tocar: su apartado,
+// sus provisionales, `people` (es suyo), los campos sueltos que le permite el contrato y, de la
+// obra (`work`, sin dueño), solo los campos que ORDEN cambió desde `baseWork` (la obra tal como
+// se leyó al abrir o al guardar por última vez). Lo demás (p. ej. lo que TRAMA o SET hayan
+// cambiado mientras tanto) se respeta. Sin `baseWork`, se copia la obra entera.
+export function mergeOwn(stored, project, baseWork = null) {
   if (!stored) return project;
   const own = (entity) => entity.provisional && entity.origin?.module === MODULE;
+  const changedWork = baseWork
+    ? Object.fromEntries(Object.entries(project.work).filter(([key, value]) => value !== baseWork[key]))
+    : project.work;
   const merged = {
     ...stored,
-    work: project.work,
+    work: { ...stored.work, ...changedWork },
     modules: { ...stored.modules, [MODULE]: project.modules[MODULE] },
     people: project.people ?? [],
   };

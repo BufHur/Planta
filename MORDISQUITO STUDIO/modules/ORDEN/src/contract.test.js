@@ -113,3 +113,15 @@ test("guardar encima de un .mordisquito: solo cambia lo de ORDEN y respeta lo qu
   assert.deepEqual(saved.modules.ORDEN, { version: 3, days: [] });
   assert.equal(saved.locations[0].address, "C. Mayor 1");
 });
+
+test("la obra no tiene dueño: al guardar solo van los campos que cambió ORDEN", () => {
+  const opened = { ...scripted(), work: { title: "La cena", production: "", direction: "", logo: "" } };
+  const base = opened.work;
+  // Mientras ORDEN cambia el logo, SET cambia el título en el disco.
+  const disk = { ...opened, work: { ...opened.work, title: "La cena (versión 2)" } };
+  const local = { ...opened, work: { ...opened.work, logo: "data:image/png;base64,AAA" } };
+  const merged = mergeOwn(disk, local, base);
+  assert.equal(merged.work.title, "La cena (versión 2)");
+  assert.equal(merged.work.logo, "data:image/png;base64,AAA");
+  assert.equal(mergeOwn(disk, local).work.title, "La cena");
+});

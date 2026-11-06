@@ -144,6 +144,10 @@ function Planner({ project, source, file, onFile, onChange }) {
   const [saved, setSaved] = useState(clock());
   const dirty = useRef(false);
   const sharedDirty = useRef(false);
+  // La obra (work) tal como estaba al abrir o al guardar por última vez, una para el almacén y
+  // otra para el archivo: al guardar solo van los campos que ORDEN ha cambiado desde entonces
+  // (work no tiene dueño; ver mergeOwn).
+  const baseWork = useRef({ store: project.work, file: project.work });
   // Deshacer / rehacer: estados anteriores del proyecto. Los cambios seguidos (escribir en un
   // campo) se agrupan en un solo paso si llegan con menos de 0,8 s entre ellos.
   const history = useRef({ past: [], future: [], last: 0 });
@@ -218,8 +222,9 @@ function Planner({ project, source, file, onFile, onChange }) {
   useEffect(() => {
     if (!dirty.current || source !== "store") return;
     const timer = setTimeout(() => {
-      const saving = sharedDirty.current ? store.getProject(project.id).then((stored) => store.saveProject(mergeOwn(stored, project))) : store.saveModuleData(project.id, MODULE, plan);
-      saving.then(() => { sharedDirty.current = false; setSaved(clock()); }).catch(() => setSaved("error al guardar"));
+      const work = project.work;
+      const saving = sharedDirty.current ? store.getProject(project.id).then((stored) => store.saveProject(mergeOwn(stored, project, baseWork.current.store))) : store.saveModuleData(project.id, MODULE, plan);
+      saving.then(() => { sharedDirty.current = false; baseWork.current.store = work; setSaved(clock()); }).catch(() => setSaved("error al guardar"));
     }, 500);
     return () => clearTimeout(timer);
   }, [project, plan, source]);
@@ -241,11 +246,13 @@ function Planner({ project, source, file, onFile, onChange }) {
       if (file?.handle) {
         const { project: onDisk, readOnly } = readProjectFile(await (await file.handle.getFile()).text());
         if (readOnly) throw new ProjectFileError("El archivo se guardó con una versión más nueva.");
-        await writeHandle(file.handle, writeProjectFile(mergeOwn(onDisk, project), { app: MODULE }));
+        await writeHandle(file.handle, writeProjectFile(mergeOwn(onDisk, project, baseWork.current.file), { app: MODULE }));
+        baseWork.current.file = project.work;
       } else if (window.showSaveFilePicker) {
         const handle = await window.showSaveFilePicker({ suggestedName: projectFileName(project), types: PROJECT_FILE_TYPES });
         await writeHandle(handle, writeProjectFile(project, { app: MODULE }));
         onFile({ handle, name: handle.name, readOnly: false });
+        baseWork.current.file = project.work;
       } else {
         const link = document.createElement("a");
         link.href = URL.createObjectURL(new Blob([writeProjectFile(project, { app: MODULE })], { type: PROJECT_MIME }));
