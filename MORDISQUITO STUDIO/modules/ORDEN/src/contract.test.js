@@ -97,3 +97,19 @@ test("sugerencia de tiempo desde los planos de SET", async () => {
   ];
   assert.deepEqual(suggestedMinutes(project, "s1"), { minutes: 35, shots: 3 });
 });
+
+test("guardar encima de un .mordisquito: solo cambia lo de ORDEN y respeta lo que guardó SET", async () => {
+  const { readProjectFile, writeProjectFile } = await import("../../../core/shared-data/projectFile.js");
+  const opened = readProjectFile(writeProjectFile(scripted(), { app: "TRAMA" })).project;
+  // Mientras ORDEN trabaja, SET guarda sus plantas y un plano en el mismo archivo.
+  const disk = { ...opened, modules: { ...opened.modules, SET: { plantas: 3 } }, shots: [{ id: "p1", sceneId: "s1", number: "1", status: "active" }] };
+  const diskText = writeProjectFile(disk, { app: "SET" });
+  // ORDEN, con su copia de cuando abrió, cambia su plan y la dirección de la localización.
+  const local = setLocationFields({ ...opened, modules: { ...opened.modules, ORDEN: { version: 3, days: [] } } }, "loc1", { address: "C. Mayor 1" });
+  const { project: onDisk } = readProjectFile(diskText);
+  const saved = readProjectFile(writeProjectFile(mergeOwn(onDisk, local), { app: "ORDEN" })).project;
+  assert.deepEqual(saved.modules.SET, { plantas: 3 });
+  assert.equal(saved.shots.length, 1);
+  assert.deepEqual(saved.modules.ORDEN, { version: 3, days: [] });
+  assert.equal(saved.locations[0].address, "C. Mayor 1");
+});

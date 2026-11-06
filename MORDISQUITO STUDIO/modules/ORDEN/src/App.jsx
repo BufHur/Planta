@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createStudioProject, normalizeStudioProject, setModuleData } from "../../../core/shared-data/studioProject.js";
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
+import { PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError, projectFileName, readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
   numberedCast, parseEighths, shortIntExt, allDayWarnings, sortDayScenes, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
@@ -52,11 +53,36 @@ export default function App() {
     }
   }
 
-  async function openFile(file) {
+  // Archivo de proyecto («La cena.mordisquito», ver docs/ARCHIVO-DE-PROYECTO.md): el archivo
+  // manda y el almacén del navegador es la copia de trabajo. `handle` (Chrome/Edge) permite
+  // guardar luego encima del mismo archivo.
+  const [file, setFile] = useState(null); // { handle, name, readOnly }
+
+  async function openFile(picked, handle = null) {
     try {
-      open(JSON.parse(await file.text()), "file");
-    } catch {
-      setError("El archivo no es un proyecto de MORDISQUITO STUDIO válido.");
+      const { project: read, readOnly } = readProjectFile(await picked.text());
+      let from = "file";
+      try {
+        await store.saveProject(read);
+        from = "store";
+      } catch {
+        // Sin almacén (p. ej. navegador sin IndexedDB): se trabaja solo con el archivo.
+      }
+      setFile({ handle, name: picked.name, readOnly });
+      open(read, from);
+    } catch (reason) {
+      setError(reason instanceof ProjectFileError ? reason.message : "El archivo no es un proyecto de MORDISQUITO STUDIO válido.");
+    }
+  }
+
+  // Chrome y Edge: selector del sistema, que permite guardar encima. Los demás: <input type="file">.
+  async function pickFile(fallback) {
+    if (!window.showOpenFilePicker) return fallback();
+    try {
+      const [handle] = await window.showOpenFilePicker({ types: PROJECT_FILE_TYPES, multiple: false });
+      await openFile(await handle.getFile(), handle);
+    } catch (reason) {
+      if (reason?.name !== "AbortError") setError("No se pudo abrir el archivo.");
     }
   }
 
@@ -68,12 +94,13 @@ export default function App() {
     }
   }
 
-  if (!project) return <Welcome projects={projects} error={error} onPick={(item) => open(item, "store")} onFile={openFile} onCreate={create} />;
-  return <Planner project={project} source={source} onChange={setProject} />;
+  if (!project) return <Welcome projects={projects} error={error} onPick={(item) => open(item, "store")} onFile={openFile} onPickFile={pickFile} onCreate={create} />;
+  return <Planner project={project} source={source} file={file} onFile={setFile} onChange={setProject} />;
 }
 
-function Welcome({ projects, error, onPick, onFile, onCreate }) {
+function Welcome({ projects, error, onPick, onFile, onPickFile, onCreate }) {
   const [title, setTitle] = useState("");
+  const input = useRef(null);
   return (
     <main className="welcome">
       <p className="ms-rotulo">MORDISQUITO STUDIO</p>
@@ -99,16 +126,14 @@ function Welcome({ projects, error, onPick, onFile, onCreate }) {
           </ul>
         </section>
       )}
-      <label className="file-button">
-        Abrir proyecto (.json)
-        <input type="file" accept="application/json,.json" onChange={(event) => event.target.files[0] && onFile(event.target.files[0])} />
-      </label>
-      {projects.length === 0 && <p className="hint">Si ya tienes el guion en TRAMA, ábrelo desde el lanzador o carga su archivo .json.</p>}
+      <button className="file-button" onClick={() => onPickFile(() => input.current?.click())}>Abrir proyecto (.mordisquito)</button>
+      <input ref={input} type="file" hidden accept=".mordisquito,.json,application/json" onChange={(event) => event.target.files[0] && onFile(event.target.files[0])} />
+      {projects.length === 0 && <p className="hint">Si ya tienes el proyecto en otra app del estudio, abre su archivo .mordisquito (también valen los .json de antes).</p>}
     </main>
   );
 }
 
-function Planner({ project, source, onChange }) {
+function Planner({ project, source, file, onFile, onChange }) {
   const plan = useMemo(() => normalizePlan(project.modules[MODULE] ?? emptyPlan()), [project]);
   const [view, setView] = useState("plan"); // plan | call | production | breakdown
   const [layout, setLayout] = useState(() => { try { return localStorage.getItem("orden.layout") || "vertical"; } catch { return "vertical"; } }); // vertical | horizontal
@@ -199,14 +224,41 @@ function Planner({ project, source, onChange }) {
     return () => clearTimeout(timer);
   }, [project, plan, source]);
 
-  function exportFile() {
-    const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `${project.work.title || "proyecto"}.mordisquito.json`;
-    link.click();
-    URL.revokeObjectURL(link.href);
-    setSaved("guardado");
+  // Guardar el archivo .mordisquito:
+  // - abierto en Chrome/Edge: encima del mismo archivo, releyéndolo antes y cambiando solo lo de
+  //   ORDEN (así no se pisa lo que otra app haya guardado entretanto);
+  // - si no, Chrome/Edge preguntan dónde guardarlo; Safari/Firefox descargan una copia.
+  const [fileState, setFileState] = useState(file ? "sin cambios" : "");
+  const fileChanges = useRef(0);
+  useEffect(() => { if (fileChanges.current++ && file) setFileState("cambios sin guardar"); }, [project]);
+
+  async function saveFile() {
+    if (file?.readOnly) {
+      setFileState("solo lectura: se guardó con una versión más nueva");
+      return;
+    }
+    try {
+      if (file?.handle) {
+        const { project: onDisk, readOnly } = readProjectFile(await (await file.handle.getFile()).text());
+        if (readOnly) throw new ProjectFileError("El archivo se guardó con una versión más nueva.");
+        await writeHandle(file.handle, writeProjectFile(mergeOwn(onDisk, project), { app: MODULE }));
+      } else if (window.showSaveFilePicker) {
+        const handle = await window.showSaveFilePicker({ suggestedName: projectFileName(project), types: PROJECT_FILE_TYPES });
+        await writeHandle(handle, writeProjectFile(project, { app: MODULE }));
+        onFile({ handle, name: handle.name, readOnly: false });
+      } else {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([writeProjectFile(project, { app: MODULE })], { type: PROJECT_MIME }));
+        link.download = projectFileName(project);
+        link.click();
+        URL.revokeObjectURL(link.href);
+      }
+      setFileState(`archivo guardado ${clock()}`);
+      if (source !== "store") setSaved(clock());
+    } catch (reason) {
+      if (reason?.name === "AbortError") return;
+      setFileState(reason instanceof ProjectFileError ? reason.message : "no se pudo guardar el archivo");
+    }
   }
 
   function addDay() {
@@ -235,7 +287,7 @@ function Planner({ project, source, onChange }) {
             {VIEWS.map(([key, label]) => <button key={key} className={view === key ? "activa" : ""} onClick={() => setView(key)}>{label}</button>)}
           </nav>
           <div className="ms-estado-guardado">
-            {source === "store" ? `En este navegador · ${saved}` : `Abierto desde archivo · ${saved}`}
+            {file ? `${file.name}${file.readOnly ? " (solo lectura)" : ""} · ${fileState || "sin cambios"}` : source === "store" ? `En este navegador · ${saved}` : `Sin guardar · ${saved}`}
             <button className="ms-boton-icono deshacer" onClick={undo} disabled={!history.current.past.length} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
             <button className="ms-boton-icono deshacer" onClick={redo} disabled={!history.current.future.length} title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>
           </div>
@@ -250,7 +302,8 @@ function Planner({ project, source, onChange }) {
           {view === "plan" && pending.length > 0 && <button className="ms-boton" onClick={() => change(proposeByLocation(project, plan))} title="Crea una jornada por cada localización con las escenas que aún no tienen jornada">Una jornada por localización</button>}
           {view === "plan" && <button className="ms-boton" onClick={addNewScene} title="Si hay una jornada seleccionada, la escena entra en ella">+ Escena</button>}
           {view === "plan" && <button className="ms-boton" onClick={addDay}>+ Jornada</button>}
-          {source === "file" && <button className="ms-boton" onClick={exportFile} title="Abierto desde archivo: guarda el proyecto con el plan">Guardar proyecto</button>}
+          <button className="ms-boton" onClick={saveFile} disabled={file?.readOnly}
+            title={file?.handle ? `Guarda en ${file.name} (solo cambia lo de ORDEN)` : "Guarda el proyecto en un archivo .mordisquito"}>{file?.handle ? "Guardar" : "Guardar archivo"}</button>
           {exportPdf && <button className="ms-boton-principal" onClick={exportPdf}>Exportar PDF</button>}
         </div>
       </header>
@@ -276,6 +329,13 @@ function Planner({ project, source, onChange }) {
       {view === "breakdown" && <main className="area"><BreakdownView project={project} plan={plan} sceneId={breakdownSceneId} onSelectScene={setBreakdownSceneId} onChange={change} onChangeProject={changeProject} /></main>}
     </div>
   );
+}
+
+// Escribe un archivo con el permiso del navegador (Chrome/Edge lo piden la primera vez).
+async function writeHandle(handle, text) {
+  const writable = await handle.createWritable();
+  await writable.write(text);
+  await writable.close();
 }
 
 // Hora de guardado, como en SET: «En este navegador · 11:36».
