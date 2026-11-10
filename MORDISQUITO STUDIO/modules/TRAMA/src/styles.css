@@ -882,3 +882,14 @@ button {
 .scene-meta-fields input { width: 100%; min-height: 30px; padding: 0 8px; border: 0; border-bottom: 1px solid var(--piedra-suave); outline: 0; background: var(--control); font: inherit; font-size: 13px; }
 .scene-meta-fields input:focus { border-bottom-color: var(--mordisco); }
 .scene-meta-fields label:last-child { grid-column: 1 \/ -1; }
+
+.screenplay-pages[hidden] { display: none; }
+.outline { width: min(760px, calc(100% - 48px)); margin: 0 auto; padding: 0; list-style: none; display: grid; gap: 8px; }
+.outline-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; width: 100%; padding: 14px 16px; text-align: left; border: 1px solid var(--linea); background: var(--papel-claro); cursor: pointer; }
+.outline-row:hover { border-color: var(--mordisco); }
+.outline-code { color: var(--mordisco); font: 600 22px/1 var(--fuente-titulos); }
+.outline-body { display: grid; gap: 5px; min-width: 0; }
+.outline-body strong { font-size: 13px; letter-spacing: 0.04em; }
+.outline-summary { font: 400 15px/1.45 var(--fuente-titulos); }
+.outline-summary.empty { color: var(--piedra); font-style: italic; }
+.outline-body small { color: var(--piedra); font-size: 11.5px; }

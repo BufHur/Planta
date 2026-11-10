@@ -10,11 +10,9 @@ import {
   Eye,
   EyeOff,
   Languages,
-  Menu,
   Plus,
   Save,
   Search,
-  Settings2,
 } from "lucide-react";
 import {
   BLOCK_TYPES,
@@ -146,6 +144,7 @@ function App() {
   // link: { project, fileName, readOnly, baseWork, savedAt } del archivo .mordi abierto.
   const [link, setLink] = useState(loadInitialLink);
   const [fileMessage, setFileMessage] = useState("");
+  const [view, setView] = useState("guion");
   const fileHandleRef = useRef(null);
   const fileInputRef = useRef(null);
   const [query, setQuery] = useState("");
@@ -691,9 +690,6 @@ function App() {
     <main className="app-shell">
       <header className="topbar">
         <div className="brand-cluster">
-          <button className="icon-button" aria-label="Menu">
-            <Menu size={19} />
-          </button>
           <div className="brand-lockup">
             <div className="brand-row">
               <div className="brand-word">TRAMA</div>
@@ -775,9 +771,6 @@ function App() {
           >
             <FileDown size={16} />
             {copy.exportPdf}
-          </button>
-          <button className="icon-button" aria-label="Opciones">
-            <Settings2 size={18} />
           </button>
         </div>
       </header>
@@ -889,15 +882,51 @@ function App() {
 
         <section className="editor-stage" aria-label="Editor de guion">
           <div className="floating-tools">
-            <button className="tool-tab active">
+            <button className={view === "guion" ? "tool-tab active" : "tool-tab"} onClick={() => setView("guion")}>
               <FileText size={15} />
               Guion
             </button>
-            <button className="tool-tab">Escaleta</button>
-            <button className="tool-tab">Producción</button>
+            <button className={view === "escaleta" ? "tool-tab active" : "tool-tab"} onClick={() => setView("escaleta")}>
+              Escaleta
+            </button>
           </div>
 
-          <div className="screenplay-pages" aria-label="Paginas A4 del guion">
+          {view === "escaleta" && (
+            <ol className="outline" aria-label="Escaleta">
+              {scenes.length === 0 && <li className="empty-note">La escaleta aparecerá al escribir encabezados de escena.</li>}
+              {scenes.map((scene) => {
+                const measure = measures.get(scene.id);
+                const heading = doc.blocks.find((block) => block.id === scene.id);
+                const summary = firstAction(doc.blocks, scene.id);
+                return (
+                  <li key={scene.id}>
+                    <button
+                      className="outline-row"
+                      onClick={() => {
+                        setView("guion");
+                        focusScene(scene.id);
+                      }}
+                    >
+                      <span className="outline-code">{numbering.get(scene.id)?.code}</span>
+                      <span className="outline-body">
+                        <strong>{scene.title}</strong>
+                        <span className={summary ? "outline-summary" : "outline-summary empty"}>{summary || "Sin acción todavía"}</span>
+                        <small>
+                          {[
+                            heading?.storyDay ? `Día ${heading.storyDay}` : null,
+                            `${formatEighths(measure?.pageEighths)} pág.`,
+                            scene.characters.join(", ") || null,
+                          ].filter(Boolean).join(" · ")}
+                        </small>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+
+          <div className="screenplay-pages" aria-label="Paginas A4 del guion" hidden={view !== "guion"}>
             {paginatedBlocks.map((page, pageIndex) => (
               <article
                 key={pageIndex}
@@ -1053,10 +1082,6 @@ function App() {
             <Languages size={15} />
             {copy.language}
           </button>
-          <button className="bottom-control">
-            <FileText size={15} />
-            {copy.mode}
-          </button>
         </div>
         <div className="bottom-center">
           <span>{doc.blocks.length} bloques</span>
@@ -1066,11 +1091,19 @@ function App() {
         </div>
         <div className="bottom-group">
           <span className="scale-note">Formato cine estándar</span>
-          <ChevronDown size={15} />
         </div>
       </footer>
     </main>
   );
+}
+
+// Primera acción de la escena, como resumen en la escaleta.
+function firstAction(blocks, sceneId) {
+  const start = blocks.findIndex((block) => block.id === sceneId);
+  for (let index = start + 1; index < blocks.length && blocks[index].type !== "scene-heading"; index += 1) {
+    if (blocks[index].type === "action" && blocks[index].text.trim()) return blocks[index].text.trim();
+  }
+  return "";
 }
 
 function PanelHeader({ title, shortTitle, number, compact = false, collapsed = false, onToggle }) {
