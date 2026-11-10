@@ -222,7 +222,10 @@ export function importModuleData(project, module, incoming = {}) {
           : refs[target]?.[raw[refKey]] ?? lookupByOrigin(next, target, module, raw[refKey]) ?? null;
       });
       const ref = String(raw.ref ?? "");
-      let index = ref ? list.findIndex((entity) => entity.origin?.module === module && entity.origin.ref === ref) : -1;
+      // Un módulo puede señalar con `id` un dato que ya conoce (p. ej. TRAMA al escribir el guion
+      // de un proyecto que empezó en SET): así lo adopta aunque no lo haya creado él.
+      let index = raw.id ? list.findIndex((entity) => entity.id === raw.id && !seen.has(entity.id)) : -1;
+      if (index < 0 && ref) index = list.findIndex((entity) => entity.origin?.module === module && entity.origin.ref === ref);
       if (index < 0) {
         const key = matchKey(kind, resolved, next);
         index = key ? list.findIndex((entity) => !seen.has(entity.id) && matchKey(kind, entity, next) === key) : -1;

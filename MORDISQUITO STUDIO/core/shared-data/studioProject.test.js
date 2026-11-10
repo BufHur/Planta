@@ -178,3 +178,20 @@ test("reparto y equipo viven en people, enlazados a los personajes", () => {
   assert.deepEqual(next.people.find((person) => person.name === "Ana Ruiz").characterIds, [lucia.id]);
   assert.equal(next.people.find((person) => person.name === "Leo").provisional, false);
 });
+
+test("con id, el dueño adopta un dato que creó otra app aunque no coincidan número ni letra", () => {
+  const { project } = importModuleData(createStudioProject(), "SET", {
+    sequences: [{ ref: "q", number: "3" }],
+    scenes: [{ ref: "s", sequenceRef: "q", letter: "B" }],
+  });
+  const sceneId = project.scenes[0].id;
+  const { project: next, report } = importModuleData(project, "TRAMA", {
+    sequences: [{ ref: "seq-1", number: "1" }],
+    scenes: [{ ref: "blk-1", id: sceneId, sequenceRef: "seq-1", letter: "A", heading: "INT. COCINA - NOCHE" }],
+  });
+  const scene = next.scenes.find((item) => item.id === sceneId);
+  assert.equal(next.scenes.filter((item) => item.status === "active").length, 1);
+  assert.equal(scene.provisional, false);
+  assert.deepEqual(scene.origin, { module: "TRAMA", ref: "blk-1" });
+  assert.equal(report.adopted.length, 1);
+});
