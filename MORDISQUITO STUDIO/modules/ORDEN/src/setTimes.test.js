@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { readProjectFile } from "../../../core/shared-data/projectFile.js";
-import { suggestedMinutes } from "./contract.js";
+import { sceneShots, suggestedMinutes } from "./contract.js";
 import { castCallRows, createDay, dayBudget, dayEnd, daySchedule, emptyPlan, normalizePlan, setSceneMinutes, updateDay } from "./plan.js";
 
 const base = readProjectFile(fs.readFileSync(new URL("./fixtures/la-cena-set.mordi", import.meta.url), "utf8")).project;
@@ -31,8 +31,12 @@ test("la sugerencia suma preparación y rodaje de los planos de SET de esa escen
     shot(4, 30, 30, { status: "missing" }), // borrado en SET: no cuenta
     shot(5, 60, 60, { sceneId: "otra_escena" }), // de otra escena: no cuenta
   ]);
-  assert.deepEqual(suggestedMinutes(project, sceneId), { minutes: 55, shots: 3 });
-  assert.equal(suggestedMinutes(withShots([shot(1, null, null)]), sceneId), null);
+  assert.deepEqual(suggestedMinutes(project, sceneId), { minutes: 55, shots: 3, timed: 3 });
+  // null es «aún sin decidir en SET», no 0: sin ningún tiempo no hay sugerencia, y si faltan
+  // planos por cronometrar la suma lo dice (timed < shots).
+  assert.equal(suggestedMinutes(withShots([shot(1, null, null), shot(2, null, null)]), sceneId), null);
+  assert.deepEqual(sceneShots(withShots([shot(1, null, null), shot(2, null, null)]), sceneId).shots.length, 2);
+  assert.deepEqual(suggestedMinutes(withShots([shot(1, 10, 5), shot(2, null, null)]), sceneId), { minutes: 15, shots: 2, timed: 1 });
 });
 
 test("la jornada y la orden del día usan el tiempo solo cuando se acepta", () => {

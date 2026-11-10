@@ -17,7 +17,7 @@ import { CallSheetView } from "./callsheet.jsx";
 import { ProductionView } from "./production.jsx";
 import { BreakdownView } from "./breakdown.jsx";
 import { exportBreakdownPdf } from "./breakdownPdf.js";
-import { suggestedMinutes, setLocationFields, actorOf, canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
+import { sceneShots, suggestedMinutes, setLocationFields, actorOf, canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
 import mordisco from "../../../design-system/icons/mordisquito-slashes-red.png";
 import { INT_EXT, TIMES_OF_DAY, addScene, canEditScene, removeScene, sceneForm, toggleCharacter, updateScene } from "./scenes.js";
 
@@ -486,13 +486,19 @@ function SceneEditor({ project, plan, sceneId, selected, onChange, onChangeProje
 // Tiempo sugerido por los planos de SET, para aceptarlo con un clic (no se usa hasta entonces).
 function TimeSuggestion({ project, plan, sceneId, onChange }) {
   const suggestion = suggestedMinutes(project, sceneId);
-  if (!suggestion) return null;
+  const { shots } = sceneShots(project, sceneId);
+  if (!suggestion) {
+    // Planos en SET pero sin cronometrar: se dice, para que no parezca que no hay guion técnico.
+    return shots.length ? <p className="sugerencia">SET tiene {shots.length} {shots.length === 1 ? "plano" : "planos"} de esta escena, aún sin tiempos.</p> : null;
+  }
   const current = sceneMinutes(plan, sceneId);
-  if (current === suggestion.minutes) return null;
+  if (current === suggestion.minutes && suggestion.timed === suggestion.shots) return null;
+  const partial = suggestion.timed < suggestion.shots;
   return (
     <p className="sugerencia">
-      Los planos de SET suman <b>{formatDuration(suggestion.minutes)}</b> ({suggestion.shots} planos).{" "}
-      <button className="link" onClick={() => onChange(setSceneMinutes(plan, sceneId, suggestion.minutes))}>{current ? "Usar este tiempo" : "Aceptar"}</button>
+      Los planos de SET suman <b>{formatDuration(suggestion.minutes)}</b>{" "}
+      ({partial ? `${suggestion.timed} de ${suggestion.shots} planos con tiempo: faltan por cronometrar` : `${suggestion.shots} planos`}).{" "}
+      {current !== suggestion.minutes && <button className="link" onClick={() => onChange(setSceneMinutes(plan, sceneId, suggestion.minutes))}>{current ? "Usar este tiempo" : "Aceptar"}</button>}
     </p>
   );
 }
@@ -779,7 +785,7 @@ function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, drag
       <div className={`cell ${info.scene?.locationId ? "toggle" : ""}`} title="Localización natural o estudio" onClick={info.scene?.locationId ? open("kind") : undefined}>{locationKind(project, info.id)}</div>
       <div className={`cell ${onPages ? "toggle" : ""}`} title={onPages ? "Páginas (1 2/8)" : "Páginas del guion: se corrigen en TRAMA"} onClick={onPages && open("pages")}>{formatEighths(pages) || <span className="empty">+</span>}</div>
       <div className={`cell toggle ${!minutes && suggestion ? "sugerido" : ""}`} onClick={open("minutes")}
-        title={!minutes && suggestion ? `Sugerido por los planos de SET (${suggestion.shots} planos): clic para revisarlo y aceptarlo` : "Tiempo estimado (1h30, 45m)"}>
+        title={!minutes && suggestion ? `Sugerido por los planos de SET (${suggestion.timed === suggestion.shots ? `${suggestion.shots} planos` : `solo ${suggestion.timed} de ${suggestion.shots} planos tienen tiempo`}): clic para revisarlo y aceptarlo` : "Tiempo estimado (1h30, 45m)"}>
         {formatDuration(minutes) || (suggestion ? `≈${formatDuration(suggestion.minutes)}` : <span className="empty">+</span>)}
       </div>
       <div className="cell sheet-no" title="Nº de hoja de desglose">{sheetNumber(project, info.id)}</div>

@@ -95,7 +95,7 @@ test("sugerencia de tiempo desde los planos de SET", async () => {
     { id: "p3", sceneId: "s1", setupMinutes: null, shootMinutes: null, status: "active" },
     { id: "p4", sceneId: "otra", setupMinutes: 60, shootMinutes: 60, status: "active" },
   ];
-  assert.deepEqual(suggestedMinutes(project, "s1"), { minutes: 35, shots: 3 });
+  assert.deepEqual(suggestedMinutes(project, "s1"), { minutes: 35, shots: 3, timed: 2 });
 });
 
 test("guardar encima del archivo de proyecto: solo cambia lo de ORDEN y respeta lo que guardó SET", async () => {

@@ -130,12 +130,20 @@ export function creditsFromCrew(project) {
   })).filter((row) => row.names);
 }
 
-// Sugerencia de tiempo de una escena a partir de sus planos en SET (preparación + rodaje de
-// cada plano). Solo es una sugerencia: ORDEN no la usa hasta que la persona la acepta.
-// Devuelve { minutes, shots } o null si ningún plano de la escena tiene tiempos.
-export function suggestedMinutes(project, sceneId) {
+// Planos de SET de una escena (sin los borrados) y cuántos tienen tiempo. Un tiempo vacío (null)
+// es que la persona aún no lo ha decidido en SET: no cuenta como 0.
+export function sceneShots(project, sceneId) {
   const shots = (project.shots ?? []).filter((shot) => shot.sceneId === sceneId && shot.status !== "missing");
   const timed = shots.filter((shot) => shot.setupMinutes != null || shot.shootMinutes != null);
+  return { shots, timed };
+}
+
+// Sugerencia de tiempo de una escena a partir de sus planos en SET (preparación + rodaje de los
+// planos que tienen tiempo). Solo es una sugerencia: ORDEN no la usa hasta que la persona la
+// acepta. Devuelve { minutes, shots, timed } o null si ningún plano tiene tiempos todavía;
+// con `timed < shots` la suma está incompleta (faltan planos por cronometrar en SET).
+export function suggestedMinutes(project, sceneId) {
+  const { shots, timed } = sceneShots(project, sceneId);
   if (!timed.length) return null;
-  return { minutes: timed.reduce((sum, shot) => sum + (Number(shot.setupMinutes) || 0) + (Number(shot.shootMinutes) || 0), 0), shots: shots.length };
+  return { minutes: timed.reduce((sum, shot) => sum + (Number(shot.setupMinutes) || 0) + (Number(shot.shootMinutes) || 0), 0), shots: shots.length, timed: timed.length };
 }
