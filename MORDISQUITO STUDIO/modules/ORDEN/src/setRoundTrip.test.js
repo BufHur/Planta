@@ -62,3 +62,37 @@ test("ORDEN planifica, guarda encima y conserva intacto lo de SET", () => {
   const again = readProjectFile(writeProjectFile({ ...saved, modules: { ...saved.modules, SET: { ...saved.modules.SET, activePlanId: saved.modules.SET.activePlanId } } }, { app: "SET" })).project;
   assert.deepEqual(again.modules.ORDEN, saved.modules.ORDEN);
 });
+
+test("los personajes de SET salen en la tira, la orden del día y el calendario, y se les asigna actor", async () => {
+  const { actorOf, setActor } = await import("./contract.js");
+  const { castCallRows, castDayOutOfDays, createDay, numberedCast } = await import("./plan.js");
+  const { canEditScene } = await import("./scenes.js");
+  const original = readProjectFile(diskText).project;
+  const opened = openInOrden(diskText);
+  const sceneId = opened.scenes[0].id;
+  const names = (list) => list.map((item) => item.name ?? item.character.name);
+
+  // Tira: los personajes numerados y en la escena.
+  assert.deepEqual(names(numberedCast(opened).map((row) => row.character)), ["Lucía", "Toni"]);
+  assert.deepEqual(names(sceneInfo(opened, sceneId).characters), ["Lucía", "Toni"]);
+  // La escena es de SET: ORDEN no mete ni saca personajes de ella.
+  assert.equal(canEditScene(opened, sceneId), false);
+
+  // Orden del día y calendario de actores, con una jornada.
+  const plan = normalizePlan({ ...emptyPlan(), days: [createDay({ sceneIds: [sceneId], start: "09:00" })] });
+  const rows = castCallRows(opened, plan, plan.days[0]);
+  assert.deepEqual(rows.map((row) => [row.character.name, row.scenes.join(), row.status, row.firstTime]), [["Lucía", "1A", "E/T", "09:00"], ["Toni", "1A", "E/T", "09:00"]]);
+  assert.deepEqual(castDayOutOfDays(opened, plan).map((row) => [row.character.name, row.statuses, row.worked]), [["Lucía", ["E/T"], 1], ["Toni", ["E/T"], 1]]);
+
+  // Actor en people (de ORDEN), sin tocar el personaje (de SET).
+  const lucia = opened.characters.find((character) => character.name === "Lucía");
+  let local = setActor(opened, lucia.id, "Marta Pérez");
+  assert.equal(actorOf(local, lucia.id), "Marta Pérez");
+  assert.deepEqual(local.characters, opened.characters);
+  local = { ...local, modules: { ...local.modules, [MODULE]: plan } };
+  const saved = readProjectFile(writeProjectFile(mergeOwn(readProjectFile(diskText).project, local, opened.work), { app: MODULE })).project;
+  assert.deepEqual(saved.characters, original.characters);
+  assert.deepEqual(saved.modules.SET, original.modules.SET);
+  assert.equal(actorOf(saved, lucia.id), "Marta Pérez");
+  assert.equal(saved.people[0].kind, "reparto");
+});
