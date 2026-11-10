@@ -237,6 +237,16 @@ function Planner({ project, source, file, onFile, onChange }) {
   const fileChanges = useRef(0);
   useEffect(() => { if (fileChanges.current++ && file) setFileState("cambios sin guardar"); }, [project]);
 
+  // Aviso del navegador al cerrar o recargar con cambios que aún no están en el archivo (la
+  // copia del navegador sí se guarda sola, pero lo que vale es el archivo).
+  const unsavedFile = Boolean(file && !file.readOnly && fileState === "cambios sin guardar");
+  useEffect(() => {
+    if (!unsavedFile) return undefined;
+    const warn = (event) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsavedFile]);
+
   async function saveFile() {
     if (file?.readOnly) {
       setFileState("solo lectura: se guardó con una versión más nueva");
@@ -528,12 +538,13 @@ function Inspector({ project, plan, selected, onSelect, onChange, onChangeProjec
       <div className="inspector">
         <strong>ESC. {info.code}</strong>
         <span>{[info.intExt, info.location || info.heading, info.timeOfDay].filter(Boolean).join(" · ")}</span>
+        {info.scene && <p className="ms-ayuda">{info.scene.provisional ? `Escena creada en ${info.scene.origin?.module ?? "otra app"}: se edita allí.` : "Escena del guion: se edita en TRAMA."} Aquí puedes poner páginas (si faltan), tiempo, jornada y partes.</p>}
         <label>Págs. {canEditPages(project, selected.id)
           ? <PagesInput value={scenePages(project, selected.id)} onCommit={(pages) => onChangeProject(setScenePages(project, selected.id, pages))} />
           : <b title="Las páginas de esta escena vienen del guion: se corrigen en TRAMA">{formatEighths(scenePages(project, selected.id))}</b>}</label>
         {info.summary && <span className="muted clip">{info.summary}</span>}
         <span className="spacer" />
-        <TimeSuggestion project={project} plan={plan} sceneId={sceneId} onChange={onChange} />
+        <TimeSuggestion project={project} plan={plan} sceneId={selected.id} onChange={onChange} />
       <PartButtons plan={plan} selected={selected} onChange={onChange} />
         {planned && <button onClick={() => onChange(moveScene(plan, selected.id, null))}>Quitar de la jornada</button>}
         <button onClick={onClear}>Cerrar</button>
