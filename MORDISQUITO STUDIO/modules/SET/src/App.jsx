@@ -1327,6 +1327,32 @@ function measurePdfText(value, size, bold) {
   return pdfMeasureContext.measureText(String(value ?? "")).width;
 }
 
+// El logo de la productora (work.logo, un data URL) en JPEG sobre fondo blanco, que es lo que
+// incrusta el PDF. Si no hay logo o no se puede leer, el PDF sale sin él.
+function logoForPdf(dataUrl) {
+  if (!dataUrl) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const scale = Math.min(1, 480 / image.naturalWidth, 200 / image.naturalHeight);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve({ jpeg: atob(canvas.toDataURL("image/jpeg", 0.92).split(",")[1]), pixelWidth: canvas.width, pixelHeight: canvas.height });
+      } catch {
+        resolve(null);
+      }
+    };
+    image.onerror = () => resolve(null);
+    image.src = dataUrl;
+  });
+}
+
 const safeFileName = (value) => String(value || "set").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "set";
 
 // Rótulo de estancia (Dormitorio, Balcón…): un texto con estilo propio, como en las plantas a mano.
@@ -3801,7 +3827,8 @@ export default function App() {
     setNotice("Preparando documento PDF");
     try {
       const sheet = await capturePdfSheet();
-      const bytes = buildPlanPdf({ sheets: [sheet], measure: measurePdfText });
+      const logo = await logoForPdf(projectRef.current.workspace?.studio?.work?.logo);
+      const bytes = buildPlanPdf({ sheets: [sheet], logo, measure: measurePdfText });
       downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${safeFileName(scene)}.pdf`);
       setNotice("Documento PDF exportado");
     } catch {
@@ -3824,7 +3851,8 @@ export default function App() {
         }
         sheets.push(await capturePdfSheet());
       }
-      const bytes = buildPlanPdf({ sheets, documentTitle: group.title, measure: measurePdfText });
+      const logo = await logoForPdf(projectRef.current.workspace?.studio?.work?.logo);
+      const bytes = buildPlanPdf({ sheets, documentTitle: group.title, logo, measure: measurePdfText });
       downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${safeFileName(group.title)}.pdf`);
       setNotice(`${group.title}: PDF exportado`);
     } catch {

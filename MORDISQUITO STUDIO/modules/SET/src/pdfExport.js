@@ -107,7 +107,8 @@ function shotCells(row) {
 //
 // Con `sheets` se encadenan varias escenas (un escenario o una secuencia completos): cada
 // una con su hoja de planta y su lista de planos, y la numeración de páginas es común.
-export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: singlePlan = null, rows: singleRows = [], notes: singleNotes = "", legend: singleLegend = [], documentTitle = "", measure }) {
+// `logo`: el de la productora (work.logo) ya en JPEG ({ jpeg, pixelWidth, pixelHeight }), para la cabecera común.
+export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: singlePlan = null, rows: singleRows = [], notes: singleNotes = "", legend: singleLegend = [], documentTitle = "", logo = null, measure }) {
   const entries = sheets ?? [{ sheet: singleSheet, plan: singlePlan, rows: singleRows, notes: singleNotes, legend: singleLegend }];
   const { width: W, height: H, margin: M } = PAGE;
   const pages = [];
@@ -130,7 +131,15 @@ export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: sin
     const headerY = H - M + 12;
     text(M, headerY, work, { size: 7.5, bold: true });
     if (sheet.production) text(M + measure(work, 7.5, true), headerY, ` · ${sheet.production}`, { size: 7.5, fill: STONE });
-    text(W - M, headerY, documentName.toUpperCase(), { size: 7.5, bold: true, align: "right" });
+    let right = W - M;
+    if (logo) {
+      // El logo, a la derecha y a la altura de la línea, con su proporción (sin pasar de 64 pt de ancho).
+      const height = 14;
+      const width = Math.min(64, height * logo.pixelWidth / logo.pixelHeight);
+      page.push({ type: "image", image: entries.length, x: right - width, y: headerY - 3, width, height: width * logo.pixelHeight / logo.pixelWidth });
+      right -= width + 8;
+    }
+    text(right, headerY, documentName.toUpperCase(), { size: 7.5, bold: true, align: "right" });
     line(M, headerY - 5, W - M, headerY - 5);
   };
   entries.forEach(({ sheet = {}, plan = null, rows = [], notes = "", legend = [] }, entryIndex) => {
@@ -291,7 +300,7 @@ export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: sin
   });
 
   const title = documentTitle || [first.workTitle || first.fileTitle || "Planta de cámara", entries.length === 1 ? first.sceneCode : ""].filter(Boolean).join(" · ");
-  return serializePdf(pages, { title, images: entries.map((entry) => entry.plan) });
+  return serializePdf(pages, { title, images: [...entries.map((entry) => entry.plan), logo] });
 }
 
 const hexColor = (hex) => {
@@ -345,7 +354,7 @@ function serializePdf(pages, { title, images = [] }) {
   const pagesId = add("");
   const regular = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
   const bold = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
-  // Una imagen por escena; cada hoja de planta dibuja la suya (/Im1, /Im2…).
+  // Una imagen por escena; cada hoja de planta dibuja la suya (/Im1, /Im2…). La última es el logo.
   const imageIds = images.map((plan) => (plan
     ? add(`<< /Type /XObject /Subtype /Image /Width ${plan.pixelWidth} /Height ${plan.pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${plan.jpeg.length} >>\nstream\n${plan.jpeg}\nendstream`)
     : null));

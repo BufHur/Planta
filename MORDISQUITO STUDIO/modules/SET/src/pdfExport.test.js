@@ -54,6 +54,7 @@ test("genera un PDF válido con hoja fija, imagen y tabla paginada", () => {
   assert.equal((pdf.match(/\/Type \/Page /g) ?? []).length, pageCount);
   assert.ok(pdf.includes(`(${pageCount} / ${pageCount})`));
   assert.ok(pdf.includes("(GUION T\xc9CNICO)"));
+  assert.ok(!pdf.includes("/Im2"));
   // Los paréntesis van escapados dentro de las cadenas PDF.
   assert.ok(pdf.includes("Guion t\xe9cnico \\(continuaci\xf3n\\)"));
   assert.ok(pdf.includes("(Ana entra \\(por la puerta\\)"));
@@ -94,4 +95,19 @@ test("encadena varias escenas (un escenario o una secuencia) con su imagen cada 
   assert.ok(pdf.includes("IMG0") && pdf.includes("IMG1"));
   assert.ok(pdf.includes("(ESC. 3A)") && pdf.includes("(ESC. 4A)"));
   assert.ok(pdf.includes("/Title (Banco)"));
+});
+
+test("el logo de la productora va en la cabecera común del guion técnico", () => {
+  const jpeg = "\xff\xd8\xff\xe0FAKEJPEG\xff\xd9";
+  const bytes = buildPlanPdf({
+    sheet: { workTitle: "La cena", production: "El Mordisquito Films" },
+    plan: { jpeg, pixelWidth: 1200, pixelHeight: 800, width: 1200, height: 800 },
+    rows: [row(1, "Lucía cena")],
+    logo: { jpeg, pixelWidth: 300, pixelHeight: 100 },
+    measure: (text, size) => String(text).length * size * 0.5,
+  });
+  const pdf = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+  assert.ok(pdf.includes("/Im2"));
+  assert.ok(pdf.includes("/Width 300 /Height 100"));
+  assert.match(pdf, /\/Im2 Do/);
 });
