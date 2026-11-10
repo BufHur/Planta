@@ -89,6 +89,25 @@ export function createWorkspace({ objects = [], timeline, actionAxes = [], layer
   };
 }
 
+// Espacio de trabajo al abrir un proyecto común. Cada escena con escenario tiene su planta: las
+// que aún no la tienen (un guion nuevo de TRAMA, o un proyecto que nunca pasó por SET) reciben
+// una vacía. Sin escenario no hay arquitectura que compartir, así que esas escenas esperan a
+// tenerlo. Si no queda ninguna planta, se crea una provisional para poder dibujar.
+export function workspaceForStudio(input, saved = null) {
+  let studio = input;
+  const plans = [...(saved?.plans ?? [])];
+  studio.scenes
+    .filter((scene) => scene.status !== "missing" && scene.locationId && !plans.some((plan) => plan.sceneId === scene.id))
+    .forEach((scene) => plans.push(emptyPlan(scene.id)));
+  if (!plans.length) {
+    const located = ensureLocation(studio, "Escenario 1");
+    const created = addProvisionalScene(located.studio, { locationId: located.location.id });
+    studio = created.studio;
+    plans.push(emptyPlan(created.scene.id));
+  }
+  return { studio, activePlanId: saved?.activePlanId ?? plans[0].id, plans, sets: saved?.sets ?? [] };
+}
+
 export function normalizeWorkspace(input) {
   if (!input?.plans?.length) return null;
   const studio = normalizeStudioProject(input.studio);

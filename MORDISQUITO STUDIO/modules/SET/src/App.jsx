@@ -86,6 +86,8 @@ import { INT_EXT_OPTIONS, TIME_OF_DAY_OPTIONS, sceneCode, sceneHeading, sceneTim
 import { isCurvedTrajectory, nextPositionPoint, positionChain } from "./positions";
 import { axesReport, charactersInFrame, framingLabel, normalizeActionAxes } from "./framing";
 import { axisLabelPoints } from "./axisLabels";
+import { PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError } from "../../../core/shared-data/projectFile.js";
+import { newProjectText, openProjectText, projectFilenameFor, saveOverProjectText } from "./mordiFile";
 import {
   LIGHT_VARIANTS,
   PROP_CATALOG,
@@ -348,7 +350,7 @@ function Header({
               )) : <p>No hay proyectos recientes.</p>}
             </div>
             <div className="file-menu-group">
-              <button role="menuitem" title="Guarda el proyecto completo en un archivo: una copia independiente del navegador que puedes llevar a otro ordenador" onClick={() => runMenuAction(onSave)}><Save size={15} /><span>Guardar en archivo</span><kbd>Ctrl+S</kbd></button>
+              <button role="menuitem" title="Guarda el proyecto completo en un archivo .mordi: el mismo que abren las demás apps y que puedes llevar a otro ordenador" onClick={() => runMenuAction(onSave)}><Save size={15} /><span>Guardar en archivo</span><kbd>Ctrl+S</kbd></button>
               <button role="menuitem" onClick={() => runMenuAction(onSaveAs)}><SaveAll size={15} /><span>Guardar como...</span><kbd>Ctrl+Mayús+S</kbd></button>
               <button role="menuitem" disabled={!canRecover} onClick={() => runMenuAction(onRecover)}><RotateCcw size={15} /><span>Recuperar versión anterior</span><kbd>+5 min</kbd></button>
             </div>
@@ -381,7 +383,9 @@ function Header({
           ? <button className="scene-heading" title="Editar obra y escena" onClick={onProjectInfo}>{sceneTitle}</button>
           : <input className="project-name" value={scene} onChange={(event) => onScene(event.target.value)} aria-label="Nombre de la planta" />}
         {/* Guardado en el navegador siempre; la copia en archivo es la que se puede llevar a otro ordenador. */}
-        {fileStatus?.current
+        {fileStatus?.readOnly
+          ? <span className="save-state" title={`${fileStatus.name}: se guardó con una versión más nueva de SET`}><Save size={13} /> Solo lectura · versión más nueva</span>
+          : fileStatus?.current
           ? <span className="save-state is-file" title={`Copia en archivo: ${fileStatus.name}`}><Save size={13} /> Guardado en archivo · {fileStatus.time}</span>
           : <span className="save-state">
             <Save size={13} /> En este navegador · {savedAt}
@@ -2174,7 +2178,8 @@ function hasStoredRecovery() {
 export default function App() {
   const canvasRef = useRef(null);
   const fileInputRef = useRef(null);
-  const currentFileHandleRef = useRef(null);
+  // Archivo abierto: { handle, baseWork, readOnly }.
+  const currentFileRef = useRef(null);
   const newProjectActionRef = useRef(() => {});
   const saveProjectActionRef = useRef(() => {});
   const saveAsProjectActionRef = useRef(() => {});
@@ -3310,8 +3315,8 @@ export default function App() {
 
   // Último proyecto guardado o abierto desde un archivo; si el proyecto cambia, la copia queda atrás.
   const [fileSave, setFileSave] = useState(null);
-  const markFileSaved = useCallback((name) => {
-    setFileSave({ project: projectRef.current, name, time: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) });
+  const markFileSaved = useCallback((name, readOnly = false) => {
+    setFileSave({ project: projectRef.current, name, readOnly, time: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) });
   }, []);
 
   const applyLoadedProject = useCallback((projectData, sourceName = "") => {
@@ -3325,7 +3330,7 @@ export default function App() {
   const newProject = useCallback(() => {
     const current = projectSnapshot();
     if (current.objects.length || current.scene !== "Nueva planta") rememberProject(current);
-    currentFileHandleRef.current = null;
+    currentFileRef.current = null;
     changeProject(normalizeProject({ objects: [], viewport: EMPTY_VIEWPORT, scene: "Nueva planta" }));
     resetEditorAfterLoad();
     setFileSave(null);
@@ -3336,7 +3341,7 @@ export default function App() {
   const openExampleProject = useCallback(() => {
     const current = projectSnapshot();
     if (current.objects.length || current.scene !== "Nueva planta") rememberProject(current);
-    currentFileHandleRef.current = null;
+    currentFileRef.current = null;
     changeProject(createExampleProject());
     resetEditorAfterLoad();
     setFileSave(null);
@@ -3405,7 +3410,7 @@ export default function App() {
       scene: `Copia de ${current.scene}`,
       savedAt: new Date().toISOString(),
     });
-    currentFileHandleRef.current = null;
+    currentFileRef.current = null;
     changeProject(duplicate);
     resetEditorAfterLoad();
     setFileSave(null);
@@ -3415,7 +3420,7 @@ export default function App() {
   const closeProject = useCallback(() => {
     const current = projectSnapshot();
     if (current.objects.length || current.scene !== "Nueva planta") rememberProject(current);
-    currentFileHandleRef.current = null;
+    currentFileRef.current = null;
     changeProject(normalizeProject({ objects: [], viewport: EMPTY_VIEWPORT, scene: "Nueva planta" }));
     resetEditorAfterLoad();
     setFileSave(null);
@@ -3431,7 +3436,7 @@ export default function App() {
         return;
       }
       const recovered = normalizeProject(stored);
-      currentFileHandleRef.current = null;
+      currentFileRef.current = null;
       changeProject(recovered);
       resetEditorAfterLoad();
       const savedTime = Date.parse(stored.savedAt);
@@ -3443,61 +3448,83 @@ export default function App() {
     }
   }, [changeProject, resetEditorAfterLoad]);
 
-  const writeProjectFile = useCallback(async (handle, projectData) => {
+  const writeToHandle = useCallback(async (handle, text) => {
     const writable = await handle.createWritable();
-    await writable.write(new Blob([JSON.stringify(projectData, null, 2)], { type: "application/json" }));
+    await writable.write(new Blob([text], { type: PROJECT_MIME }));
     await writable.close();
   }, []);
 
+  const fileError = (error, fallback) => (error instanceof ProjectFileError ? error.message : fallback);
+  const READ_ONLY_NOTICE = "Este proyecto es de una versión más nueva: actualiza SET para guardar en él";
+
   const saveProjectAs = useCallback(async () => {
+    if (currentFileRef.current?.readOnly) {
+      setNotice(READ_ONLY_NOTICE);
+      return;
+    }
     const data = projectSnapshot();
+    const text = newProjectText(data, { appVersion: SET_VERSION });
+    const suggestedName = projectFilenameFor(data);
     try {
       if (window.showSaveFilePicker) {
-        const handle = await window.showSaveFilePicker({
-          suggestedName: projectFilename(),
-          types: [{ description: "Proyecto SET", accept: { "application/json": [".json"] } }],
-        });
-        await writeProjectFile(handle, data);
-        currentFileHandleRef.current = handle;
+        const handle = await window.showSaveFilePicker({ suggestedName, types: PROJECT_FILE_TYPES });
+        await writeToHandle(handle, text);
+        currentFileRef.current = { handle, baseWork: data.workspace.studio.work, readOnly: false };
         rememberProject(data, handle.name);
         markFileSaved(handle.name);
       } else {
-        downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), projectFilename());
-        rememberProject(data, projectFilename());
-        markFileSaved(projectFilename());
+        downloadBlob(new Blob([text], { type: PROJECT_MIME }), suggestedName);
+        rememberProject(data, suggestedName);
+        markFileSaved(suggestedName);
       }
       setNotice("Proyecto guardado en archivo");
     } catch (error) {
-      if (error?.name !== "AbortError") setNotice("No se pudo guardar el proyecto");
+      if (error?.name !== "AbortError") setNotice(fileError(error, "No se pudo guardar el proyecto"));
     }
-  }, [markFileSaved, projectFilename, projectSnapshot, rememberProject, writeProjectFile]);
+  }, [markFileSaved, projectSnapshot, rememberProject, writeToHandle]);
 
   const saveProject = useCallback(async () => {
-    const handle = currentFileHandleRef.current;
-    if (!handle) {
+    const file = currentFileRef.current;
+    if (!file?.handle) {
       await saveProjectAs();
       return;
     }
     try {
       const data = projectSnapshot();
-      await writeProjectFile(handle, data);
-      rememberProject(data, handle.name);
-      markFileSaved(handle.name);
+      // Se relee el disco y solo cambia lo de SET: otra app puede haber guardado entretanto.
+      const disk = await (await file.handle.getFile()).text();
+      await writeToHandle(file.handle, saveOverProjectText(disk, data, file.baseWork, { appVersion: SET_VERSION }));
+      currentFileRef.current = { ...file, baseWork: data.workspace.studio.work };
+      rememberProject(data, file.handle.name);
+      markFileSaved(file.handle.name);
       setNotice("Proyecto guardado en archivo");
-    } catch {
-      setNotice("No se pudo guardar el proyecto");
+    } catch (error) {
+      if (error?.name !== "AbortError") setNotice(fileError(error, "No se pudo guardar el proyecto"));
     }
-  }, [markFileSaved, projectSnapshot, rememberProject, saveProjectAs, writeProjectFile]);
+  }, [markFileSaved, projectSnapshot, rememberProject, saveProjectAs, writeToHandle]);
+
+  // Monta lo leído de un archivo. Un archivo antiguo de SET no se sobrescribe: al guardar se
+  // crea un .mordi. Un proyecto de una versión más nueva queda en solo lectura.
+  const openFileText = useCallback((text, name, handle = null) => {
+    const { project: opened, readOnly, legacy, baseWork } = openProjectText(text);
+    applyLoadedProject(opened, name);
+    currentFileRef.current = legacy ? null : { handle, baseWork, readOnly };
+    if (legacy) {
+      setFileSave(null);
+      setNotice("Archivo antiguo abierto · al guardar se creará un .mordi");
+      return;
+    }
+    markFileSaved(name, readOnly);
+    if (readOnly) setNotice("Abierto en solo lectura: es de una versión más nueva de SET");
+  }, [applyLoadedProject, markFileSaved]);
 
   const loadProject = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      currentFileHandleRef.current = null;
-      applyLoadedProject(JSON.parse(await file.text()), file.name);
-      markFileSaved(file.name);
-    } catch {
-      setNotice("No se pudo cargar el proyecto");
+      openFileText(await file.text(), file.name);
+    } catch (error) {
+      setNotice(fileError(error, "No se pudo cargar el proyecto"));
     }
     event.target.value = "";
   };
@@ -3522,21 +3549,16 @@ export default function App() {
       return;
     }
     try {
-      const [handle] = await window.showOpenFilePicker({
-        multiple: false,
-        types: [{ description: "Proyecto SET", accept: { "application/json": [".json"] } }],
-      });
+      const [handle] = await window.showOpenFilePicker({ multiple: false, types: PROJECT_FILE_TYPES });
       const file = await handle.getFile();
-      applyLoadedProject(JSON.parse(await file.text()), file.name);
-      currentFileHandleRef.current = handle;
-      markFileSaved(file.name);
+      openFileText(await file.text(), file.name, handle);
     } catch (error) {
-      if (error?.name !== "AbortError") setNotice("No se pudo abrir el proyecto");
+      if (error?.name !== "AbortError") setNotice(fileError(error, "No se pudo abrir el proyecto"));
     }
-  }, [applyLoadedProject, markFileSaved]);
+  }, [openFileText]);
 
   const openRecentProject = useCallback((recent) => {
-    currentFileHandleRef.current = null;
+    currentFileRef.current = null;
     applyLoadedProject(recent.project, recent.sourceName);
     setFileSave(null);
   }, [applyLoadedProject]);
@@ -3806,7 +3828,7 @@ export default function App() {
       </aside>
       <Header
         onNew={newProject}
-        fileStatus={fileSave ? { current: fileSave.project === project, name: fileSave.name, time: fileSave.time } : null}
+        fileStatus={fileSave ? { current: fileSave.project === project, name: fileSave.name, time: fileSave.time, readOnly: fileSave.readOnly } : null}
         onOpenExample={openExampleProject}
         onSave={saveProject}
         onSaveAs={saveProjectAs}
@@ -3845,7 +3867,7 @@ export default function App() {
           <button onClick={saveProjectAs}>Guardar como archivo</button>
         </div>
       )}
-      <input ref={fileInputRef} className="visually-hidden" type="file" accept=".json,application/json" onChange={loadProject} />
+      <input ref={fileInputRef} className="visually-hidden" type="file" accept=".mordi,.mordisquito,.json,application/json" onChange={loadProject} />
       <input ref={imageInputRef} className="visually-hidden" type="file" accept="image/*" onChange={loadImageFile} />
       <div
         className="workspace"
