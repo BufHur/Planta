@@ -6,7 +6,7 @@
 // .set.json anteriores se abren aquí y, al guardar, pasan a ser .mordi.
 import { ProjectFileError, projectFileName, readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
 import { mergeOwnModule } from "../../../core/shared-data/mergeModule.js";
-import { importModuleData } from "../../../core/shared-data/studioProject.js";
+import { canEdit, importModuleData, nameKey } from "../../../core/shared-data/studioProject.js";
 import { shotListRows } from "./equipment.js";
 import { PROJECT_VERSION, normalizeProject } from "./projectModel.js";
 import { activatePlan, commitWorkspace, workspaceForStudio } from "./workspace.js";
@@ -77,14 +77,56 @@ export function shotsOf(workspace) {
   });
 }
 
-// El proyecto común con lo de SET dentro, a partir de la copia de trabajo. Los planos se
-// cotejan con `knownShots` (los del disco al guardar encima) para que conserven su id: ORDEN
-// los referencia, y los que ya no están quedan como desaparecidos.
-export function studioFromProject(project, knownShots = null) {
+const personName = (object) => (object.type === "person" ? String(object.name ?? "").trim() : "");
+
+// Personajes publicados: cada figura con nombre es un personaje del proyecto. Si ya existe uno
+// con ese nombre (de TRAMA, o de SET de antes) se enlaza; si no, SET lo crea como provisional.
+// Renombrar una figura renombra su personaje provisional (conserva el id para ORDEN): se
+// reconoce porque queda justo un provisional de SET sin figura y justo un nombre nuevo. Un
+// provisional de SET que ya no tiene figura queda como desaparecido. Las escenas que son de
+// SET reciben los personajes de su planta; las de TRAMA ya los traen de su guion.
+export function linkCharacters(studio, workspace) {
+  const names = new Map();
+  workspace.plans.forEach((plan) => plan.objects.map(personName).filter(Boolean).forEach((name) => {
+    if (!names.has(nameKey(name))) names.set(nameKey(name), name);
+  }));
+  const active = studio.characters.filter((character) => character.status !== "missing");
+  const known = new Set(active.map((character) => nameKey(character.name)));
+  const own = (character) => character.provisional && character.origin?.module === MODULE;
+  const orphans = active.filter((character) => own(character) && !names.has(nameKey(character.name)));
+  const added = [...names.keys()].filter((key) => !known.has(key));
+  let characters = studio.characters;
+  if (orphans.length === 1 && added.length === 1) {
+    characters = characters.map((character) => (character.id === orphans[0].id
+      ? { ...character, name: names.get(added[0]), origin: { module: MODULE, ref: `name:${added[0]}` } }
+      : character));
+  }
+  const { project, refs } = importModuleData({ ...studio, characters }, MODULE, {
+    characters: [...names].map(([key, name]) => ({ ref: `name:${key}`, name })),
+  });
+  const idOf = (name) => refs.characters[`name:${nameKey(name)}`];
+  const used = new Set(Object.values(refs.characters));
+  return {
+    ...project,
+    characters: project.characters.map((character) => (own(character) && !used.has(character.id) && character.status !== "missing"
+      ? { ...character, status: "missing" }
+      : character)),
+    scenes: project.scenes.map((scene) => {
+      const plan = workspace.plans.find((item) => item.sceneId === scene.id);
+      if (!plan || !canEdit("scenes", scene, MODULE)) return scene;
+      return { ...scene, characterIds: [...new Set(plan.objects.map(personName).filter(Boolean).map(idOf))] };
+    }),
+  };
+}
+
+// El proyecto común con lo de SET dentro, a partir de la copia de trabajo. Planos y personajes
+// se cotejan con los del disco (`disk`, al guardar encima) para que conserven su id: ORDEN los
+// referencia, y los que ya no están quedan como desaparecidos.
+export function studioFromProject(project, disk = null) {
   const workspace = commitWorkspace(project.workspace, project);
   const { activePlanId, plans, sets } = workspace;
-  const base = { ...workspace.studio, shots: knownShots ?? workspace.studio.shots };
-  const studio = importModuleData(base, MODULE, { shots: shotsOf(workspace) }).project;
+  const base = { ...workspace.studio, shots: disk?.shots ?? workspace.studio.shots, characters: disk?.characters ?? workspace.studio.characters };
+  const studio = linkCharacters(importModuleData(base, MODULE, { shots: shotsOf(workspace) }).project, workspace);
   return { ...studio, modules: { ...studio.modules, [MODULE]: { version: PROJECT_VERSION, scene: project.scene, activePlanId, plans, sets } } };
 }
 
@@ -97,7 +139,7 @@ export function newProjectText(project, options = {}) {
 export function saveOverProjectText(diskText, project, baseWork, options = {}) {
   const { project: disk, readOnly } = readProjectFile(diskText);
   if (readOnly) throw new ProjectFileError("Este proyecto se guardó con una versión más nueva. Actualiza SET para guardar en él.");
-  return writeProjectFile(mergeOwnModule(disk, studioFromProject(project, disk.shots), MODULE, { baseWork }), { app: MODULE, ...options });
+  return writeProjectFile(mergeOwnModule(disk, studioFromProject(project, disk), MODULE, { baseWork }), { app: MODULE, ...options });
 }
 
 // «La cena.mordi»; sin título de obra, el nombre de la planta.

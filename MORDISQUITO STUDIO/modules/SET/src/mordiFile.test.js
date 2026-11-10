@@ -117,3 +117,40 @@ test("cada cámara se publica como plano de su escena, con los campos del guion 
   assert.deepEqual(suggestedMinutes({ shotSize: "Plano secuencia" }), { setup: 15, shoot: 30 });
   assert.deepEqual([durationLabel(45), durationLabel(60), durationLabel(65)], ["45 min", "1 h", "1 h 05"]);
 });
+
+test("cada figura con nombre se publica como personaje y su escena lo recibe", () => {
+  const example = createExampleProject();
+  const { project: studio } = readProjectFile(newProjectText(example));
+  const names = studio.characters.filter((character) => character.status !== "missing").map((character) => character.name).sort();
+  assert.deepEqual(names, ["Lucía", "Toni"]);
+  assert.ok(studio.characters.every((character) => character.provisional && character.origin.module === "SET"));
+  const scene = studio.scenes.find((item) => item.id === example.workspace.plans[0].sceneId);
+  assert.deepEqual(scene.characterIds.slice().sort(), studio.characters.map((character) => character.id).sort());
+
+  // Renombrar la figura conserva el id del personaje provisional.
+  const toni = studio.characters.find((character) => character.name === "Toni");
+  const renamed = { ...example, objects: example.objects.map((object) => (object.name === "Toni" ? { ...object, name: "Antonio" } : object)) };
+  const disk = writeProjectFile(studio, { app: "SET" });
+  const again = readProjectFile(saveOverProjectText(disk, renamed, studio.work)).project;
+  assert.equal(again.characters.find((character) => character.id === toni.id).name, "Antonio");
+  assert.equal(again.characters.filter((character) => character.status !== "missing").length, 2);
+
+  // Quitar la figura deja su personaje provisional como desaparecido.
+  const without = { ...example, objects: example.objects.filter((object) => object.name !== "Toni") };
+  const after = readProjectFile(saveOverProjectText(disk, without, studio.work)).project;
+  assert.equal(after.characters.find((character) => character.id === toni.id).status, "missing");
+});
+
+test("una figura con el nombre de un personaje de TRAMA se enlaza a él sin tocarlo", () => {
+  const example = createExampleProject();
+  const studio = readProjectFile(newProjectText(example)).project;
+  const lucia = createEntity("characters", { name: "Lucía", aliases: ["Lu"] }, { module: "TRAMA" });
+  const disk = { ...studio, characters: [lucia] };
+  const saved = readProjectFile(saveOverProjectText(writeProjectFile(disk, { app: "TRAMA" }), example, studio.work)).project;
+  const sameName = saved.characters.filter((character) => character.name === "Lucía");
+  assert.equal(sameName.length, 1);
+  assert.equal(sameName[0].id, lucia.id);
+  assert.deepEqual(sameName[0].aliases, ["Lu"]);
+  const scene = saved.scenes.find((item) => item.id === example.workspace.plans[0].sceneId);
+  assert.ok(scene.characterIds.includes(lucia.id));
+});
