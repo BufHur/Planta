@@ -58,3 +58,16 @@ test("un provisional propio que el dueño ya adoptó en el disco no se pisa", ()
   assert.equal(merged.locations.length, 1);
   assert.equal(merged.locations[0].provisional, false);
 });
+
+test("una app no reescribe el provisional de otra, solo los campos que le tocan", () => {
+  const { project } = importModuleData(createStudioProject(), "SET", {
+    sequences: [{ ref: "q", number: "1" }],
+    scenes: [{ ref: "s", sequenceRef: "q", letter: "A", summary: "de SET" }],
+  });
+  const id = project.scenes[0].id;
+  assert.equal(canWriteField("scenes", project.scenes[0], "summary", "ORDEN"), false);
+  const local = writeFields(project, "scenes", id, { summary: "de ORDEN", pageEighths: 4 }, "ORDEN");
+  const merged = mergeOwnModule(project, local, "ORDEN");
+  assert.equal(merged.scenes[0].summary, "de SET");
+  assert.equal(merged.scenes[0].pageEighths, 4);
+});

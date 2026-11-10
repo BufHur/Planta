@@ -128,9 +128,12 @@ export function createEntity(kind, fields = {}, { module = null, ref = null, pro
   return { ...entity, origin: module ? { module, ref: String(ref ?? entity.id) } : null };
 }
 
-// Un módulo solo edita directamente los datos compartidos de los que es dueño o los provisionales.
+// Un módulo solo edita directamente los datos compartidos de los que es dueño o los
+// provisionales que creó él (como importModuleData): el provisional de otra app no se toca.
 export function canEdit(kind, entity, module) {
-  return Boolean(entity) && (entity.provisional || OWNERSHIP[kind] === module);
+  if (!entity) return false;
+  if (OWNERSHIP[kind] === module) return true;
+  return Boolean(entity.provisional) && (!entity.origin?.module || entity.origin.module === module);
 }
 
 // Acepta un proyecto v2 (completando lo que falte) o uno v1 (migrándolo).
