@@ -1,6 +1,6 @@
 # Mapa de la suite MORDISQUITO STUDIO
 
-Estado a 05-11-2026, según el código del repositorio (no según los planes). Todo está en git
+Estado a 10-11-2026, según el código del repositorio (no según los planes). Todo está en git
 local (rama master), sin subir.
 
 ## La idea en una frase
@@ -56,18 +56,25 @@ ORDEN ──escribe──▶ modules.ORDEN (jornadas) · people · datos de loca
 - 03-11: las apps **sugieren** tiempos; la persona decide.
 - 04-11: el **guion técnico vive en SET**; CORTE en espera; storyboard, más adelante en ENCUADRE.
 
+## Hecho entre el 05 y el 10-11-2026
+
+- Archivo de proyecto **`.mordi`**: lo abren y guardan SET, ORDEN y TRAMA; cada app cambia solo
+  lo suyo (`mergeOwnModule` en core).
+- **SET**: guion técnico (planos con tiempos en `shots`), personajes de la planta en
+  `characters`, diseño común y cabecera y pie de PDF.
+- **ORDEN**: sugiere el tiempo de cada escena con los planos de SET (sin tiempo no es 0); ve los
+  personajes de SET en tira, orden del día y calendario de actores.
+- **TRAMA**: abre y guarda `.mordi`, importa `.fdx` (Final Draft, Celtx) y `.fountain`, códigos
+  ESC. 3B, día de ficción y páginas, Escaleta y diseño común.
+
 ## Lo que falta (en orden)
 
-1. **SET: guion técnico** con tiempos por plano. Desbloquea la sugerencia de tiempos de ORDEN.
-   (Chat de SET, cuando Juan lo priorice.)
-2. **SET: diseño común** (importar `tokens.css`) y cabecera y pie comunes del PDF (la hoja de
-   planta conserva su columna derecha; solo lleva el pie común).
-3. **Archivo de proyecto en el ordenador** (`.mordi`), no solo en el navegador: base de
-   la app de escritorio y de que SET y ORDEN abran el mismo proyecto. (Chat central.)
-4. **Importar guiones** de Celtx/Final Draft (.fdx) y .fountain, para no obligar a escribir en
-   TRAMA.
-5. **Prueba con usuarios** de SET (profesores y alumnos), según el estudio de mercado.
-6. Después, según el uso real: TRAMA al diseño común, ENCUADRE, RACCORD, MOTOR, FONDO.
+1. **Prueba de Juan** con la ventana real de archivos: el mismo `.mordi` en SET → ORDEN → TRAMA.
+2. **SET**: logo de la productora en el PDF.
+3. **Prueba con usuarios** de SET (profesores y alumnos), según el estudio de mercado.
+4. **App de escritorio**: empaquetar las apps con las funciones de `projectFile.js`.
+5. Después, según el uso real: ENCUADRE, RACCORD, MOTOR, FONDO; usuarios, versiones y nube
+   (ver `ARCHIVO-DE-PROYECTO.md`).
 
 ## Huecos abiertos
 
