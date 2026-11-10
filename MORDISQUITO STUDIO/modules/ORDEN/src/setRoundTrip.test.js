@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
-import { mergeOwn, migrateToContract, scenePages, setLocationFields, setScenePages } from "./contract.js";
+import { mergeOwn, migrateToContract, scenePages, setLocationFields, setScenePages, suggestedMinutes } from "./contract.js";
 import { MODULE, normalizePlan, proposeByLocation, sceneInfo, unscheduledIds, emptyPlan, setSceneMinutes } from "./plan.js";
 import { canEditScene } from "./scenes.js";
 
@@ -23,6 +23,8 @@ test("ORDEN abre el .mordi de SET y ve su escena y su escenario", () => {
   assert.equal(info.location, "Salón");
   assert.equal(info.intExt, "INT.");
   assert.equal(info.timeOfDay, "NOCHE");
+  // Los planos del ejemplo aún no tienen tiempos: ORDEN no sugiere nada (no se inventa un tiempo).
+  assert.equal(suggestedMinutes(project, id), null);
   // Es una escena provisional de SET: ORDEN no la edita (solo rellena lo que el contrato permite).
   assert.equal(canEditScene(project, id), false);
 });
@@ -45,6 +47,7 @@ test("ORDEN planifica, guarda encima y conserva intacto lo de SET", () => {
 
   assert.deepEqual(saved.modules.SET, original.modules.SET);
   assert.deepEqual(saved.shots, original.shots);
+  assert.ok(saved.shots.length > 0, "el ejemplo de SET trae sus planos del guion técnico");
   assert.equal(saved.scenes.length, original.scenes.length);
   assert.equal(saved.scenes[0].origin.module, "SET");
   assert.equal(saved.savedWith.app, "ORDEN");

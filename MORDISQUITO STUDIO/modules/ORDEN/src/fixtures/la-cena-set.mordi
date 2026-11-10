@@ -1,9 +1,9 @@
 {
   "schema": "mordisquito-studio-project",
   "schemaVersion": 2,
-  "id": "prj_ce4fe194b3fb4e3a",
-  "createdAt": "2026-11-10T13:18:24.899Z",
-  "updatedAt": "2026-11-10T13:18:24.899Z",
+  "id": "prj_a2a52091188648a5",
+  "createdAt": "2026-11-10T13:24:48.205Z",
+  "updatedAt": "2026-11-10T13:24:48.214Z",
   "createdBy": "SET",
   "work": {
     "title": "Ejemplo de SET",
@@ -14,14 +14,14 @@
   "episodes": [],
   "sequences": [
     {
-      "id": "seq_72b4689fa4174350",
+      "id": "seq_cc7bcd5029f049ee",
       "episodeId": null,
       "number": "1",
       "title": "La cena",
       "order": 0,
       "origin": {
         "module": "SET",
-        "ref": "seq_72b4689fa4174350"
+        "ref": "seq_cc7bcd5029f049ee"
       },
       "provisional": true,
       "status": "active"
@@ -29,11 +29,11 @@
   ],
   "scenes": [
     {
-      "id": "scn_5f9e028595364360",
-      "sequenceId": "seq_72b4689fa4174350",
+      "id": "scn_0b63d716b07d44e9",
+      "sequenceId": "seq_cc7bcd5029f049ee",
       "letter": "A",
       "heading": "",
-      "locationId": "loc_416c02fa2617405b",
+      "locationId": "loc_86d54c911b2d4fbc",
       "intExt": "INT.",
       "timeOfDay": "NOCHE",
       "characterIds": [],
@@ -44,7 +44,7 @@
       "pageRange": "",
       "origin": {
         "module": "SET",
-        "ref": "scn_5f9e028595364360"
+        "ref": "scn_0b63d716b07d44e9"
       },
       "provisional": true,
       "status": "active"
@@ -53,7 +53,7 @@
   "characters": [],
   "locations": [
     {
-      "id": "loc_416c02fa2617405b",
+      "id": "loc_86d54c911b2d4fbc",
       "name": "Salón",
       "settingTypes": [],
       "address": "",
@@ -62,26 +62,96 @@
       "permits": "",
       "origin": {
         "module": "SET",
-        "ref": "loc_416c02fa2617405b"
+        "ref": "loc_86d54c911b2d4fbc"
       },
       "provisional": true,
       "status": "active"
     }
   ],
-  "shots": [],
+  "shots": [
+    {
+      "id": "sht_4b099bb13fcf4c2b",
+      "sceneId": "scn_0b63d716b07d44e9",
+      "number": "1",
+      "description": "Lucía y Toni cenan en silencio.",
+      "size": "Plano general",
+      "movement": "Fijo",
+      "order": 0,
+      "setupMinutes": null,
+      "shootMinutes": null,
+      "angle": "Normal · altura normal",
+      "equipment": "",
+      "lens": "24 mm",
+      "fps": "",
+      "sound": "",
+      "notes": "",
+      "origin": {
+        "module": "SET",
+        "ref": "plan_214fe590fc8f426a:9ab89425-48b7-47b6-9e49-8088a5851acd"
+      },
+      "provisional": false,
+      "status": "active"
+    },
+    {
+      "id": "sht_88eaa8a9c6de4a90",
+      "sceneId": "scn_0b63d716b07d44e9",
+      "number": "2",
+      "description": "Lucía: «¿Vas a decírselo?»",
+      "size": "Plano medio corto",
+      "movement": "Fijo",
+      "order": 1,
+      "setupMinutes": null,
+      "shootMinutes": null,
+      "angle": "Normal · altura normal",
+      "equipment": "",
+      "lens": "50 mm",
+      "fps": "",
+      "sound": "",
+      "notes": "",
+      "origin": {
+        "module": "SET",
+        "ref": "plan_214fe590fc8f426a:7be4fa33-2b49-48b2-bf16-3168b801d9d9"
+      },
+      "provisional": false,
+      "status": "active"
+    },
+    {
+      "id": "sht_19ab9ad227b94be8",
+      "sceneId": "scn_0b63d716b07d44e9",
+      "number": "3",
+      "description": "Toni no contesta. Aparta la mirada.",
+      "size": "Primer plano",
+      "movement": "Fijo",
+      "order": 2,
+      "setupMinutes": null,
+      "shootMinutes": null,
+      "angle": "Contrapicado · altura baja",
+      "equipment": "",
+      "lens": "85 mm",
+      "fps": "",
+      "sound": "",
+      "notes": "",
+      "origin": {
+        "module": "SET",
+        "ref": "plan_214fe590fc8f426a:6b9118c0-7d69-4cee-9839-1c9321c60078"
+      },
+      "provisional": false,
+      "status": "active"
+    }
+  ],
   "people": [],
   "modules": {
     "SET": {
       "version": 11,
       "scene": "Ejemplo · La cena",
-      "activePlanId": "plan_3c979360b1124fef",
+      "activePlanId": "plan_214fe590fc8f426a",
       "plans": [
         {
-          "id": "plan_3c979360b1124fef",
-          "sceneId": "scn_5f9e028595364360",
+          "id": "plan_214fe590fc8f426a",
+          "sceneId": "scn_0b63d716b07d44e9",
           "objects": [
             {
-              "id": "3a6cc2bb-8ad7-4624-b241-01f3e6f9b095",
+              "id": "aea7dedc-3c69-48e2-a20e-bc28d1190d87",
               "type": "person",
               "name": "Lucía",
               "label": "Lucía",
@@ -101,14 +171,14 @@
               "actionText": "Cena; se levanta y va a la ventana",
               "positions": [
                 {
-                  "id": "d0c98bc2-d189-4849-9373-124f91546dc2",
+                  "id": "0dd18d8d-1ff4-4e21-9816-fb34fce43344",
                   "x": -60,
                   "y": -120,
                   "rotation": null,
                   "corner": false
                 },
                 {
-                  "id": "0e710016-23ec-4cb3-afad-c2871b07dfd5",
+                  "id": "e1359113-90e1-446f-8898-717e63084959",
                   "x": 60,
                   "y": -180,
                   "rotation": null,
@@ -121,7 +191,7 @@
               "positionPath": null
             },
             {
-              "id": "a49d31ce-f7c4-47c6-b33f-eba1811bea8a",
+              "id": "0c524f3b-3e24-46cd-9db9-e2179a01499a",
               "type": "person",
               "name": "Toni",
               "label": "Toni",
@@ -146,7 +216,7 @@
               "positionPath": null
             },
             {
-              "id": "02901321-bbb8-4c3a-9e96-d7ae980fe8b2",
+              "id": "9ab89425-48b7-47b6-9e49-8088a5851acd",
               "type": "camera",
               "name": "CAM 1",
               "label": "CAM 1",
@@ -177,12 +247,16 @@
               "shotHeight": "Normal",
               "shotMovement": "Fijo",
               "shotDescription": "Lucía y Toni cenan en silencio.",
+              "shotFps": "",
+              "shotSound": "",
+              "shotSetupMinutes": null,
+              "shotShootMinutes": null,
               "positions": [],
               "axisId": null,
               "axisCrossingIntended": false
             },
             {
-              "id": "3e019e27-0695-4eee-ba60-58c2005449b5",
+              "id": "7be4fa33-2b49-48b2-bf16-3168b801d9d9",
               "type": "camera",
               "name": "CAM 2",
               "label": "CAM 2",
@@ -213,12 +287,16 @@
               "shotHeight": "Normal",
               "shotMovement": "Fijo",
               "shotDescription": "Lucía: «¿Vas a decírselo?»",
+              "shotFps": "",
+              "shotSound": "",
+              "shotSetupMinutes": null,
+              "shotShootMinutes": null,
               "positions": [],
               "axisId": null,
               "axisCrossingIntended": false
             },
             {
-              "id": "85686180-585f-4f37-ba41-6c4aa346df76",
+              "id": "6b9118c0-7d69-4cee-9839-1c9321c60078",
               "type": "camera",
               "name": "CAM 3",
               "label": "CAM 3",
@@ -249,12 +327,16 @@
               "shotHeight": "Baja",
               "shotMovement": "Fijo",
               "shotDescription": "Toni no contesta. Aparta la mirada.",
+              "shotFps": "",
+              "shotSound": "",
+              "shotSetupMinutes": null,
+              "shotShootMinutes": null,
               "positions": [],
               "axisId": null,
               "axisCrossingIntended": false
             },
             {
-              "id": "30b1f995-3181-48c1-b066-5c837b28b487",
+              "id": "581b0d8f-14ea-4676-ab07-1d3491cdcc23",
               "type": "light",
               "name": "Fresnel",
               "label": "Fresnel",
@@ -283,9 +365,9 @@
           },
           "actionAxes": [
             {
-              "id": "axis-3a6cc2bb-8ad7-4624-b241-01f3e6f9b095|a49d31ce-f7c4-47c6-b33f-eba1811bea8a",
-              "personAId": "3a6cc2bb-8ad7-4624-b241-01f3e6f9b095",
-              "personBId": "a49d31ce-f7c4-47c6-b33f-eba1811bea8a",
+              "id": "axis-0c524f3b-3e24-46cd-9db9-e2179a01499a|aea7dedc-3c69-48e2-a20e-bc28d1190d87",
+              "personAId": "aea7dedc-3c69-48e2-a20e-bc28d1190d87",
+              "personBId": "0c524f3b-3e24-46cd-9db9-e2179a01499a",
               "side": "auto",
               "visible": true
             }
@@ -302,10 +384,10 @@
       ],
       "sets": [
         {
-          "locationId": "loc_416c02fa2617405b",
+          "locationId": "loc_86d54c911b2d4fbc",
           "objects": [
             {
-              "id": "e47cfee4-43e6-49a7-90f5-c5cae1aaf80d",
+              "id": "682c53dd-2acc-4bfa-b7e3-29664896cb0d",
               "type": "wall",
               "wallKind": "fixed",
               "name": "Muro fijo",
@@ -326,7 +408,7 @@
               "notes": ""
             },
             {
-              "id": "2d5d0ff1-c9cc-45c1-bf5a-fc1201413944",
+              "id": "f8ebcf9f-dc60-4d49-945a-7deb593c1521",
               "type": "wall",
               "wallKind": "fixed",
               "name": "Muro fijo",
@@ -347,7 +429,7 @@
               "notes": ""
             },
             {
-              "id": "b4979c76-b98e-4b72-a1ca-7117b15c00b2",
+              "id": "7787da40-7eca-423f-b665-f56962e21d95",
               "type": "wall",
               "wallKind": "fixed",
               "name": "Muro fijo",
@@ -368,7 +450,7 @@
               "notes": ""
             },
             {
-              "id": "02b50fcc-0bf2-4ea6-a8b1-55305ba50026",
+              "id": "7f33543d-740f-4db8-bfe1-11c18d3cdaab",
               "type": "wall",
               "wallKind": "fixed",
               "name": "Muro fijo",
@@ -389,7 +471,7 @@
               "notes": ""
             },
             {
-              "id": "6350e5fd-fb9e-4ef6-9ea2-bb825c6c5c6e",
+              "id": "24b9cb5c-a0e4-4de9-a226-6cd6a1baab4f",
               "type": "door",
               "name": "Puerta",
               "label": "Puerta",
@@ -407,13 +489,13 @@
               "doorKind": "swing",
               "swingDirection": "in",
               "hingeSide": "left",
-              "wallId": "b4979c76-b98e-4b72-a1ca-7117b15c00b2",
+              "wallId": "7787da40-7eca-423f-b665-f56962e21d95",
               "wallT": 0.8125,
               "wallThickness": 15,
               "distance": 2.5
             },
             {
-              "id": "9912cf12-46c1-43db-b7b7-fafca5338be0",
+              "id": "da297463-a7b3-41f8-8064-16708b378ac5",
               "type": "window",
               "name": "Ventana",
               "label": "Ventana",
@@ -429,13 +511,13 @@
               "width": 160,
               "height": 18,
               "windowKind": "sliding",
-              "wallId": "e47cfee4-43e6-49a7-90f5-c5cae1aaf80d",
+              "wallId": "682c53dd-2acc-4bfa-b7e3-29664896cb0d",
               "wallT": 0.59375,
               "wallThickness": 15,
               "distance": 3.75
             },
             {
-              "id": "1e00be95-3e7a-419c-b0f4-8ea00efcd15f",
+              "id": "a0cf2915-ad05-4a28-aa47-5a7b515caec5",
               "type": "text",
               "name": "Salón",
               "label": "Salón",
@@ -460,7 +542,7 @@
               "textRole": "room"
             },
             {
-              "id": "8966aba7-27f4-4cd8-b3a3-0fc65dbc3a7f",
+              "id": "ee1373f8-a59c-44c9-8edd-b48a4ee04983",
               "type": "prop",
               "name": "Mesa",
               "label": "Mesa",
@@ -479,7 +561,7 @@
               "opacity": 1
             },
             {
-              "id": "8a741bb9-e077-4e8b-80f0-ff6f920b7018",
+              "id": "ef790783-cf3a-4c12-a31f-0512b4fdee45",
               "type": "prop",
               "name": "Silla",
               "label": "Silla",
@@ -498,7 +580,7 @@
               "opacity": 1
             },
             {
-              "id": "31218774-15d8-4b61-94c9-70898fb65315",
+              "id": "e14387b3-2729-4e44-aaf1-aea75d3d5b9f",
               "type": "prop",
               "name": "Silla",
               "label": "Silla",
@@ -517,7 +599,7 @@
               "opacity": 1
             },
             {
-              "id": "ce2d42b2-39e0-43db-8410-1a9e3c47da00",
+              "id": "c873aa46-9de1-4f84-87cb-9937c2fef0ae",
               "type": "prop",
               "name": "Sofá",
               "label": "Sofá",
@@ -544,6 +626,6 @@
     "app": "SET",
     "appVersion": "ejemplo",
     "schemaVersion": 2,
-    "at": "2026-11-10T13:18:24.900Z"
+    "at": "2026-11-10T13:24:48.214Z"
   }
 }
