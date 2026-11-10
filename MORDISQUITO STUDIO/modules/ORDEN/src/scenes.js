@@ -13,7 +13,11 @@ export const TIMES_OF_DAY = ["DÍA", "NOCHE", "ATARDECER", "AMANECER"];
 const provisional = (kind, fields) => createEntity(kind, fields, { module: MODULE, provisional: true });
 const mine = (entity) => entity.provisional && entity.origin?.module === MODULE;
 
-export const canEditScene = (project, sceneId) => canEdit("scenes", project.scenes.find((scene) => scene.id === sceneId), MODULE);
+// ORDEN solo edita sus propias escenas provisionales: las de TRAMA son suyas y las provisionales
+// de otra app (p. ej. SET) las sigue editando esa app; en ellas ORDEN solo rellena lo que el
+// contrato permite (páginas, día de ficción…, ver contract.js).
+const editable = (scene) => Boolean(scene) && mine(scene) && canEdit("scenes", scene, MODULE);
+export const canEditScene = (project, sceneId) => editable(project.scenes.find((scene) => scene.id === sceneId));
 
 // Busca por nombre (sin tildes ni mayúsculas) o crea uno provisional.
 function resolveByName(project, kind, name) {
@@ -86,14 +90,14 @@ export function addScene(project, form = {}) {
 
 export function updateScene(project, sceneId, form) {
   const current = project.scenes.find((scene) => scene.id === sceneId);
-  if (!canEdit("scenes", current, MODULE)) return project;
+  if (!editable(current)) return project;
   const { project: next, scene } = applyForm(project, current, form);
   return prune({ ...next, scenes: next.scenes.map((item) => (item.id === sceneId ? scene : item)) });
 }
 
 export function removeScene(project, sceneId) {
   const current = project.scenes.find((scene) => scene.id === sceneId);
-  if (!canEdit("scenes", current, MODULE)) return project;
+  if (!editable(current)) return project;
   return prune({ ...project, scenes: project.scenes.filter((scene) => scene.id !== sceneId) });
 }
 
@@ -114,7 +118,7 @@ export function sceneForm(project, scene) {
 // Mete o saca un personaje de una escena (casilla de la tira).
 export function toggleCharacter(project, sceneId, characterId) {
   const current = project.scenes.find((scene) => scene.id === sceneId);
-  if (!canEdit("scenes", current, MODULE)) return project;
+  if (!editable(current)) return project;
   const characterIds = current.characterIds.includes(characterId)
     ? current.characterIds.filter((id) => id !== characterId)
     : [...current.characterIds, characterId];
