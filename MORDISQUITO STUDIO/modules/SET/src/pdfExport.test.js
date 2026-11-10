@@ -52,7 +52,8 @@ test("genera un PDF válido con hoja fija, imagen y tabla paginada", () => {
   const pageCount = Number(pdf.match(/\/Type \/Pages \/Kids \[[^\]]*\] \/Count (\d+)/)[1]);
   assert.ok(pageCount >= 3, `se esperaban varias páginas y hay ${pageCount}`);
   assert.equal((pdf.match(/\/Type \/Page /g) ?? []).length, pageCount);
-  assert.ok(pdf.includes(`Página ${pageCount} de ${pageCount}`.replace("á", "\xe1")));
+  assert.ok(pdf.includes(`(${pageCount} / ${pageCount})`));
+  assert.ok(pdf.includes("(GUION T\xc9CNICO)"));
   // Los paréntesis van escapados dentro de las cadenas PDF.
   assert.ok(pdf.includes("Guion t\xe9cnico \\(continuaci\xf3n\\)"));
   assert.ok(pdf.includes("(Ana entra \\(por la puerta\\)"));

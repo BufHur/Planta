@@ -122,6 +122,17 @@ export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: sin
   };
   const line = (x1, y1, x2, y2, { width = 0.6, stroke = RULE } = {}) => page.push({ type: "line", x1, y1, x2, y2, width, stroke });
   const footerTop = M + 16;
+  // Cabecera común de los PDF de MORDISQUITO STUDIO (design-system/README.md): obra ·
+  // productora a la izquierda y el documento a la derecha, sobre el margen superior. La hoja
+  // de planta no la lleva: su columna derecha ya dice obra, escena y créditos.
+  const commonHeader = (sheet, documentName) => {
+    const work = sheet.workTitle || "Sin título";
+    const headerY = H - M + 12;
+    text(M, headerY, work, { size: 7.5, bold: true });
+    if (sheet.production) text(M + measure(work, 7.5, true), headerY, ` · ${sheet.production}`, { size: 7.5, fill: STONE });
+    text(W - M, headerY, documentName.toUpperCase(), { size: 7.5, bold: true, align: "right" });
+    line(M, headerY - 5, W - M, headerY - 5);
+  };
   entries.forEach(({ sheet = {}, plan = null, rows = [], notes = "", legend = [] }, entryIndex) => {
   const title = sheet.workTitle || sheet.fileTitle || "Planta de cámara";
 
@@ -209,6 +220,7 @@ export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: sin
     let y = 0;
     const tableHeader = (continued) => {
       newPage();
+      commonHeader(sheet, "Guion técnico");
       text(M, H - M - 14, `Guion técnico${continued ? " (continuación)" : ""}`, { size: 14, bold: true });
       text(W - M, H - M - 12, sheet.heading || title, { size: 8.5, fill: STONE, align: "right" });
       let x = M;
@@ -269,13 +281,13 @@ export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: sin
 
   });
 
-  // Pie con numeración, ya conocido el total de páginas.
+  // Pie común en todas las páginas, ya conocido el total: dirección · fecha · «n / N».
   const first = entries[0]?.sheet ?? {};
   pages.forEach((items, index) => {
     page = items;
     line(M, M + 10, W - M, M + 10);
-    text(M, M, ["SET · El Mordisquito Films", first.exportedLabel].filter(Boolean).join(" · "), { size: 7.5, fill: STONE });
-    text(W - M, M, `Página ${index + 1} de ${pages.length}`, { size: 7.5, fill: STONE, align: "right" });
+    text(M, M, [first.direction && `Dirección: ${first.direction}`, first.exportedLabel].filter(Boolean).join(" · "), { size: 7.5, fill: STONE });
+    text(W - M, M, `${index + 1} / ${pages.length}`, { size: 7.5, fill: STONE, align: "right" });
   });
 
   const title = documentTitle || [first.workTitle || first.fileTitle || "Planta de cámara", entries.length === 1 ? first.sceneCode : ""].filter(Boolean).join(" · ");

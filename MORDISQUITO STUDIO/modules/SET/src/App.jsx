@@ -3771,7 +3771,9 @@ export default function App() {
               ["Dirección", info.author],
               ["Rodaje", shootingDate && !Number.isNaN(shootingDate.getTime()) ? shootingDate.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }) : ""],
             ],
-            exportedLabel: `Exportado el ${new Date().toLocaleDateString("es-ES")}`,
+            production: info.production,
+            direction: info.author,
+            exportedLabel: new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }),
             heightAngleSymbols: exportSettings.heightAngleStyle === "symbol",
           },
           legend: legendRows(visibleObjects, {
