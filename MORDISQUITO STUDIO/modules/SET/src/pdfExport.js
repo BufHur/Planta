@@ -3,7 +3,7 @@
 // La medición del texto se inyecta para poder usar el lienzo del navegador o, en las
 // pruebas, una aproximación.
 
-import { heightAngleStrokes } from "./equipment.js";
+import { durationLabel, heightAngleStrokes, shotListTotals } from "./equipment.js";
 
 export const PAGE = { width: 841.89, height: 595.28, margin: 34 };
 const INK = [0.067, 0.067, 0.067];
@@ -60,27 +60,41 @@ export function wrapText(text, width, size, bold, measure) {
   return lines.length ? lines : [""];
 }
 
+// Columnas del guion técnico, como la plantilla de rodaje: plano, cámara y equipo, encuadre,
+// óptica, fps, sonido, tiempos y descripción (con quién está en cuadro).
 const SHOT_COLUMNS = [
-  { key: "number", label: "Nº", width: 36 },
-  { key: "camera", label: "Cámara", width: 96 },
-  { key: "optics", label: "Óptica", width: 116 },
-  { key: "inFrame", label: "En cuadro", width: 118 },
-  { key: "size", label: "Tamaño", width: 96 },
-  { key: "cameraAngle", label: "Angulación", width: 88 },
+  { key: "number", label: "Nº", width: 30 },
+  { key: "camera", label: "Cámara · equipo", width: 98 },
+  { key: "size", label: "Plano", width: 78 },
+  { key: "cameraAngle", label: "Ángulo", width: 82 },
   { key: "movement", label: "Movimiento", width: 76 },
+  { key: "optics", label: "Óptica", width: 56 },
+  { key: "fps", label: "Fps", width: 30 },
+  { key: "sound", label: "Sonido", width: 58 },
+  { key: "setup", label: "Prep.", width: 40 },
+  { key: "shoot", label: "Rodaje", width: 40 },
   { key: "description", label: "Descripción", width: 0 },
 ];
+
+const minutesCell = (value) => [{ text: value === null || value === undefined ? "—" : `${value} min` }];
 
 function shotCells(row) {
   return {
     number: [{ text: row.number || "—", bold: true }],
     camera: [{ text: row.name, bold: true }, { text: row.equipment, size: 7.5, color: STONE }],
-    optics: [{ text: `${row.focal} mm` }, { text: `${row.angle}° · ${row.sensor}`, size: 7.5, color: STONE }],
-    inFrame: [{ text: row.inFrame }, ...(row.axisWarning ? [{ text: row.axisWarning, size: 7.5, color: STONE }] : [])],
     size: [{ text: row.size || "—" }],
     cameraAngle: [{ text: row.cameraAngle || "—" }, ...(row.height ? [{ text: `Altura ${row.height.toLowerCase()}`, size: 7.5, color: STONE }] : [])],
     movement: [{ text: row.movement || "—" }],
-    description: [{ text: row.description || "" }],
+    optics: [{ text: `${row.focal} mm` }, { text: row.sensor, size: 7.5, color: STONE }],
+    fps: [{ text: row.fps || "—" }],
+    sound: [{ text: row.sound || "—" }],
+    setup: minutesCell(row.setupMinutes),
+    shoot: minutesCell(row.shootMinutes),
+    description: [
+      { text: row.description || "" },
+      ...(row.inFrame ? [{ text: `En cuadro: ${row.inFrame}`, size: 7.5, color: STONE }] : []),
+      ...(row.axisWarning ? [{ text: row.axisWarning, size: 7.5, color: STONE }] : []),
+    ],
   };
 }
 
@@ -185,7 +199,7 @@ export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: sin
   }
   text(W - M, footerTop + 4, "PLANTA DE CÁMARA", { size: 7.5, bold: true, fill: BITE, align: "right" });
 
-  // Lista de planos: tabla paginada con la cabecera repetida.
+  // Guion técnico: tabla paginada con la cabecera repetida y los tiempos sumados al final.
   if (rows.length) {
     const tableWidth = W - M * 2;
     const fixed = SHOT_COLUMNS.reduce((sum, column) => sum + column.width, 0);
@@ -195,7 +209,7 @@ export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: sin
     let y = 0;
     const tableHeader = (continued) => {
       newPage();
-      text(M, H - M - 14, `Lista de planos${continued ? " (continuación)" : ""}`, { size: 14, bold: true });
+      text(M, H - M - 14, `Guion técnico${continued ? " (continuación)" : ""}`, { size: 14, bold: true });
       text(W - M, H - M - 12, sheet.heading || title, { size: 8.5, fill: STONE, align: "right" });
       let x = M;
       const headerY = H - M - 40;
@@ -236,11 +250,16 @@ export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: sin
       y -= rowHeight;
       line(M, y, W - M, y);
     });
+    const totals = shotListTotals(rows);
+    if (y - 20 < footerTop + 6) tableHeader(true);
+    y -= 16;
+    text(M, y, `Tiempo estimado: preparación ${durationLabel(totals.setup)} · rodaje ${durationLabel(totals.shoot)} · total ${durationLabel(totals.total)}`, { size: 9, bold: true });
+    if (totals.pending) text(W - M, y, totals.pending === 1 ? "1 plano sin tiempo" : `${totals.pending} planos sin tiempo`, { size: 8, fill: STONE, align: "right" });
     if (notes) {
       const noteLines = wrapText(notes, tableWidth, 9, false, measure);
       if (y - 24 - noteLines.length * 11.5 < footerTop + 6) tableHeader(true);
       y -= 22;
-      text(M, y, "Notas", { size: 10, bold: true });
+      text(M, y, "Notas de la escena", { size: 10, bold: true });
       noteLines.forEach((value) => {
         y -= 11.5;
         text(M, y, value, { size: 9 });

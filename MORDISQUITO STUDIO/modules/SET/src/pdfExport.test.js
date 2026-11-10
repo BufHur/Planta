@@ -54,7 +54,7 @@ test("genera un PDF válido con hoja fija, imagen y tabla paginada", () => {
   assert.equal((pdf.match(/\/Type \/Page /g) ?? []).length, pageCount);
   assert.ok(pdf.includes(`Página ${pageCount} de ${pageCount}`.replace("á", "\xe1")));
   // Los paréntesis van escapados dentro de las cadenas PDF.
-  assert.ok(pdf.includes("Lista de planos \\(continuaci\xf3n\\)"));
+  assert.ok(pdf.includes("Guion t\xe9cnico \\(continuaci\xf3n\\)"));
   assert.ok(pdf.includes("(Ana entra \\(por la puerta\\)"));
   assert.ok(pdf.includes(jpeg));
   assert.ok(pdf.includes("(Altura alta)"));

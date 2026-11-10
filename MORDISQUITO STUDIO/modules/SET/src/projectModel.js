@@ -30,6 +30,11 @@ const TYPE_DEFAULTS = {
     shotHeight: "",
     shotMovement: "",
     shotDescription: "",
+    // Guion técnico: fotogramas por segundo, sonido y tiempos (minutos) de preparación y rodaje.
+    shotFps: "",
+    shotSound: "",
+    shotSetupMinutes: null,
+    shotShootMinutes: null,
     // Posiciones siguientes (2, 3…) de un travelling; la posición 1 es la propia cámara.
     positions: [],
     // Eje de acción de referencia: null = automático (según quién está en cuadro), "none" = no comprobar.
@@ -367,7 +372,7 @@ function validateObjects(inputObjects) {
       if (typeof object.id !== "string" || !object.id || ids.has(object.id)) throw new Error("El proyecto contiene identificadores repetidos o inválidos.");
       ids.add(object.id);
     }
-    const numericFields = ["x", "y", "rotation", "width", "height", "x1", "y1", "x2", "y2", "controlX", "controlY", "thickness", "opacity", "fieldOfViewAngle", "cameraSensorWidth"];
+    const numericFields = ["x", "y", "rotation", "width", "height", "x1", "y1", "x2", "y2", "controlX", "controlY", "thickness", "opacity", "fieldOfViewAngle", "cameraSensorWidth", "shotSetupMinutes", "shotShootMinutes"];
     numericFields.forEach((key) => {
       if (object[key] != null && !Number.isFinite(object[key])) throw new Error(`Valor inválido: ${key}.`);
     });

@@ -225,7 +225,46 @@ export function variantOverrides(type, variant) {
   return {};
 }
 
-// Filas de la lista de planos: una por cámara, ordenadas por número de plano y nombre.
+// Guion técnico: valores habituales que se proponen (se puede escribir otro).
+export const SHOT_FPS = ["24", "25", "30", "48", "50", "60", "120"];
+export const SHOT_SOUNDS = ["Directo", "Sin sonido (MOS)", "Playback", "Wild track"];
+export const SHOT_SUPPORTS = ["Trípode", "Dolly", "Slider", "Steadicam", "Gimbal", "Grúa", "Dron", "Cámara en mano"];
+
+const HEAVY_MOVEMENTS = ["Travelling", "Grúa", "Steadicam", "Dron"];
+const LIGHT_MOVEMENTS = ["Gimbal", "Cámara en mano"];
+
+// Tiempos orientativos (minutos) para un plano. Solo es una sugerencia: los tiempos los decide
+// la persona y son los que se suman y se publican. Preparar un movimiento con vía, grúa,
+// steadicam o dron lleva más; un plano secuencia se rueda más despacio.
+export function suggestedMinutes(camera) {
+  const movement = camera.shotMovement || (camera.positions?.length ? "Travelling" : "");
+  const heavy = HEAVY_MOVEMENTS.some((name) => movement.startsWith(name));
+  const light = LIGHT_MOVEMENTS.includes(movement);
+  return {
+    setup: heavy ? 30 : light ? 20 : 15,
+    shoot: camera.shotSize === "Plano secuencia" ? 30 : heavy ? 15 : 10,
+  };
+}
+
+const minutesValue = (value) => (Number.isFinite(value) && value >= 0 ? value : null);
+
+// «45 min», «1 h», «1 h 05».
+export function durationLabel(minutes) {
+  const total = Math.round(minutes);
+  if (total < 60) return `${total} min`;
+  const rest = total % 60;
+  return rest ? `${Math.floor(total / 60)} h ${String(rest).padStart(2, "0")}` : `${total / 60} h`;
+}
+
+// Suma de los tiempos decididos; `pending` cuenta los planos a los que les falta alguno.
+export function shotListTotals(rows) {
+  const setup = rows.reduce((sum, row) => sum + (row.setupMinutes ?? 0), 0);
+  const shoot = rows.reduce((sum, row) => sum + (row.shootMinutes ?? 0), 0);
+  return { setup, shoot, total: setup + shoot, pending: rows.filter((row) => row.setupMinutes === null || row.shootMinutes === null).length };
+}
+
+// Filas del guion técnico (antes lista de planos): una por cámara, ordenadas por número de
+// plano y nombre.
 export function shotListRows(objects, actionAxes = []) {
   const axes = axesReport(actionAxes, objects);
   return objects
@@ -246,6 +285,11 @@ export function shotListRows(objects, actionAxes = []) {
         // Una cámara con varias posiciones hace un travelling aunque no se haya escrito.
         movement: camera.shotMovement || (camera.positions?.length ? "Travelling" : ""),
         description: camera.shotDescription ?? "",
+        fps: camera.shotFps ?? "",
+        sound: camera.shotSound ?? "",
+        setupMinutes: minutesValue(camera.shotSetupMinutes),
+        shootMinutes: minutesValue(camera.shotShootMinutes),
+        suggested: suggestedMinutes(camera),
         inFrame: framingLabel(charactersInFrame(camera, objects)),
         axisWarning: axisJumpLabel(axes.cameras.get(camera.id), { intended: Boolean(camera.axisCrossingIntended) }),
       };

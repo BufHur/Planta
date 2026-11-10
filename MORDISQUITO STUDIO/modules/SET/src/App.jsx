@@ -104,8 +104,13 @@ import {
   fieldOfViewFromFocal,
   focalFromFieldOfView,
   fullFrameEquivalent,
+  SHOT_FPS,
+  SHOT_SOUNDS,
+  SHOT_SUPPORTS,
+  durationLabel,
   heightAngleStrokes,
   shotListRows,
+  shotListTotals,
   variantOverrides,
 } from "./equipment";
 
@@ -400,7 +405,7 @@ function Header({
           aria-pressed={animationOpen}
           onClick={onToggleAnimation}
         ><Diamond size={14} fill={animationOpen ? "currentColor" : "none"} /> {animationOpen ? "Cerrar animación" : "Animar"}</button>
-        <button className="feedback-button" title="Lista de planos" aria-label="Lista de planos" onClick={onShotList}><ListOrdered size={15} /> Lista de planos</button>
+        <button className="feedback-button" title="Guion técnico de la escena" aria-label="Guion técnico" onClick={onShotList}><ListOrdered size={15} /> Guion técnico</button>
         <button className="feedback-button" title="Enviar comentarios" aria-label="Enviar comentarios" onClick={onFeedback}><MessageSquare size={15} /> Enviar comentarios</button>
         <button className="export-button" onClick={() => onExport()}><ImageDown size={16} /> Exportar PNG</button>
       </div>
@@ -478,7 +483,7 @@ function ExportSettingsDialog({ settings, onSettings, onClose }) {
         <div className="sheet-checks">
           <label><input type="checkbox" checked={settings.showNames} onChange={(event) => choice("showNames", event.target.checked)} /><span>Mostrar nombres de personajes y cámaras</span></label>
           <label><input type="checkbox" checked={settings.showGrid} onChange={(event) => choice("showGrid", event.target.checked)} /><span>Mostrar cuadrícula</span></label>
-          <label><input type="checkbox" checked={settings.includeShotList} onChange={(event) => choice("includeShotList", event.target.checked)} /><span>Incluir lista de planos en el PDF</span></label>
+          <label><input type="checkbox" checked={settings.includeShotList} onChange={(event) => choice("includeShotList", event.target.checked)} /><span>Incluir el guion técnico en el PDF</span></label>
           <label><input type="checkbox" checked={settings.includeLegend} onChange={(event) => choice("includeLegend", event.target.checked)} /><span>Añadir leyenda a PNG y JPG como franja aparte (el PDF la lleva siempre en su columna)</span></label>
         </div>
         <label className="sheet-field"><span>Altura y angulación en la planta</span><select value={settings.heightAngleStyle} onChange={(event) => choice("heightAngleStyle", event.target.value)}>{HEIGHT_ANGLE_STYLES.map((style) => <option key={style.id} value={style.id}>{style.label}</option>)}</select><small className="sheet-field-hint">No hay una norma única: elige la de tu equipo y la leyenda la explicará. El dato está siempre en la lista de planos.</small></label>
@@ -488,32 +493,55 @@ function ExportSettingsDialog({ settings, onSettings, onClose }) {
   );
 }
 
-function ShotListDialog({ objects, actionAxes, onUpdate, onSelect, onExportPdf, onClose }) {
+// Guion técnico de la escena (antes «Lista de planos»): una fila por cámara, con lo que pide
+// la plantilla de rodaje. Lo que se cambia aquí se guarda en cada cámara. Los tiempos son de la
+// persona: SET propone unos orientativos (en gris) y solo suma los que se han escrito.
+function ShotListDialog({ objects, actionAxes, notes, onNotes, onUpdate, onUpdateMany, onSelect, onExportPdf, onClose }) {
   const rows = shotListRows(objects, actionAxes);
+  const totals = shotListTotals(rows);
+  const minutes = (value) => (value === "" ? null : Math.max(0, Math.round(Number(value))));
+  // Un solo paso de deshacer para todos los planos.
+  const fillSuggested = () => onUpdateMany(rows.filter((row) => row.setupMinutes === null || row.shootMinutes === null).map((row) => ({
+    id: row.id,
+    patch: {
+      ...(row.setupMinutes === null ? { shotSetupMinutes: row.suggested.setup } : {}),
+      ...(row.shootMinutes === null ? { shotShootMinutes: row.suggested.shoot } : {}),
+    },
+  })));
   return (
     <div className="sheet-dialog-backdrop" role="presentation" onPointerDown={onClose}>
       <section className="sheet-dialog shot-list-dialog" role="dialog" aria-modal="true" aria-labelledby="shot-list-title" onPointerDown={(event) => event.stopPropagation()}>
         <header>
-          <div><small>Escena</small><h2 id="shot-list-title">Lista de planos</h2></div>
+          <div><small>Escena</small><h2 id="shot-list-title">Guion técnico</h2></div>
           <button className="sheet-dialog-close" aria-label="Cerrar" onClick={onClose}><X size={17} /></button>
         </header>
-        <p className="sheet-dialog-intro">Una fila por cámara. La óptica se toma del inspector; los cambios aquí se guardan en cada cámara.</p>
+        <p className="sheet-dialog-intro">Una fila por cámara. La óptica se toma del inspector; los cambios aquí se guardan en cada cámara. Los tiempos en gris son una sugerencia: escribe los tuyos o pulsa «Usar la sugerencia».</p>
         {rows.length ? (
           <div className="shot-list-table-wrap">
+            <datalist id="shot-supports">{SHOT_SUPPORTS.map((value) => <option key={value} value={value} />)}</datalist>
+            <datalist id="shot-fps">{SHOT_FPS.map((value) => <option key={value} value={value} />)}</datalist>
             <table className="shot-list-table">
               <thead>
-                <tr><th>Nº</th><th>Cámara</th><th>Óptica</th><th>En cuadro</th><th>Tamaño</th><th>Angulación</th><th>Movimiento</th><th>Descripción</th></tr>
+                <tr><th>Nº</th><th>Cámara y equipo</th><th>Plano</th><th>Ángulo</th><th>Movimiento</th><th>Óptica</th><th>Fps</th><th>Sonido</th><th>Prep.</th><th>Rodaje</th><th>Descripción</th></tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id}>
                     <td><input className="shot-number-input" value={row.number} placeholder="—" aria-label={`Número de plano de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotNumber: event.target.value })} /></td>
-                    <td><button className="shot-camera-link" title="Seleccionar en la planta" onClick={() => onSelect(row.id)}><strong>{row.name}</strong><small>{row.equipment}</small></button></td>
-                    <td><div className="shot-optics"><strong>{row.focal} mm</strong><small>{row.angle}° · {row.sensor}</small></div></td>
-                    <td><div className="shot-framing"><span>{row.inFrame}</span>{row.axisWarning && <small className="shot-warning">{row.axisWarning}</small>}</div></td>
-                    <td><select value={row.size} aria-label={`Tamaño de plano de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotSize: event.target.value })}><option value="">—</option>{SHOT_SIZES.map((size) => <option key={size}>{size}</option>)}</select></td>
+                    <td><div className="shot-camera-cell">
+                      <button className="shot-camera-link" title="Seleccionar en la planta" onClick={() => onSelect(row.id)}><strong>{row.name}</strong></button>
+                      <input list="shot-supports" value={row.equipment} placeholder="Trípode, dolly…" aria-label={`Equipo de ${row.name}`} onChange={(event) => onUpdate(row.id, { cameraEquipment: event.target.value })} />
+                      <small>En cuadro: {row.inFrame}</small>
+                      {row.axisWarning && <small className="shot-warning">{row.axisWarning}</small>}
+                    </div></td>
+                    <td><select className="shot-size-select" value={row.size} aria-label={`Tamaño de plano de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotSize: event.target.value })}><option value="">—</option>{SHOT_SIZES.map((size) => <option key={size}>{size}</option>)}</select></td>
                     <td><div className="shot-angle-cell"><select value={row.cameraAngle} aria-label={`Angulación de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotAngle: event.target.value })}><option value="">—</option>{SHOT_ANGLES.map((angle) => <option key={angle}>{angle}</option>)}</select><select value={row.height} aria-label={`Altura de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotHeight: event.target.value })}><option value="">Altura —</option>{SHOT_HEIGHTS.map((height) => <option key={height} value={height}>Altura {height.toLowerCase()}</option>)}</select><HeightAngleIcon height={row.height} angle={row.cameraAngle} /></div></td>
-                    <td><select value={row.movement} aria-label={`Movimiento de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotMovement: event.target.value })}>{movementOptions(row.movement).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td>
+                    <td><select className="shot-movement-select" value={row.movement} aria-label={`Movimiento de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotMovement: event.target.value })}>{movementOptions(row.movement).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td>
+                    <td><div className="shot-optics"><strong>{row.focal} mm</strong><small>{row.angle}° · {row.sensor}</small></div></td>
+                    <td><input className="shot-short-input" list="shot-fps" value={row.fps} placeholder="—" aria-label={`Fotogramas por segundo de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotFps: event.target.value })} /></td>
+                    <td><select className="shot-sound-select" value={row.sound} aria-label={`Sonido de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotSound: event.target.value })}><option value="">—</option>{SHOT_SOUNDS.map((sound) => <option key={sound}>{sound}</option>)}</select></td>
+                    <td><label className="shot-minutes"><input type="number" min="0" step="5" value={row.setupMinutes ?? ""} placeholder={String(row.suggested.setup)} aria-label={`Minutos de preparación de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotSetupMinutes: minutes(event.target.value) })} /><span>min</span></label></td>
+                    <td><label className="shot-minutes"><input type="number" min="0" step="5" value={row.shootMinutes ?? ""} placeholder={String(row.suggested.shoot)} aria-label={`Minutos de rodaje de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotShootMinutes: minutes(event.target.value) })} /><span>min</span></label></td>
                     <td><textarea rows="2" value={row.description} placeholder="Acción, diálogo, intención…" aria-label={`Descripción de ${row.name}`} onChange={(event) => onUpdate(row.id, { shotDescription: event.target.value })} /></td>
                   </tr>
                 ))}
@@ -521,7 +549,18 @@ function ShotListDialog({ objects, actionAxes, onUpdate, onSelect, onExportPdf, 
             </table>
           </div>
         ) : <p className="shot-list-empty">Aún no hay cámaras en la planta. Añade una desde la biblioteca.</p>}
-        <footer><span>{rows.length} {rows.length === 1 ? "plano" : "planos"}</span><div className="shot-list-actions"><button className="secondary" onClick={onExportPdf} disabled={!rows.length}>Exportar PDF</button><button onClick={onClose}>Cerrar</button></div></footer>
+        <label className="field full shot-scene-notes"><span>Notas de la escena</span><div><textarea rows="2" value={notes ?? ""} placeholder="Atrezo, vestuario, efectos, avisos para el equipo…" onChange={(event) => onNotes(event.target.value)} /></div></label>
+        <footer>
+          <span>
+            {rows.length} {rows.length === 1 ? "plano" : "planos"} · preparación {durationLabel(totals.setup)} · rodaje {durationLabel(totals.shoot)} · <strong>total {durationLabel(totals.total)}</strong>
+            {totals.pending > 0 && <small> · {totals.pending === 1 ? "1 plano sin tiempo" : `${totals.pending} planos sin tiempo`}</small>}
+          </span>
+          <div className="shot-list-actions">
+            {totals.pending > 0 && <button className="secondary" title="Rellena con la sugerencia solo los tiempos vacíos" onClick={fillSuggested}>Usar la sugerencia</button>}
+            <button className="secondary" onClick={onExportPdf} disabled={!rows.length}>Exportar PDF</button>
+            <button onClick={onClose}>Cerrar</button>
+          </div>
+        </footer>
       </section>
     </div>
   );
@@ -1674,7 +1713,7 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
                   <SelectField label="Angulación" value={object.shotAngle ?? ""} options={[["", "—"], ...SHOT_ANGLES.map((angle) => [angle, angle])]} onChange={(shotAngle) => onUpdate({ shotAngle })} />
                   <SelectField label="Altura" value={object.shotHeight ?? ""} options={[["", "—"], ...SHOT_HEIGHTS.map((height) => [height, height])]} onChange={(shotHeight) => onUpdate({ shotHeight })} />
                 </div>
-                {(object.shotHeight || object.shotAngle) && <div className="height-angle-readout"><HeightAngleIcon height={object.shotHeight} angle={object.shotAngle} size={30} /><span>Símbolo de altura y angulación. Aparece en la lista de planos y el PDF; en la planta, si lo activas en Configurar exportación.</span></div>}
+                {(object.shotHeight || object.shotAngle) && <div className="height-angle-readout"><HeightAngleIcon height={object.shotHeight} angle={object.shotAngle} size={30} /><span>Símbolo de altura y angulación. Aparece en el guion técnico y el PDF; en la planta, si lo activas en Configurar exportación.</span></div>}
                 </section>
                 {!!axes.axes.length && (
                   <section className="property-section">
@@ -4066,7 +4105,10 @@ export default function App() {
         <ShotListDialog
           objects={objects}
           actionAxes={actionAxes}
+          notes={project.metadata.notes}
+          onNotes={(notes) => changeProject((current) => ({ ...current, metadata: { ...current.metadata, notes } }))}
           onUpdate={updateObject}
+          onUpdateMany={updateObjects}
           onSelect={(id) => {
             setSelectedId(id);
             setSelectedIds([id]);

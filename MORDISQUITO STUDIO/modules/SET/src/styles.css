@@ -122,9 +122,9 @@ button { border: 0; cursor: pointer; }
 .sheet-dialog > footer button { min-height: 31px; padding: 0 16px; color: var(--papel-claro); background: var(--mordisco); font-size: 12px; font-weight: 600; }
 .sheet-dialog > footer button:hover { background: #74251c; }
 .export-settings-dialog { width: min(500px, calc(100vw - 40px)); }
-.shot-list-dialog { width: min(1080px, calc(100vw - 40px)); }
+.shot-list-dialog { width: min(1280px, calc(100vw - 40px)); }
 .shot-list-table-wrap { overflow-x: auto; padding: 8px 22px 16px; }
-.shot-list-table { width: 100%; min-width: 980px; border-collapse: collapse; font-size: 12px; }
+.shot-list-table { width: 100%; min-width: 1360px; border-collapse: collapse; font-size: 12px; }
 .shot-list-table th { padding: 8px 6px; color: var(--piedra); border-bottom: 1px solid var(--tinta); font-size: 10.5px; font-weight: 600; letter-spacing: 0.1em; text-align: left; text-transform: uppercase; }
 .shot-list-table td { padding: 7px 6px; border-bottom: 1px solid var(--linea-fina); vertical-align: top; }
 .shot-list-table input, .shot-list-table select, .shot-list-table textarea {
@@ -138,6 +138,20 @@ button { border: 0; cursor: pointer; }
 .shot-camera-link:hover strong { color: var(--mordisco); }
 .shot-list-table small { color: var(--piedra); font-size: 11px; }
 .shot-optics { display: grid; gap: 2px; white-space: nowrap; }
+/* Guion técnico: cámara con su equipo, fps, minutos y notas de la escena. */
+.shot-camera-cell { display: grid; gap: 3px; min-width: 130px; }
+.shot-list-table .shot-short-input { width: 54px; text-align: center; }
+.shot-minutes { display: flex; align-items: center; gap: 3px; }
+.shot-list-table .shot-minutes input { width: 54px; text-align: right; }
+.shot-list-table .shot-minutes input::placeholder { color: var(--piedra); opacity: 0.75; }
+.shot-minutes span { color: var(--piedra); font-size: 11px; }
+.shot-scene-notes { margin: 0 22px 14px; }
+/* Anchos mínimos para que los desplegables no se monten entre columnas. */
+.shot-list-table .shot-size-select { min-width: 128px; }
+.shot-list-table .shot-angle-cell { min-width: 150px; }
+.shot-list-table .shot-movement-select { min-width: 138px; }
+.shot-list-table .shot-sound-select { min-width: 112px; }
+.sheet-dialog > footer span strong { color: var(--tinta); font-weight: 600; }
 .shot-list-empty { margin: 0; padding: 28px 22px; color: var(--piedra); font: italic 400 15px "Cormorant Garamond", serif; text-align: center; }
 .shot-list-actions { display: flex; gap: 6px; }
 .sheet-dialog > footer button.secondary { color: var(--tinta); background: var(--control); border: 1px solid var(--linea); }

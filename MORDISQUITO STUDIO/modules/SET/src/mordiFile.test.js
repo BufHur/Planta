@@ -91,3 +91,29 @@ test("el archivo se llama como la obra o, sin título, como la planta", () => {
   assert.equal(projectFilenameFor(example), `${example.workspace.studio.work.title}.mordi`);
   assert.equal(projectFilenameFor(normalizeProject({ objects: [], scene: "Salón" })), "Salón.mordi");
 });
+
+test("cada cámara se publica como plano de su escena, con los campos del guion técnico", async () => {
+  const { shotListTotals, suggestedMinutes, durationLabel } = await import("./equipment.js");
+  const example = createExampleProject();
+  const camera = example.objects.find((object) => object.type === "camera");
+  const edited = {
+    ...example,
+    objects: example.objects.map((object) => (object.id === camera.id ? { ...object, shotFps: "24", shotSound: "Directo", shotSetupMinutes: 20, shotShootMinutes: 10, cameraEquipment: "Trípode" } : object)),
+  };
+  const { project: studio } = readProjectFile(newProjectText(edited));
+  const cameras = edited.objects.filter((object) => object.type === "camera");
+  assert.equal(studio.shots.length, cameras.length);
+  const shot = studio.shots.find((item) => item.origin.ref.endsWith(camera.id));
+  assert.equal(shot.sceneId, edited.workspace.plans[0].sceneId);
+  assert.deepEqual([shot.fps, shot.sound, shot.setupMinutes, shot.shootMinutes, shot.equipment], ["24", "Directo", 20, 10, "Trípode"]);
+  assert.match(shot.lens, /^\d+ mm$/);
+  // Al quitar una cámara, su plano queda como desaparecido para ORDEN.
+  const removed = { ...edited, objects: edited.objects.filter((object) => object.id !== camera.id) };
+  const again = readProjectFile(saveOverProjectText(writeProjectFile(studio, { app: "ORDEN" }), removed, studio.work)).project;
+  assert.equal(again.shots.find((item) => item.id === shot.id).status, "missing");
+  // Tiempos: solo se suman los decididos.
+  assert.deepEqual(shotListTotals([{ setupMinutes: 20, shootMinutes: 10 }, { setupMinutes: null, shootMinutes: 5 }]), { setup: 20, shoot: 15, total: 35, pending: 1 });
+  assert.deepEqual(suggestedMinutes({ shotMovement: "Steadicam" }), { setup: 30, shoot: 15 });
+  assert.deepEqual(suggestedMinutes({ shotSize: "Plano secuencia" }), { setup: 15, shoot: 30 });
+  assert.deepEqual([durationLabel(45), durationLabel(60), durationLabel(65)], ["45 min", "1 h", "1 h 05"]);
+});
