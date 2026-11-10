@@ -79,4 +79,4 @@ Los datos de la obra salen siempre de `work` en el proyecto común.
 | --- | --- |
 | SET | Es la referencia; aún tiene sus valores en `src/styles.css` (pendiente importar tokens) |
 | ORDEN | Adoptado: solo tokens del design-system, cabecera `ms-` y cabecera y pie comunes en todos sus PDF |
-| TRAMA | Pendiente |
+| TRAMA | Adoptado: tokens, Manrope y Cormorant. El guion sigue en Courier y su PDF en formato estándar de guion |

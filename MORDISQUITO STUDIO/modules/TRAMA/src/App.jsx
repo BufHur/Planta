@@ -31,12 +31,30 @@ import {
 } from "./screenplayRules.js";
 import { downloadTxt } from "./exporters/txtExporter.js";
 import { downloadPdf } from "./exporters/pdfExporter.js";
-import { downloadStudioProjectJson } from "./studioExport.js";
+import {
+  blocksFromProject,
+  buildStudioProjectFromTrama,
+  formatEighths,
+  sceneMeasures,
+  sceneNumbering,
+} from "./studioExport.js";
+import { importScreenplay } from "./importers.js";
+import {
+  PROJECT_FILE_TYPES,
+  projectFileName,
+  readProjectFile,
+  writeProjectFile,
+} from "../../../core/shared-data/projectFile.js";
+import { mergeOwnModule } from "../../../core/shared-data/mergeModule.js";
 import { paginateBlocks } from "./screenplayFormat.js";
 import mordisquitoSlashes from "./assets/mordisquito-slashes-cutout.png";
 
 const STORAGE_KEY = "trama.screenplay.v1";
 const LAYOUT_STORAGE_KEY = "trama.layout.v1";
+// Proyecto común (.mordi) al que pertenece el guion abierto, como copia de trabajo.
+const PROJECT_STORAGE_KEY = "trama.project.v1";
+const APP_VERSION = "0.2.0";
+const SCREENPLAY_FILE_TYPE = { description: "Guion de otra herramienta (Final Draft, Celtx, Fountain)", accept: { "text/plain": [".fdx", ".fountain"] } };
 const HISTORY_LIMIT = 80;
 const DEFAULT_PANEL_WIDTHS = { left: 248, right: 286 };
 
@@ -53,7 +71,7 @@ const COPY = {
     format: "FORMATO",
     metadata: "ESCENA ACTIVA",
     exportTxt: "TXT",
-    exportStudio: "Studio",
+    exportStudio: "Guardar",
     exportPdf: "Exportar PDF",
     newBlock: "Nuevo bloque",
     saved: "Guardado local",
@@ -74,7 +92,7 @@ const COPY = {
     format: "FORMAT",
     metadata: "ACTIVE SCENE",
     exportTxt: "TXT",
-    exportStudio: "Studio",
+    exportStudio: "Save",
     exportPdf: "Export PDF",
     newBlock: "New block",
     saved: "Local save",
@@ -113,8 +131,23 @@ function loadInitialLayout() {
   }
 }
 
+function loadInitialLink() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROJECT_STORAGE_KEY));
+    if (saved?.project) return { ...saved, project: readProjectFile(JSON.stringify(saved.project)).project };
+  } catch {
+    // Sin copia de trabajo: el guion aún no pertenece a ningún proyecto.
+  }
+  return null;
+}
+
 function App() {
   const [doc, setDoc] = useState(loadInitialDocument);
+  // link: { project, fileName, readOnly, baseWork, savedAt } del archivo .mordi abierto.
+  const [link, setLink] = useState(loadInitialLink);
+  const [fileMessage, setFileMessage] = useState("");
+  const fileHandleRef = useRef(null);
+  const fileInputRef = useRef(null);
   const [query, setQuery] = useState("");
   const [showBlockGuides, setShowBlockGuides] = useState(true);
   const [collapsedSections, setCollapsedSections] = useState({
@@ -137,13 +170,15 @@ function App() {
   const issues = useMemo(() => reviewFormat(doc.blocks), [doc.blocks]);
   const paginatedBlocks = useMemo(() => paginateBlocks(doc.blocks), [doc.blocks]);
   const pageCount = paginatedBlocks.length;
-  const scenePages = useMemo(() => buildScenePageMap(paginatedBlocks), [paginatedBlocks]);
+  const numbering = useMemo(() => sceneNumbering(doc.blocks), [doc.blocks]);
+  const measures = useMemo(() => sceneMeasures(doc.blocks), [doc.blocks]);
   const activeBlock = doc.blocks.find((block) => block.id === doc.activeId) || doc.blocks[0];
   const activeScene = [...scenes].reverse().find((scene) => {
     const activeIndex = doc.blocks.findIndex((block) => block.id === activeBlock?.id);
     const sceneIndex = doc.blocks.findIndex((block) => block.id === scene.id);
     return sceneIndex <= activeIndex;
   }) || scenes[0];
+  const activeHeading = doc.blocks.find((block) => block.id === activeScene?.id);
 
   useEffect(() => {
     const savedAt = new Date().toLocaleTimeString("es-ES", {
@@ -157,6 +192,15 @@ function App() {
   useEffect(() => {
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(panelWidths));
   }, [panelWidths]);
+
+  useEffect(() => {
+    try {
+      if (link) localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(link));
+      else localStorage.removeItem(PROJECT_STORAGE_KEY);
+    } catch {
+      // Un proyecto con muchas imágenes puede no caber: el archivo sigue siendo lo que vale.
+    }
+  }, [link]);
 
   useEffect(() => {
     if (!resizePanel) return undefined;
@@ -534,8 +578,102 @@ function App() {
     }));
   }
 
+  function confirmReplace() {
+    return doc.blocks.length <= 2 || window.confirm("Se cerrará el guion abierto. Si no lo has guardado, guárdalo antes. ¿Seguir?");
+  }
+
+  function replaceDocument(title, blocks) {
+    const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
+    historyRef.current = { undo: [], redo: [] };
+    setDoc({ title, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
+  }
+
+  async function openFile() {
+    if (!confirmReplace()) return;
+    if (!window.showOpenFilePicker) {
+      fileInputRef.current?.click();
+      return;
+    }
+    try {
+      const [handle] = await window.showOpenFilePicker({ types: [...PROJECT_FILE_TYPES, SCREENPLAY_FILE_TYPE], multiple: false });
+      await loadFile(await handle.getFile(), handle);
+    } catch (error) {
+      if (error?.name !== "AbortError") setFileMessage(error.message);
+    }
+  }
+
+  async function loadFile(file, handle = null) {
+    try {
+      const text = await file.text();
+      if (/.(fdx|fountain)$/i.test(file.name)) {
+        const { title, blocks } = importScreenplay(file.name, text);
+        replaceDocument(title.toUpperCase(), blocks);
+        fileHandleRef.current = null;
+        setLink(null);
+        setFileMessage(`Guion importado de «${file.name}». Guárdalo para crear su proyecto.`);
+        return;
+      }
+      const { project, readOnly } = readProjectFile(text);
+      replaceDocument(project.work.title || file.name.replace(/.[^.]+$/, ""), blocksFromProject(project));
+      fileHandleRef.current = /.mordi$/i.test(file.name) ? handle : null;
+      setLink({ project, fileName: file.name, readOnly, baseWork: project.work, savedAt: null });
+      setFileMessage(readOnly ? "Este proyecto es de una versión más nueva: se abre solo para leer." : "");
+    } catch (error) {
+      setFileMessage(error.message);
+    }
+  }
+
+  async function saveFile({ asCopy = false } = {}) {
+    if (link?.readOnly) {
+      setFileMessage("Este proyecto es de una versión más nueva de MORDISQUITO STUDIO: no se puede guardar encima.");
+      return;
+    }
+    try {
+      let project = buildStudioProjectFromTrama(getLiveBlocks(), doc.title, link?.project ?? undefined);
+      let handle = asCopy ? null : fileHandleRef.current;
+      if (handle) {
+        if ((await handle.requestPermission?.({ mode: "readwrite" })) === "denied") throw new Error("Sin permiso para guardar en el archivo.");
+        const disk = readProjectFile(await (await handle.getFile()).text());
+        if (disk.readOnly) throw new Error("El archivo se guardó con una versión más nueva: guarda una copia.");
+        project = mergeOwnModule(disk.project, project, "TRAMA", { baseWork: link?.baseWork });
+      } else if (window.showSaveFilePicker) {
+        handle = await window.showSaveFilePicker({ suggestedName: projectFileName(project), types: PROJECT_FILE_TYPES });
+      }
+      const text = writeProjectFile(project, { app: "TRAMA", appVersion: APP_VERSION });
+      let fileName = projectFileName(project);
+      if (handle) {
+        const writable = await handle.createWritable();
+        await writable.write(text);
+        await writable.close();
+        fileHandleRef.current = handle;
+        fileName = handle.name;
+      } else {
+        const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = fileName;
+        anchor.click();
+        URL.revokeObjectURL(url);
+      }
+      const savedAt = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+      setLink({ project, fileName, readOnly: false, baseWork: project.work, savedAt });
+      setFileMessage("");
+    } catch (error) {
+      if (error?.name !== "AbortError") setFileMessage(error.message);
+    }
+  }
+
+  function updateSceneMeta(sceneId, updates) {
+    updateBlock(sceneId, updates);
+  }
+
   function createNewDocument() {
+    if (!confirmReplace()) return;
+    fileHandleRef.current = null;
+    setLink(null);
+    setFileMessage("");
     const first = createBlock("scene-heading", "INT. NUEVA ESCENA - DIA");
+    historyRef.current = { undo: [], redo: [] };
     setDoc({
       title: "GUION SIN TÍTULO",
       language: doc.language,
@@ -581,19 +719,33 @@ function App() {
               }
             />
           </label>
-          <div className="save-line">
+          <div className="save-line" title={link ? "Archivo de proyecto" : "Solo en este navegador"}>
             <Save size={13} />
-            {copy.saved}: {doc.savedAt || "--:--"}
+            {link
+              ? `${link.fileName}${link.readOnly ? " · solo lectura" : link.savedAt ? ` · guardado ${link.savedAt}` : " · sin guardar"}`
+              : `En este navegador · ${doc.savedAt || "--:--"}`}
           </div>
+          {fileMessage && <div className="file-message" role="status">{fileMessage}</div>}
         </div>
 
         <div className="top-actions">
           <button className="icon-button" title="Nuevo" onClick={createNewDocument}>
             <Plus size={18} />
           </button>
-          <button className="icon-button" title="Abrir">
+          <button className="icon-button" title="Abrir proyecto (.mordi) o importar guion (.fdx, .fountain)" onClick={openFile}>
             <FolderOpen size={18} />
           </button>
+          <input
+            ref={fileInputRef}
+            className="visually-hidden"
+            type="file"
+            accept=".mordi,.mordisquito,.json,.fdx,.fountain"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) loadFile(file);
+            }}
+          />
           <button
             className={showBlockGuides ? "quiet-button active" : "quiet-button"}
             title="Mostrar u ocultar etiquetas de bloque"
@@ -611,8 +763,8 @@ function App() {
           </button>
           <button
             className="quiet-button"
-            title="Exportar datos para MORDISQUITO STUDIO"
-            onClick={() => downloadStudioProjectJson(getLiveBlocks(), doc.title)}
+            title="Guardar el proyecto (.mordi): lo abren SET y ORDEN"
+            onClick={() => saveFile()}
           >
             <Database size={16} />
             {copy.exportStudio}
@@ -663,11 +815,11 @@ function App() {
                 className={`scene-row ${scene.id === activeScene?.id ? "active" : ""}`}
                 onClick={() => focusScene(scene.id)}
               >
-                <span className="scene-number">{String(scene.number).padStart(2, "0")}</span>
+                <span className="scene-number">{numbering.get(scene.id)?.code ?? scene.number}</span>
                 <span>
                   <strong>{scene.title}</strong>
                   <small>
-                    Pág. {scenePages.get(scene.id) || 1} · {scene.location || "Localización"} · {scene.time || "Momento"}
+                    Pág. {measures.get(scene.id)?.pageRange || 1} · {formatEighths(measures.get(scene.id)?.pageEighths)} · {scene.time || "Momento"}
                   </small>
                 </span>
               </button>
@@ -809,15 +961,45 @@ function App() {
 
           <PanelHeader title={copy.metadata} number="04" compact />
           <div className="metadata-box">
-            <strong>{activeScene?.title || "Sin escena"}</strong>
+            <strong>{activeScene ? `ESC. ${numbering.get(activeScene.id)?.code} · ${activeScene.title}` : "Sin escena"}</strong>
+            {activeHeading && (
+              <div className="scene-meta-fields">
+                <label>
+                  <span>Secuencia</span>
+                  <input
+                    value={activeHeading.sequence ?? ""}
+                    placeholder={numbering.get(activeHeading.id)?.sequence}
+                    inputMode="numeric"
+                    onChange={(event) => updateSceneMeta(activeHeading.id, { sequence: event.target.value.trim() })}
+                  />
+                </label>
+                <label>
+                  <span>Letra</span>
+                  <input
+                    value={activeHeading.letter ?? ""}
+                    placeholder="A"
+                    maxLength={2}
+                    onChange={(event) => updateSceneMeta(activeHeading.id, { letter: event.target.value.trim().toUpperCase() })}
+                  />
+                </label>
+                <label>
+                  <span>Día de ficción</span>
+                  <input
+                    value={activeHeading.storyDay ?? ""}
+                    placeholder="1"
+                    onChange={(event) => updateSceneMeta(activeHeading.id, { storyDay: event.target.value })}
+                  />
+                </label>
+              </div>
+            )}
             <dl>
               <div>
-                <dt>Numero</dt>
-                <dd>{activeScene?.number || 1}</dd>
+                <dt>Extensión</dt>
+                <dd>{formatEighths(measures.get(activeScene?.id)?.pageEighths)} pág.</dd>
               </div>
               <div>
-                <dt>Página</dt>
-                <dd>{scenePages.get(activeScene?.id) || 1}</dd>
+                <dt>Páginas</dt>
+                <dd>{measures.get(activeScene?.id)?.pageRange || 1}</dd>
               </div>
               <div>
                 <dt>Localización</dt>
@@ -1087,18 +1269,6 @@ function firstLineLength(node) {
   return firstBreak === -1 ? text.length : firstBreak;
 }
 
-function buildScenePageMap(pages) {
-  const map = new Map();
-  pages.forEach((page, pageIndex) => {
-    page.forEach((block) => {
-      if (block.type === "scene-heading") {
-        map.set(block.id, pageIndex + 1);
-      }
-    });
-  });
-  return map;
-}
-
 function setRangeAtTextOffset(range, node, offset) {
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
   let remaining = Math.max(0, offset);
@@ -1153,7 +1323,10 @@ function hasMeaningfulDocumentChange(current, next) {
       !nextBlock ||
       block.id !== nextBlock.id ||
       block.type !== nextBlock.type ||
-      block.text !== nextBlock.text
+      block.text !== nextBlock.text ||
+      block.sequence !== nextBlock.sequence ||
+      block.letter !== nextBlock.letter ||
+      block.storyDay !== nextBlock.storyDay
     );
   });
 }

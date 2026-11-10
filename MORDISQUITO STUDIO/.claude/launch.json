@@ -1,6 +1,67 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "lanzador", "runtimeExecutable": "node", "runtimeArgs": ["launcher/serve.js"], "port": 4300 }
+    {
+      "name": "lanzador",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "launcher/serve.js"
+      ],
+      "port": 4300
+    },
+    {
+      "name": "SET",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "modules/SET",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5174",
+        "--strictPort",
+        "--open",
+        "false"
+      ],
+      "port": 5174,
+      "url": "http://localhost:5174"
+    },
+    {
+      "name": "ORDEN",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "modules/ORDEN",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5176",
+        "--strictPort",
+        "--open",
+        "false"
+      ],
+      "port": 5176,
+      "url": "http://localhost:5176"
+    },
+    {
+      "name": "TRAMA",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "modules/TRAMA",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5178",
+        "--strictPort",
+        "--open",
+        "false"
+      ],
+      "port": 5178,
+      "url": "http://localhost:5178"
+    }
   ]
 }

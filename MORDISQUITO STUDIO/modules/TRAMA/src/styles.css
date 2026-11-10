@@ -1,20 +1,21 @@
-@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&family=Montserrat:wght@400;500;600;700&display=swap");
 
+/* Colores y letras del diseño común (design-system/tokens.css); TRAMA solo añade la letra
+   del guion, que es Courier por norma profesional. */
 :root {
-  --paper: #f3efe8;
-  --paper-soft: #faf8f3;
-  --paper-table: #e8e1d7;
-  --ink: #111111;
-  --muted: #6f6f6f;
+  --paper: var(--papel);
+  --paper-soft: var(--papel-claro);
+  --paper-table: var(--papel-hondo);
+  --ink: var(--tinta);
+  --muted: var(--piedra);
   --line: #d4cbc0;
   --line-soft: #e5ddd2;
-  --red: #8b2e23;
-  --red-soft: #f1e1dd;
+  --red: var(--mordisco);
+  --red-soft: var(--mordisco-suave);
   --white: #fffefa;
-  --ui: "Montserrat", Arial, sans-serif;
-  --editor: "Courier New", Courier, monospace;
-  --serif: "Cormorant Garamond", Georgia, serif;
-  --note: "Lora", Georgia, serif;
+  --ui: var(--fuente-interfaz);
+  --editor: "Courier Prime", "Courier New", Courier, monospace;
+  --serif: var(--fuente-titulos);
+  --note: var(--fuente-titulos);
 }
 
 * {
@@ -872,3 +873,12 @@ button {
     flex-wrap: wrap;
   }
 }
+
+.visually-hidden { position: fixed; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.file-message { max-width: 360px; margin-top: 4px; color: var(--mordisco); font-size: 11.5px; text-align: center; }
+.scene-meta-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+.scene-meta-fields label { display: grid; gap: 4px; }
+.scene-meta-fields span { color: var(--piedra); font-size: var(--texto-xs); font-weight: 600; letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; }
+.scene-meta-fields input { width: 100%; min-height: 30px; padding: 0 8px; border: 0; border-bottom: 1px solid var(--piedra-suave); outline: 0; background: var(--control); font: inherit; font-size: 13px; }
+.scene-meta-fields input:focus { border-bottom-color: var(--mordisco); }
+.scene-meta-fields label:last-child { grid-column: 1 \/ -1; }

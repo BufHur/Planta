@@ -3,7 +3,9 @@ import {
   importModuleData,
   nameKey,
 } from "../../../core/shared-data/studioProject.js";
+import { SCREENPLAY_PAGE, estimateBlockLines, paginateBlocks } from "./screenplayFormat.js";
 import {
+  createBlock,
   deriveCharacters,
   deriveScenes,
   parseSceneHeading,
@@ -12,62 +14,160 @@ import {
 // Datos del guion para el contrato común v2. TRAMA es dueña de secuencias, escenas,
 // personajes y localizaciones; las refs son las suyas (id de bloque para las escenas y el
 // nombre normalizado para personajes y localizaciones) y el contrato les da ids estables.
-// TRAMA aún no marca secuencias: cada escena abre una secuencia provisional con su número y
-// la letra A, que se sustituirá cuando el editor las distinga.
+//
+// Cada encabezado de escena puede llevar su secuencia y letra (`sequence`, `letter`: ESC. 3B),
+// su día de ficción (`storyDay`) y el id de la escena del proyecto (`sceneId`) cuando el guion
+// se escribe sobre un proyecto que empezó en otra app. Sin secuencia, cada escena abre la
+// siguiente con la letra A.
 export function tramaStudioData(blocks, title) {
   const scenes = deriveScenes(blocks);
+  const numbering = sceneNumbering(blocks);
+  const measures = sceneMeasures(blocks);
   const locations = new Map();
-  const studioScenes = scenes.map((scene) => {
+  const sequences = new Map();
+  const studioScenes = scenes.map((scene, index) => {
     const parsed = parseSceneHeading(scene.title);
-    const locationName = parsed.location || scene.location;
+    const locationName = parsed.valid ? parsed.location : "";
     if (locationName) {
       const key = nameKey(locationName);
       if (!locations.has(key)) locations.set(key, { ref: key, name: locationName, settingTypes: new Set() });
       if (parsed.setting) locations.get(key).settingTypes.add(parsed.setting);
     }
+    const { sequence, letter, explicit } = numbering.get(scene.id);
+    if (!sequences.has(sequence)) {
+      sequences.set(sequence, { ref: `sequence-${sequence}`, number: sequence, order: sequences.size, provisional: !explicit });
+    } else if (explicit) {
+      sequences.get(sequence).provisional = false;
+    }
+    const heading = blocks.find((block) => block.id === scene.id);
+    const measure = measures.get(scene.id);
     return {
       ref: scene.id,
-      sequenceRef: `sequence-${scene.id}`,
-      letter: "A",
+      ...(heading?.sceneId ? { id: heading.sceneId } : {}),
+      sequenceRef: `sequence-${sequence}`,
+      letter,
+      order: index,
       heading: scene.title,
       locationRef: locationName ? nameKey(locationName) : null,
       intExt: parsed.setting || "",
-      timeOfDay: parsed.time || scene.time || "",
+      timeOfDay: parsed.time || "",
       characterRefs: scene.characters.map((name) => nameKey(name)),
       summary: firstActionAfterScene(blocks, scene.id),
+      storyDay: String(heading?.storyDay ?? "").trim(),
+      pageEighths: measure.pageEighths,
+      pageRange: measure.pageRange,
     };
   });
   return {
     work: { title },
-    sequences: scenes.map((scene, index) => ({ ref: `sequence-${scene.id}`, number: String(scene.number), order: index, provisional: true })),
+    sequences: [...sequences.values()],
     characters: deriveCharacters(blocks).map((character) => ({ ref: nameKey(character.name), name: character.name })),
     locations: [...locations.values()].map((location) => ({ ...location, settingTypes: [...location.settingTypes] })),
     scenes: studioScenes,
     data: {
       screenplay: {
-        blocks: blocks.map((block) => ({ id: block.id, type: block.type, text: block.text })),
+        blocks: blocks.map(({ id, type, text, sequence, letter, storyDay }) => ({
+          id, type, text,
+          ...(type === "scene-heading" ? { sequence: sequence ?? "", letter: letter ?? "", storyDay: storyDay ?? "" } : {}),
+        })),
       },
     },
   };
 }
 
 // Proyecto común con el guion. Si se pasa un proyecto existente, el guion se reimporta en
-// él sin perder lo de otros módulos (plantas de SET, fichas de la biblia, días de ORDEN).
+// él sin perder lo de otros módulos (plantas de SET, días de ORDEN).
 export function buildStudioProjectFromTrama(blocks, title, project = createStudioProject({ title, createdBy: "TRAMA" })) {
   return importModuleData(project, "TRAMA", tramaStudioData(blocks, title)).project;
 }
 
-export function downloadStudioProjectJson(blocks, title) {
-  const payload = buildStudioProjectFromTrama(blocks, title);
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: "application/json;charset=utf-8",
+// Secuencia y letra de cada escena: las que indica el encabezado o, si no, la secuencia
+// siguiente a la mayor vista hasta ahí, con la letra A.
+export function sceneNumbering(blocks) {
+  const result = new Map();
+  let highest = 0;
+  blocks.filter((block) => block.type === "scene-heading").forEach((block) => {
+    const explicit = String(block.sequence ?? "").trim();
+    const sequence = explicit || String(highest + 1);
+    const numeric = Number.parseInt(sequence, 10);
+    if (Number.isFinite(numeric)) highest = Math.max(highest, numeric);
+    const letter = String(block.letter ?? "").trim().toUpperCase() || "A";
+    result.set(block.id, { sequence, letter, explicit: Boolean(explicit), code: `${sequence}${letter}` });
   });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${title || "proyecto"}-mordisquito-studio.json`;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  return result;
+}
+
+// Extensión de cada escena en octavos de página (10 = 1 2/8) y páginas que ocupa («3-4»).
+export function sceneMeasures(blocks) {
+  const pageOf = new Map();
+  paginateBlocks(blocks).forEach((page, index) => page.forEach((block) => pageOf.set(block.id, index + 1)));
+  const result = new Map();
+  let current = null;
+  const close = () => {
+    if (!current) return;
+    const eighths = Math.max(1, Math.round(current.lines / (SCREENPLAY_PAGE.maxLines / 8)));
+    const range = current.first === current.last ? String(current.first) : `${current.first}-${current.last}`;
+    result.set(current.id, { pageEighths: eighths, pageRange: range });
+  };
+  blocks.forEach((block) => {
+    if (block.type === "scene-heading") {
+      close();
+      current = { id: block.id, lines: 0, first: pageOf.get(block.id) ?? 1, last: pageOf.get(block.id) ?? 1 };
+    }
+    if (!current) return;
+    current.lines += estimateBlockLines(block);
+    current.last = pageOf.get(block.id) ?? current.last;
+  });
+  close();
+  return result;
+}
+
+// «1 2/8» a partir de octavos.
+export function formatEighths(eighths) {
+  const value = Number(eighths) || 0;
+  const whole = Math.floor(value / 8);
+  const rest = value % 8;
+  if (!whole) return `${rest}/8`;
+  return rest ? `${whole} ${rest}/8` : String(whole);
+}
+
+// Guion de partida para un proyecto: el guion de TRAMA si lo tiene; si no (proyecto empezado
+// en SET u ORDEN), un encabezado por escena, en orden, con su resumen como acción.
+export function blocksFromProject(project) {
+  const saved = project?.modules?.TRAMA?.screenplay?.blocks;
+  if (Array.isArray(saved) && saved.length) {
+    return saved.map((block) => ({ ...block, text: String(block.text ?? "") }));
+  }
+  const sequences = new Map(project.sequences.map((sequence) => [sequence.id, sequence]));
+  const locations = new Map(project.locations.map((location) => [location.id, location]));
+  const scenes = project.scenes
+    .filter((scene) => scene.status !== "missing")
+    .map((scene) => ({ scene, sequence: sequences.get(scene.sequenceId) }))
+    .sort((a, b) => (a.sequence?.order ?? 0) - (b.sequence?.order ?? 0)
+      || compareNumbers(a.sequence?.number, b.sequence?.number)
+      || String(a.scene.letter).localeCompare(String(b.scene.letter))
+      || (a.scene.order ?? 0) - (b.scene.order ?? 0));
+  const blocks = [];
+  scenes.forEach(({ scene, sequence }) => {
+    const location = locations.get(scene.locationId)?.name || "SIN LOCALIZACIÓN";
+    const text = scene.heading || `${scene.intExt || "INT."} ${location} - ${scene.timeOfDay || "DÍA"}`;
+    blocks.push({
+      ...createBlock("scene-heading", text.toUpperCase()),
+      sceneId: scene.id,
+      sequence: String(sequence?.number ?? ""),
+      letter: String(scene.letter ?? ""),
+      storyDay: String(scene.storyDay ?? ""),
+    });
+    blocks.push(createBlock("action", scene.summary || ""));
+  });
+  return blocks;
+}
+
+function compareNumbers(a, b) {
+  const left = Number.parseFloat(a);
+  const right = Number.parseFloat(b);
+  if (Number.isFinite(left) && Number.isFinite(right)) return left - right;
+  return String(a ?? "").localeCompare(String(b ?? ""));
 }
 
 function firstActionAfterScene(blocks, sceneBlockId) {
