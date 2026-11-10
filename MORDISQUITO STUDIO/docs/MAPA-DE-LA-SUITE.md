@@ -61,7 +61,7 @@ ORDEN ──escribe──▶ modules.ORDEN (jornadas) · people · datos de loca
 - Archivo de proyecto **`.mordi`**: lo abren y guardan SET, ORDEN y TRAMA; cada app cambia solo
   lo suyo (`mergeOwnModule` en core).
 - **SET**: guion técnico (planos con tiempos en `shots`), personajes de la planta en
-  `characters`, diseño común y cabecera y pie de PDF.
+  `characters`, diseño común y cabecera y pie de PDF con el logo de la productora.
 - **ORDEN**: sugiere el tiempo de cada escena con los planos de SET (sin tiempo no es 0); ve los
   personajes de SET en tira, orden del día y calendario de actores.
 - **TRAMA**: abre y guarda `.mordi`, importa `.fdx` (Final Draft, Celtx) y `.fountain`, códigos
@@ -70,10 +70,9 @@ ORDEN ──escribe──▶ modules.ORDEN (jornadas) · people · datos de loca
 ## Lo que falta (en orden)
 
 1. **Prueba de Juan** con la ventana real de archivos: el mismo `.mordi` en SET → ORDEN → TRAMA.
-2. **SET**: logo de la productora en el PDF.
-3. **Prueba con usuarios** de SET (profesores y alumnos), según el estudio de mercado.
-4. **App de escritorio**: empaquetar las apps con las funciones de `projectFile.js`.
-5. Después, según el uso real: ENCUADRE, RACCORD, MOTOR, FONDO; usuarios, versiones y nube
+2. **Prueba con usuarios** de SET (profesores y alumnos), según el estudio de mercado.
+3. **App de escritorio**: empaquetar las apps con las funciones de `projectFile.js`.
+4. Después, según el uso real: ENCUADRE, RACCORD, MOTOR, FONDO; usuarios, versiones y nube
    (ver `ARCHIVO-DE-PROYECTO.md`).
 
 ## Huecos abiertos

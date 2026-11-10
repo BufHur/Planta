@@ -77,6 +77,6 @@ Los datos de la obra salen siempre de `work` en el proyecto común.
 
 | App | Estado |
 | --- | --- |
-| SET | Adoptado: importa `tokens.css` (mantiene `font-size: medium` en `:root` porque fija cada tamaño). No usa `components.css`: las clases `ms-` salen de su propia estructura. PDF con cabecera y pie comunes; la hoja de planta conserva su columna derecha. Pendiente: logo de la productora en el PDF |
+| SET | Adoptado: importa `tokens.css` (mantiene `font-size: medium` en `:root` porque fija cada tamaño). No usa `components.css`: las clases `ms-` salen de su propia estructura. PDF con cabecera y pie comunes; la hoja de planta conserva su columna derecha. Logo de la productora en la cabecera del guion técnico |
 | ORDEN | Adoptado: solo tokens del design-system, cabecera `ms-` y cabecera y pie comunes en todos sus PDF |
 | TRAMA | Adoptado: tokens, Manrope y Cormorant. El guion sigue en Courier y su PDF en formato estándar de guion |
