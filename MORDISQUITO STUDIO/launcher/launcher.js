@@ -3,12 +3,14 @@
 // el proyecto del almacén común y guarda sola lo suyo.
 
 import { createProjectStore, PROJECT_PARAM, usedModules } from "../core/shared-data/projectStore.js";
-import { PROJECT_FILE_TYPES, projectFileName, readProjectFile, writeProjectFile } from "../core/shared-data/projectFile.js";
+import { PROJECT_FILE_TYPES, inspectTarget, projectFileName, readProjectFile, writeProjectFile } from "../core/shared-data/projectFile.js";
 
-// Secciones del proyecto. `url` es null mientras la app no exista.
+// Secciones del proyecto. `url` es null mientras la app no funcione dentro de la carcasa.
+// Planta (SET) queda oculta hasta que SET tenga el modo incrustado: hoy abriría su propio
+// trabajo, no el proyecto, y lo dibujado no entraría en el archivo (N1, auditoría 11-11 tarde).
 const SECTIONS = [
   { id: "TRAMA", name: "Guion", url: "../modules/TRAMA/dist/app.html" },
-  { id: "SET", name: "Planta", url: "../modules/SET/dist/app.html" },
+  { id: "SET", name: "Planta", url: null },
   { id: "ORDEN", name: "Plan de rodaje", url: "../modules/ORDEN/dist/app.html" },
 ];
 const EMBEDDED_PARAM = "incrustada";
@@ -18,6 +20,7 @@ const $ = (id) => document.getElementById(id);
 const handles = new Map(); // id de proyecto → archivo abierto (Chrome y Edge), para guardar encima
 let current = null;
 let section = null;
+const savedAt = new Map(); // id de proyecto → updatedAt del almacén la última vez que se guardó o abrió el archivo
 
 const titleOf = (project) => project.work.title || "Sin título";
 const dateOf = (project) => new Date(project.updatedAt).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
@@ -108,7 +111,14 @@ function setStatus(text) {
 
 async function importProject(text, handle = null) {
   const { project, readOnly } = readProjectFile(text);
+  // N3: si este navegador ya tiene ese proyecto con cambios posteriores al archivo, preguntar.
+  const local = await store.getProject(project.id);
+  if (local && String(local.updatedAt) > String(project.updatedAt)
+    && !confirm(`En este navegador hay una versión de «${titleOf(local)}» más reciente que la del archivo (${dateOf(local)}). Si sigues, se sustituye por la del archivo. ¿Seguir?`)) {
+    return showProject(local.id);
+  }
   const saved = await store.saveProject(project);
+  savedAt.set(saved.id, saved.updatedAt);
   if (handle && !readOnly) handles.set(saved.id, handle);
   await showProject(saved.id);
   if (readOnly) setStatus("Proyecto de una versión más nueva: se guardará como copia");
@@ -165,16 +175,25 @@ $("save-file").onclick = async () => {
       handle = await window.showSaveFilePicker({ suggestedName: projectFileName(project), types: PROJECT_FILE_TYPES });
     }
     if (handle) {
+      // B7: leer antes de escribir. Otro proyecto, o el mismo con cambios hechos fuera después
+      // de abrirlo aquí: preguntar antes de sustituirlo.
+      const target = inspectTarget(await (await handle.getFile()).text(), project.id);
+      if (target.exists && target.otherProject
+        && !confirm(`Ese archivo es otro proyecto${target.project ? ` («${titleOf(target.project)}»)` : ""}. ¿Sustituirlo por «${titleOf(project)}»?`)) return;
+      if (target.project && !target.otherProject && String(target.project.updatedAt) > String(savedAt.get(project.id) ?? "")
+        && !confirm("El archivo tiene cambios hechos fuera de la aplicación después de abrirlo aquí. Si sigues, se sustituyen por los de la aplicación. ¿Seguir?")) return;
       const writable = await handle.createWritable();
       await writable.write(text);
       await writable.close();
       handles.set(project.id, handle);
+      savedAt.set(project.id, project.updatedAt);
       setStatus(`${handle.name} · guardado ${hourOf(Date.now())}`);
       return;
     }
     const link = element("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: projectFileName(project) });
     link.click();
     URL.revokeObjectURL(link.href);
+    savedAt.set(project.id, project.updatedAt);
     setStatus(`${link.download} · descargado ${hourOf(Date.now())}`);
   } catch (error) {
     if (error?.name !== "AbortError") setStatus(error.message);
@@ -192,3 +211,15 @@ $("delete").onclick = async () => {
 const params = new URLSearchParams(location.search);
 if (params.get(PROJECT_PARAM)) showProject(params.get(PROJECT_PARAM), params.get("seccion"));
 else showHome();
+
+// Aviso al cerrar si el proyecto abierto tiene cambios que no están en un archivo.
+window.addEventListener("beforeunload", (event) => {
+  if (!current) return;
+  const last = savedAt.get(current.id);
+  if (!last || String(current.updatedAt) > String(last)) event.preventDefault();
+});
+// Las secciones guardan en el almacén por su cuenta: la carcasa refresca su copia para que el
+// aviso anterior sepa si hay cambios.
+setInterval(async () => {
+  if (current) current = (await store.getProject(current.id)) ?? current;
+}, 3000);

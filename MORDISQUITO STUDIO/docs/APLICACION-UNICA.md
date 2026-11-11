@@ -58,7 +58,7 @@ Con `?proyecto=<id>&incrustada=1` en la dirección, la app:
 | App | Estado del modo incrustado |
 | --- | --- |
 | ORDEN | Hecho (11-11-2026), con el acuerdo de guardado |
-| SET | Pendiente (hoy ignora `?proyecto=`) |
+| SET | Pendiente. Mientras tanto, la carcasa muestra «Planta» desactivada (N1) |
 | TRAMA | Hecho (11-11-2026), con el acuerdo de guardado |
 
 ## Escritorio
