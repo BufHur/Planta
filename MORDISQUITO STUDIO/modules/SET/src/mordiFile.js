@@ -39,7 +39,8 @@ export function openProjectText(text) {
   }
   const { project: studio, readOnly } = readProjectFile(text);
   const { [MODULE]: saved, ...otherModules } = studio.modules;
-  const opened = workspaceForStudio({ ...studio, modules: otherModules }, saved);
+  const built = workspaceForStudio({ ...studio, modules: otherModules }, saved);
+  const opened = { ...built, plans: renameFiguresByAlias(built.plans, studio.characters) };
   const { workspace, active } = activatePlan(opened, opened.activePlanId);
   const project = normalizeOrExplain({
     version: saved?.version,
@@ -162,4 +163,26 @@ export function writePlan(diskText, project, baseWork, options = {}) {
 export function projectFilenameFor(project) {
   const studio = project.workspace.studio;
   return projectFileName({ work: { title: studio.work.title || project.scene } });
+}
+
+// TRAMA renombra a un personaje conservando su id y guardando el nombre anterior en `aliases`
+// (LUCIA → LUCÍA MARTÍN, aliases ["LUCIA"]). La figura de la planta que se llamaba como un alias
+// toma el nombre del personaje, así que renombrar en TRAMA llega a la planta sin crear un
+// personaje duplicado. Si el nombre de la figura ya es el de otro personaje, no se toca.
+export function renameFiguresByAlias(plans, characters) {
+  const active = characters.filter((character) => character.status !== "missing");
+  const current = new Set(active.map((character) => nameKey(character.name)));
+  const byAlias = new Map();
+  active.forEach((character) => (character.aliases ?? []).forEach((alias) => {
+    const key = nameKey(alias);
+    if (key && !current.has(key) && !byAlias.has(key)) byAlias.set(key, character.name);
+  }));
+  if (!byAlias.size) return plans;
+  return plans.map((plan) => {
+    if (!plan.objects.some((object) => byAlias.has(nameKey(personName(object))))) return plan;
+    return { ...plan, objects: plan.objects.map((object) => {
+      const name = byAlias.get(nameKey(personName(object)));
+      return name ? { ...object, name } : object;
+    }) };
+  });
 }

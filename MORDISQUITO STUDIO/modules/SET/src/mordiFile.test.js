@@ -179,3 +179,17 @@ test("regla al escribir: lee antes y decide (nuevo, mismo proyecto, otro proyect
   const newer = JSON.stringify({ ...JSON.parse(text), schemaVersion: STUDIO_SCHEMA_VERSION + 1 });
   assert.equal(writePlan(newer, project, baseWork).kind, "readonly");
 });
+
+test("si TRAMA renombra un personaje (nombre anterior en aliases), la figura toma el nombre nuevo sin duplicar", () => {
+  const { project: studio } = readProjectFile(newProjectText(createExampleProject()));
+  const lucia = studio.characters.find((character) => character.name === "Lucía");
+  const renamed = { ...studio, characters: studio.characters.map((character) => (character.id === lucia.id ? { ...character, name: "Lucía Martín", aliases: ["Lucía"], provisional: false, origin: { module: "TRAMA", ref: "lucia" } } : character)) };
+  const text = writeProjectFile(renamed, { app: "TRAMA" });
+  const { project } = openProjectText(text);
+  const people = project.objects.filter((object) => object.type === "person").map((object) => object.name).sort();
+  assert.deepEqual(people, ["Lucía Martín", "Toni"]);
+  const again = readProjectFile(saveOverProjectText(text, project, null)).project;
+  const active = again.characters.filter((character) => character.status !== "missing");
+  assert.deepEqual(active.map((character) => character.name).sort(), ["Lucía Martín", "Toni"]);
+  assert.ok(active.some((character) => character.id === lucia.id));
+});
