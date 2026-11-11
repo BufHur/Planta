@@ -58,7 +58,7 @@ Con `?proyecto=<id>&incrustada=1` en la dirección, la app:
 | App | Estado del modo incrustado |
 | --- | --- |
 | ORDEN | Hecho (11-11-2026), con el acuerdo de guardado |
-| SET | Pendiente. Mientras tanto, la carcasa muestra «Planta» desactivada (N1) |
+| SET | Hecho (11-11-2026), con el acuerdo de guardado. «Planta» activa en la carcasa |
 | TRAMA | Hecho (11-11-2026), con el acuerdo de guardado |
 
 ## Escritorio
@@ -83,4 +83,3 @@ Orden: 1) modo incrustado en SET y TRAMA; 2) pulir la carcasa; 3) empaquetar par
 - El prototipo está en `launcher/`: `node launcher/serve.js` → http://localhost:4300/launcher/
 - Usa las versiones compiladas (`dist/`) de cada app: hay que hacer `npm run build` en la app
   para ver sus últimos cambios dentro de la carcasa.
-- SET aún se abre dentro con su propio trabajo, no con el proyecto de la carcasa.

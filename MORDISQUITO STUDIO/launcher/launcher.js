@@ -6,11 +6,10 @@ import { createProjectStore, PROJECT_PARAM, usedModules } from "../core/shared-d
 import { PROJECT_FILE_TYPES, inspectTarget, projectFileName, readProjectFile, writeProjectFile } from "../core/shared-data/projectFile.js";
 
 // Secciones del proyecto. `url` es null mientras la app no funcione dentro de la carcasa.
-// Planta (SET) queda oculta hasta que SET tenga el modo incrustado: hoy abriría su propio
-// trabajo, no el proyecto, y lo dibujado no entraría en el archivo (N1, auditoría 11-11 tarde).
+// Las tres secciones funcionan en modo incrustado: abren el proyecto del almacén y guardan solas
 const SECTIONS = [
   { id: "TRAMA", name: "Guion", url: "../modules/TRAMA/dist/app.html" },
-  { id: "SET", name: "Planta", url: null },
+  { id: "SET", name: "Planta", url: "../modules/SET/dist/app.html" },
   { id: "ORDEN", name: "Plan de rodaje", url: "../modules/ORDEN/dist/app.html" },
 ];
 const EMBEDDED_PARAM = "incrustada";
