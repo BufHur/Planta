@@ -1403,6 +1403,10 @@ function FocalField({ value, onChange }) {
   );
 }
 
+// Textos: pocas opciones y todas se incrustan igual en el PDF (van en el propio archivo).
+const TEXT_FONTS = [["Manrope", "Manrope · interfaz"], ["Cormorant Garamond", "Cormorant Garamond · títulos"], ["Caveat", "Caveat · notas a mano"]];
+const TEXT_COLORS = [["#111111", "Tinta"], ["#6f6f6f", "Piedra"], ["#8b2e23", "Mordisco"]];
+
 function ToggleField({ label, checked, onChange }) {
   return <label className="toggle-field"><span>{label}</span><input type="checkbox" checked={Boolean(checked)} onChange={(event) => onChange(event.target.checked)} /></label>;
 }
@@ -1640,9 +1644,18 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
             <section className="property-section">
               <h3>Texto</h3>
               <label className="field full text-content-field"><span>Contenido</span><div><textarea value={object.text} onChange={(event) => onUpdate({ text: event.target.value })} /></div></label>
-              <label className="field full font-family-field"><span>Tipografía</span><div><select style={{ fontFamily: object.fontFamily }} value={object.fontFamily} onChange={(event) => onUpdate({ fontFamily: event.target.value })}><option style={{ fontFamily: "Manrope" }}>Manrope</option><option style={{ fontFamily: "Cormorant Garamond" }}>Cormorant Garamond</option></select></div></label>
-              <NumberField label="Tamaño" value={object.fontSize} suffix="px" min={8} max={120} onChange={(fontSize) => onUpdate({ fontSize })} />
-              <label className="color-field"><span>Color</span><input type="color" value={object.fill} onChange={(event) => onUpdate({ fill: event.target.value })} /><code>{object.fill}</code></label>
+              <label className="field full font-family-field"><span>Tipografía</span><div><select style={{ fontFamily: object.fontFamily }} value={object.fontFamily} onChange={(event) => onUpdate({ fontFamily: event.target.value })}>{TEXT_FONTS.map(([family, label]) => <option key={family} value={family} style={{ fontFamily: family }}>{label}</option>)}</select></div></label>
+              <div className="field-grid">
+                <NumberField label="Tamaño" value={object.fontSize} suffix="px" min={8} max={120} onChange={(fontSize) => onUpdate({ fontSize })} />
+                <ToggleField label="Negrita" checked={(object.fontWeight ?? 400) >= 600} onChange={(bold) => onUpdate({ fontWeight: bold ? 700 : 400 })} />
+              </div>
+              <span className="property-label">Color</span>
+              <div className="segmented-control property-segment text-color-control">
+                {TEXT_COLORS.map(([color, label]) => (
+                  <button key={color} type="button" className={object.fill?.toLowerCase() === color ? "active" : ""} onClick={() => onUpdate({ fill: color })}><i style={{ background: color }} />{label}</button>
+                ))}
+              </div>
+              <p className="property-hint">Doble clic en el texto para escribir. Arrastra los tiradores para cambiar el tamaño de la caja y el de arriba para girarlo.</p>
               <NumberField label="Opacidad" value={Math.round((object.opacity ?? 1) * 100)} suffix="%" min={0} max={100} onChange={(opacity) => onUpdate({ opacity: Math.max(0, Math.min(1, opacity / 100)) })} />
             </section>
           )}

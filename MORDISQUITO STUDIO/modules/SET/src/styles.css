@@ -1284,3 +1284,12 @@ button { border: 0; cursor: pointer; }
 .select-rotation-stem { fill: none; stroke: var(--mordisco); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
 .rotation-readout rect { fill: var(--tinta); }
 .rotation-readout text { fill: var(--papel-claro); font: 700 11px "Manrope", sans-serif; }
+
+/* Texto: edición en su caja y colores de la paleta. */
+.text-editor-foreign { overflow: visible; }
+.canvas-text-editor {
+  display: block; width: 100%; height: 100%; margin: 0; padding: 0; resize: none; overflow: hidden;
+  line-height: 1.15; background: var(--papel-claro); border: 0; outline: 1.5px solid var(--mordisco); outline-offset: 2px;
+}
+.text-color-control button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.text-color-control i { width: 10px; height: 10px; border-radius: 50%; }

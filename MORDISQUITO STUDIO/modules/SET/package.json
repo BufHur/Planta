@@ -12,6 +12,7 @@
     "test:browser": "node scripts/smoke-browser.cjs"
   },
   "dependencies": {
+    "@fontsource/caveat": "^5.3.0",
     "@fontsource/cormorant-garamond": "^5.2.11",
     "@fontsource/manrope": "^5.2.8",
     "lucide-react": "^0.468.0",

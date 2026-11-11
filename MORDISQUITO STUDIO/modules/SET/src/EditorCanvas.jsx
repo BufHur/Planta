@@ -522,7 +522,7 @@ function TextShape({ object }) {
   return <>
     <rect className="text-hit-area" x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} />
     <foreignObject x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} pointerEvents="none">
-      <div xmlns="http://www.w3.org/1999/xhtml" className={`canvas-text-content ${object.textRole === "room" ? "is-room-name" : ""}`} style={{ color: object.fill, fontFamily: object.fontFamily, fontSize: `${object.fontSize}px`, textAlign: object.textAlign, opacity: object.opacity }}>{object.text}</div>
+      <div xmlns="http://www.w3.org/1999/xhtml" className={`canvas-text-content ${object.textRole === "room" ? "is-room-name" : ""}`} style={{ color: object.fill, fontFamily: object.fontFamily, fontSize: `${object.fontSize}px`, fontWeight: object.fontWeight ?? 400, textAlign: object.textAlign, opacity: object.opacity }}>{object.text}</div>
     </foreignObject>
   </>;
 }
@@ -714,6 +714,33 @@ function ExportName({ object, obstacles }) {
   const size = selectionSize(object);
   const at = placeNear({ center: object, width: textWidth(object.name, 9, 0.06), height: 11, obstacles, distance: size.height / 2 + 12 });
   return <text className="export-object-name" x={at.x} y={at.y + 3}>{object.name}</text>;
+}
+
+// Doble clic en un texto: se edita en su caja, con su letra. Intro hace un salto de línea;
+// Escape o pulsar fuera termina.
+function TextEditor({ object, onUpdate, onDone }) {
+  return (
+    <g transform={`translate(${object.x} ${object.y}) rotate(${object.rotation || 0})`}>
+      <foreignObject className="text-editor-foreign" x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height}>
+        <textarea
+          xmlns="http://www.w3.org/1999/xhtml"
+          className="canvas-text-editor"
+          aria-label="Texto"
+          autoFocus
+          value={object.text}
+          style={{ color: object.fill, fontFamily: object.fontFamily, fontSize: `${object.fontSize}px`, fontWeight: object.fontWeight ?? 400, textAlign: object.textAlign }}
+          onFocus={(event) => event.currentTarget.select()}
+          onPointerDown={(event) => event.stopPropagation()}
+          onChange={(event) => onUpdate(object.id, { text: event.target.value })}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === "Escape") event.currentTarget.blur();
+          }}
+          onBlur={onDone}
+        />
+      </foreignObject>
+    </g>
+  );
 }
 
 function EditableName({ object, onUpdate }) {
@@ -1580,6 +1607,7 @@ export default function EditorCanvas({
   const containerRef = useRef(null);
   const dragRef = useRef(null);
   const cropOriginalRef = useRef(null);
+  const newTextIdRef = useRef(null);
   const [rotationReadout, setRotationReadout] = useState(null);
   const [size, setSize] = useState({ width: 900, height: 600 });
   const [draftWall, setDraftWall] = useState(null);
@@ -1673,7 +1701,9 @@ export default function EditorCanvas({
     setDeleteConfirmId(null);
     setLinkPreview(null);
     setSelectedPathPoint(null);
-    setAdvancedSelectionId(null);
+    // Un texto recién creado llega seleccionado y con su edición abierta.
+    setAdvancedSelectionId(newTextIdRef.current && newTextIdRef.current === selectedId ? selectedId : null);
+    newTextIdRef.current = null;
     setCropEditingId(null);
     cropOriginalRef.current = null;
   }, [selectedId]);
@@ -1814,8 +1844,10 @@ export default function EditorCanvas({
 
   const startObjectInteraction = (event, object) => {
     if (tool === "pan" || spacePressed || event.button === 1) return;
-    if (isGraphicTool) return;
+    const textUnderTextTool = tool === "text" && object.type === "text";
+    if (isGraphicTool && !textUnderTextTool) return;
     event.stopPropagation();
+    if (textUnderTextTool) onTool("select");
     if (advancedSelectionId) setAdvancedSelectionId(null);
     if (isPositionPathTool) {
       setDraftPositionPath(null);
@@ -2176,7 +2208,11 @@ export default function EditorCanvas({
     }
     if (tool === "text") {
       const point = pointFromClient(event.clientX, event.clientY);
-      onAddObject("text", point, { text: "Texto" }, { keepToolActive: true, select: false });
+      // Sin esto, el clic devolvería el foco al lienzo y cerraría la edición recién abierta.
+      event.preventDefault();
+      const id = crypto.randomUUID();
+      newTextIdRef.current = id;
+      onAddObject("text", point, { id, text: "Texto" });
       return;
     }
     if (tool === "select") {
@@ -2887,6 +2923,9 @@ export default function EditorCanvas({
                 {advancedSelectionId === object.id && !(animationEditing && object.id === selectedId) && <EditableName object={object} onUpdate={onUpdate} />}
               </React.Fragment>
             ))}
+            {objects.filter((object) => object.type === "text" && object.id === advancedSelectionId && !object.locked).map((object) => (
+              <TextEditor key={`edit-${object.id}`} object={object} onUpdate={onUpdate} onDone={() => setAdvancedSelectionId(null)} />
+            ))}
             <CameraShotMarks objects={objects} heightAngleStyle={heightAngleStyle} />
             <CameraMovementMarks objects={objects} heightAngleStyle={heightAngleStyle} />
             <LightRoleLabels objects={objects} />
@@ -2914,7 +2953,7 @@ export default function EditorCanvas({
             {selected?.type === "image" && cropEditingId === selected.id && <ImageCropOverlay object={selected} />}
             {selected && !multiSelection && selected.type !== "wall" && (
               <>
-                {(tool === "transform" || (tool === "crop" && selected.type === "image") || animationEditing) && <StandardControls
+                {(tool === "transform" || (tool === "crop" && selected.type === "image") || (tool === "select" && selected.type === "text" && advancedSelectionId !== selected.id) || animationEditing) && <StandardControls
                   object={selected}
                   onHandleDown={startHandleInteraction}
                   rotationOnly={animationEditing}
@@ -2927,7 +2966,7 @@ export default function EditorCanvas({
                     onTool("select");
                   }}
                 />}
-                {!animationEditing && tool === "select" && FACING_OFFSET[selected.type] === undefined && canRotate(selected) && (
+                {!animationEditing && tool === "select" && FACING_OFFSET[selected.type] === undefined && selected.type !== "text" && canRotate(selected) && (
                   <SelectRotationHandle object={selected} onHandleDown={startHandleInteraction} />
                 )}
                 {!animationEditing && tool === "select" && FACING_OFFSET[selected.type] !== undefined && !selected.locked

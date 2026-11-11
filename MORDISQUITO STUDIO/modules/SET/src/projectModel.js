@@ -123,6 +123,7 @@ const TYPE_DEFAULTS = {
     text: "Texto",
     fontFamily: "Manrope",
     fontSize: 24,
+    fontWeight: 400,
     textAlign: "center",
     fill: "#111111",
     backgroundColor: "transparent",
