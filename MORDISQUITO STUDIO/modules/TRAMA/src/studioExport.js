@@ -49,7 +49,7 @@ export function bibleFromProject(project) {
   return bible;
 }
 
-export function tramaStudioData(blocks, title, author = "", { characterIds = {} } = {}) {
+export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {} } = {}) {
   const scenes = deriveScenes(blocks);
   const numbering = sceneNumbering(blocks);
   const measures = sceneMeasures(blocks);
@@ -94,7 +94,10 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {} 
     sequences: [...sequences.values()],
     characters: deriveCharacters(blocks).map((character) => {
       const ref = nameKey(character.name);
-      return { ref, name: character.name, ...(characterIds[ref] ? { id: characterIds[ref] } : {}) };
+      const id = characterIds[ref];
+      // Los nombres anteriores del personaje (renombrado en TRAMA) van como alias, para que SET y ORDEN lo reconozcan.
+      const aliases = [...new Set([...(aliasesById[id] ?? []), ...(characterAliases[ref] ?? [])])].filter((alias) => nameKey(alias) !== ref);
+      return { ref, name: character.name, ...(id ? { id } : {}), aliases };
     }),
     locations: [...locations.values()].map((location) => ({ ...location, settingTypes: [...location.settingTypes] })),
     // Las escenas que ya tienen id (las de un proyecto empezado en SET u ORDEN) van primero: así
@@ -126,7 +129,8 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {} 
 // Las fichas se guardan en modules.BIBLIA.sheets por id de personaje: renombrar un personaje no las
 // rompe, y las de personajes que ya no salen en el guion se conservan.
 export function buildStudioProjectFromTrama(blocks, title, project = createStudioProject({ title, createdBy: "TRAMA" }), author = "", extras = {}) {
-  const result = importModuleData(project, "TRAMA", tramaStudioData(blocks, title, author, extras));
+  const aliasesById = Object.fromEntries((project.characters ?? []).map((character) => [character.id, character.aliases ?? []]));
+  const result = importModuleData(project, "TRAMA", tramaStudioData(blocks, title, author, { ...extras, aliasesById }));
   let next = result.project;
   if (extras.bible) {
     const sheets = { ...(next.modules.BIBLIA?.sheets ?? {}) };

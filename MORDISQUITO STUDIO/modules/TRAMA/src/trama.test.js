@@ -728,3 +728,32 @@ test("N7: la ida y vuelta por Fountain y .fdx conserva código de escena, secuen
   const plain = parseFdx('<FinalDraft><Content><Paragraph Type="Scene Heading" Number="5"><Text>INT. A - DÍA</Text></Paragraph><Paragraph Type="Scene Heading" Number="A-5"><Text>INT. B - DÍA</Text></Paragraph></Content></FinalDraft>');
   assert.deepEqual([plain.blocks[0].sequence, plain.blocks[0].letter, plain.blocks[1].sequence], ["5", "", undefined]);
 });
+
+test("N6: renombrar un personaje conserva su id, guarda el nombre anterior como alias y no duplica la ficha", async () => {
+  const { characterIdsOf, emptySheet } = await import("./studioExport.js");
+  const script = (name) => [
+    { id: "h", type: "scene-heading", text: "INT. SALÓN - NOCHE" },
+    { id: "c", type: "character", text: name },
+    { id: "d", type: "dialogue", text: "Hola." },
+  ];
+  const sheet = { ...emptySheet(), age: "30" };
+  const first = buildStudioProjectFromTrama(script("LUCIA"), "Obra", undefined, "", { bible: { lucia: sheet } });
+  const id = first.characters[0].id;
+  // Renombrar a «LUCÍA MARTÍN»; el cambio queda pendiente (por ejemplo, tras recargar sin guardar) y se envía al guardar.
+  const second = buildStudioProjectFromTrama(script("LUCÍA MARTÍN"), "Obra", first, "", {
+    characterIds: { ...characterIdsOf(first), "lucia martin": id },
+    characterAliases: { "lucia martin": ["LUCIA"] },
+    bible: { "lucia martin": sheet },
+  });
+  const active = second.characters.filter((c) => c.status !== "missing");
+  assert.equal(active.length, 1);
+  assert.deepEqual([active[0].id, active[0].name, active[0].aliases], [id, "LUCÍA MARTÍN", ["LUCIA"]]);
+  assert.deepEqual(Object.keys(second.modules.BIBLIA.sheets), [id]);
+  // Un guardado posterior, ya sin el renombrado pendiente, no pierde el alias ni cambia el id.
+  const third = buildStudioProjectFromTrama(script("LUCÍA MARTÍN"), "Obra", second, "", { characterIds: characterIdsOf(second), bible: { "lucia martin": sheet } });
+  assert.deepEqual([third.characters.filter((c) => c.status !== "missing")[0].id, third.characters.find((c) => c.id === id).aliases], [id, ["LUCIA"]]);
+  // El alias que coincide con el nombre actual no se guarda (si se vuelve a llamar LUCIA).
+  const back = buildStudioProjectFromTrama(script("LUCIA"), "Obra", third, "", { characterIds: { ...characterIdsOf(third), lucia: id }, characterAliases: {}, bible: { lucia: sheet } });
+  assert.equal(back.characters.find((c) => c.id === id).name, "LUCIA");
+  assert.ok(!back.characters.find((c) => c.id === id).aliases.some((alias) => alias === "LUCIA"));
+});

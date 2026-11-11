@@ -152,6 +152,39 @@ function signatureOf(blocks, title, author, bible) {
   ]);
 }
 
+// Personajes renombrados que aún no se han guardado: { nombreNuevo: { id, from: [nombres anteriores] } }.
+// Se recuerdan aunque se recargue la pestaña antes de guardar: si no, el personaje recibiría un id nuevo
+// y su ficha y el reparto de ORDEN quedarían colgando del viejo (N6).
+const RENAMES_KEY = "trama.renames.v1";
+
+function loadRenames(projectId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RENAMES_KEY));
+    if (saved?.projectId && saved.projectId === projectId) return saved.map ?? {};
+  } catch {
+    // Sin almacenamiento: los renombrados solo valen hasta guardar.
+  }
+  return {};
+}
+
+function storeRenames(projectId, map) {
+  if (EMBEDDED) return;
+  try {
+    if (projectId && Object.keys(map).length) localStorage.setItem(RENAMES_KEY, JSON.stringify({ projectId, map }));
+    else localStorage.removeItem(RENAMES_KEY);
+  } catch {
+    // Igual.
+  }
+}
+
+// Ids de personaje del proyecto más los de los renombrados pendientes, y sus nombres anteriores.
+function renameExtras(project, renames) {
+  return {
+    characterIds: { ...characterIdsOf(project), ...Object.fromEntries(Object.entries(renames).map(([key, item]) => [key, item.id])) },
+    characterAliases: Object.fromEntries(Object.entries(renames).map(([key, item]) => [key, item.from])),
+  };
+}
+
 function loadInitialLayout() {
   try {
     const saved = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY));
@@ -199,7 +232,7 @@ function App() {
   const exportMenuRef = useRef(null);
   const stageRef = useRef(null);
   // Ids de personaje de los que se acaba de cambiar el nombre y aún no se han guardado (nombre nuevo → id).
-  const idOverridesRef = useRef({});
+  const idOverridesRef = useRef(EMBEDDED ? {} : loadRenames(link?.project?.id));
   const [showBlockGuides, setShowBlockGuides] = useState(true);
   const [collapsedSections, setCollapsedSections] = useState({
     scenes: false,
@@ -257,11 +290,11 @@ function App() {
     const base = linkRef.current ? { project: linkRef.current.project, baseWork: linkRef.current.baseWork } : null;
     const blocks = getLiveBlocks();
     const { author, bible } = docRef.current;
-    const characterIds = { ...characterIdsOf(base?.project), ...idOverridesRef.current };
+    const { characterIds, characterAliases } = renameExtras(base?.project, idOverridesRef.current);
     // El título de la obra es de la carcasa: TRAMA envía el que leyó, sin tocarlo.
     const title = base?.project?.work?.title || docRef.current.title;
     saving.current = saving.current
-      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, bible: bible ?? {} }))
+      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {} }))
       .then((saved) => {
         idOverridesRef.current = {};
         const next = { ...(linkRef.current ?? {}), project: saved, baseWork: saved.work, fileName: "", readOnly: false, savedAt: clock() };
@@ -932,6 +965,7 @@ function App() {
 
   function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true } = {}) {
     idOverridesRef.current = {};
+    storeRenames(null, {});
     const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
     historyRef.current = { undo: [], redo: [] };
     if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible);
@@ -959,8 +993,14 @@ function App() {
     if (toKey !== fromKey && characters.some((character) => nameKey(character.name) === toKey)) {
       return { ok: false, message: "Ya hay un personaje con ese nombre." };
     }
-    const knownId = { ...characterIdsOf(link?.project), ...idOverridesRef.current }[fromKey];
-    if (knownId) idOverridesRef.current[toKey] = knownId;
+    const knownId = renameExtras(link?.project, idOverridesRef.current).characterIds[fromKey];
+    if (knownId) {
+      const previous = idOverridesRef.current[fromKey];
+      const names = [...new Set([...(previous?.from ?? []), from])].filter((alias) => nameKey(alias) !== toKey);
+      if (fromKey !== toKey) delete idOverridesRef.current[fromKey];
+      idOverridesRef.current[toKey] = { id: knownId, from: names };
+      storeRenames(link?.project?.id, idOverridesRef.current);
+    }
     patchDocument((current) => {
       const { blocks } = renameCharacterInBlocks(current.blocks, from, name);
       const bible = { ...(current.bible ?? {}) };
@@ -1047,7 +1087,7 @@ function App() {
       const liveBlocks = getLiveBlocks();
       const signatureAtSave = signatureOf(liveBlocks, doc.title, doc.author, doc.bible);
       let project = buildStudioProjectFromTrama(liveBlocks, doc.title, link?.project ?? undefined, doc.author, {
-        characterIds: { ...characterIdsOf(link?.project), ...idOverridesRef.current },
+        ...renameExtras(link?.project, idOverridesRef.current),
         bible: doc.bible ?? {},
       });
       let handle = asCopy ? null : fileHandleRef.current;
@@ -1088,6 +1128,7 @@ function App() {
       }
       const savedAt = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
       idOverridesRef.current = {};
+      storeRenames(null, {});
       savedSignature.current = signatureAtSave;
       setLink({ project, fileName, readOnly: false, baseWork: project.work, savedAt });
       setFileMessage("");
