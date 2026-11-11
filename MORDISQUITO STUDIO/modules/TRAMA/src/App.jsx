@@ -33,6 +33,8 @@ import {
 } from "./screenplayRules.js";
 import { downloadTxt } from "./exporters/txtExporter.js";
 import { downloadPdf } from "./exporters/pdfExporter.js";
+import { downloadFountain } from "./exporters/fountainExporter.js";
+import { downloadFdx } from "./exporters/fdxExporter.js";
 import {
   blocksFromProject,
   buildStudioProjectFromTrama,
@@ -73,7 +75,7 @@ const COPY = {
     review: "REVISIÓN",
     format: "FORMATO",
     metadata: "ESCENA ACTIVA",
-    exportTxt: "TXT",
+    exportMenu: "Exportar",
     exportStudio: "Guardar",
     exportPdf: "Exportar PDF",
     newBlock: "Nuevo bloque",
@@ -95,7 +97,7 @@ const COPY = {
     review: "REVIEW",
     format: "FORMAT",
     metadata: "ACTIVE SCENE",
-    exportTxt: "TXT",
+    exportMenu: "Export",
     exportStudio: "Save",
     exportPdf: "Export PDF",
     newBlock: "New block",
@@ -158,6 +160,8 @@ function App() {
   const [query, setQuery] = useState("");
   // Sugerencias de autocompletar: { blockId, items, index, chosen } o null.
   const [suggest, setSuggest] = useState(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef(null);
   const [showBlockGuides, setShowBlockGuides] = useState(true);
   const [collapsedSections, setCollapsedSections] = useState({
     scenes: false,
@@ -239,6 +243,20 @@ function App() {
     const payload = { ...doc, savedAt };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }, [doc.blocks, doc.title, doc.author, doc.language, doc.activeId]);
+
+  // El menú Exportar se cierra al pulsar fuera o con Esc.
+  useEffect(() => {
+    if (!exportMenuOpen) return undefined;
+    const close = (event) => {
+      if (event.type === "keydown" ? event.key === "Escape" : !exportMenuRef.current?.contains(event.target)) setExportMenuOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [exportMenuOpen]);
 
   // Los avisos se van solos a los 9 s (un clic también los cierra).
   useEffect(() => {
@@ -720,6 +738,14 @@ function App() {
     setDoc({ title, author, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
   }
 
+  function exportAs(format) {
+    setExportMenuOpen(false);
+    const blocks = getLiveBlocks();
+    if (format === "fountain") downloadFountain(blocks, doc.title, doc.author);
+    else if (format === "fdx") downloadFdx(blocks, doc.title, doc.author);
+    else downloadTxt(blocks, doc.title, doc.author);
+  }
+
   // El ejemplo se abre como un guion más, sin proyecto: se guarda donde y como quieras.
   function openExample() {
     if (!confirmReplace()) return;
@@ -914,13 +940,32 @@ function App() {
             {showBlockGuides ? <Eye size={16} /> : <EyeOff size={16} />}
             Guias
           </button>
-          <button
-            className="quiet-button"
-            onClick={() => downloadTxt(getLiveBlocks(), doc.title, doc.author)}
-          >
-            <Download size={16} />
-            {copy.exportTxt}
-          </button>
+          <div className="export-menu" ref={exportMenuRef}>
+            <button
+              className={exportMenuOpen ? "quiet-button active" : "quiet-button"}
+              aria-haspopup="menu"
+              aria-expanded={exportMenuOpen}
+              title="Exportar a otros formatos"
+              onClick={() => setExportMenuOpen((open) => !open)}
+            >
+              <Download size={16} />
+              {copy.exportMenu}
+              <ChevronDown size={14} />
+            </button>
+            {exportMenuOpen && (
+              <div className="export-list" role="menu">
+                <button role="menuitem" onClick={() => exportAs("txt")}>
+                  Texto <small>.txt</small>
+                </button>
+                <button role="menuitem" onClick={() => exportAs("fountain")}>
+                  Fountain <small>.fountain</small>
+                </button>
+                <button role="menuitem" onClick={() => exportAs("fdx")}>
+                  Final Draft <small>.fdx</small>
+                </button>
+              </div>
+            )}
+          </div>
           <button
             className="quiet-button"
             title="Guardar el proyecto (.mordi): lo abren SET y ORDEN"

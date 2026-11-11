@@ -992,3 +992,33 @@ button {
   text-transform: uppercase;
 }
 .sequence-header.outline { margin: 14px 0 4px; }
+
+/* Menú Exportar (txt, Fountain, Final Draft) */
+.export-menu { position: relative; }
+.export-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 190px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: var(--papel-claro);
+  box-shadow: 0 6px 18px rgba(17, 17, 17, 0.12);
+}
+.export-list button {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 0;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12.5px "Manrope", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.export-list button:hover { background: var(--red-soft); color: var(--red); }
+.export-list small { color: var(--muted); font-size: 11px; }

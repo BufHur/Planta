@@ -330,3 +330,43 @@ test("cambiar el título o el agrupado de una secuencia no cambia los ids", () =
   assert.equal(second.sequences.find((s) => s.id === sequenceIds[0]).title, "Mañana");
   assert.equal(second.sequences.find((s) => s.id === sequenceIds[1]).status, "missing"); // la 2 ya no existe, no se borra
 });
+
+test("exportar: Fountain y .fdx se vuelven a importar igual (tipos, textos, título y autor)", async () => {
+  const { createExampleScreenplay } = await import("./exampleScreenplay.js");
+  const { blocksToFountain } = await import("./exporters/fountainExporter.js");
+  const { blocksToFdx } = await import("./exporters/fdxExporter.js");
+  const { blocks } = createExampleScreenplay();
+  const same = (back) => {
+    assert.deepEqual(back.blocks.map((b) => [b.type, b.text]), blocks.map((b) => [b.type, b.text]));
+    assert.deepEqual([back.title, back.author], ["La cena & más", "Ana <Prueba>"]);
+  };
+
+  const fountain = blocksToFountain(blocks, "La cena & más", "Ana <Prueba>");
+  assert.match(fountain, /^Title: La cena & más\nCredit: Escrito por\nAuthor: Ana <Prueba>\n/);
+  assert.match(fountain, /^INT\. SALÓN - NOCHE #1A#$/m);
+  assert.match(fountain, /^> CORTE A:$/m);
+  same(parseFountain(fountain));
+
+  const fdx = blocksToFdx(blocks, "La cena & más", "Ana <Prueba>");
+  assert.match(fdx, /<Paragraph Type="Scene Heading" Number="1A">/);
+  assert.match(fdx, /La cena &amp; más/);
+  same(parseFdx(fdx));
+});
+
+test("exportar a Fountain fuerza lo que se confundiría con otra cosa", async () => {
+  const { blocksToFountain } = await import("./exporters/fountainExporter.js");
+  const text = blocksToFountain([
+    { id: "h", type: "scene-heading", text: "FLASHBACK EN EL PATIO" },
+    { id: "a", type: "action", text: "INT. es lo que lee Lucía en el cartel." },
+    { id: "c", type: "character", text: "123" },
+    { id: "d", type: "dialogue", text: "Hola." },
+    { id: "s", type: "shot", text: "Primer plano" },
+  ], "X");
+  assert.match(text, /^\.FLASHBACK EN EL PATIO #1A#$/m);
+  assert.match(text, /^!INT\. es lo que lee Lucía en el cartel\.$/m);
+  assert.match(text, /^@123\nHola\.$/m);
+  assert.match(text, /^!PRIMER PLANO$/m);
+  const back = parseFountain(text);
+  assert.equal(back.blocks[0].text, "FLASHBACK EN EL PATIO");
+  assert.equal(back.blocks[1].type, "action");
+});

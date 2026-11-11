@@ -1,0 +1,70 @@
+import { sceneNumbering } from "../studioExport.js";
+import { downloadText } from "./download.js";
+
+// Exporta a Fountain (texto plano que abren Highland, Slugline, Beat, Fade In…).
+// Portada con Title / Credit / Author; cada encabezado lleva su número de escena (#1A#).
+// Lo que Fountain podría confundir (una acción que empieza por INT., un nombre sin mayúsculas…)
+// se fuerza con los marcadores propios de Fountain: ! (acción), . (encabezado), @ (personaje), > (transición).
+
+const SCENE_START = /^(INT|EXT|EST|INT\.?\s*\/\s*EXT|I\s*\/\s*E)[.\s]/i;
+const SPECIAL_START = /^[@~=#>.!]/;
+
+export function blocksToFountain(blocks, title, author = "") {
+  const codes = sceneNumbering(blocks);
+  const lines = [`Title: ${oneLine(title) || "Sin título"}`];
+  if (oneLine(author)) {
+    lines.push("Credit: Escrito por", `Author: ${oneLine(author)}`);
+  }
+  lines.push("", "");
+
+  const out = [];
+  let previousType = null;
+  blocks.forEach((block) => {
+    const text = String(block.text ?? "").replace(/\r/g, "").trim();
+    if (!text) return;
+    const inDialogue = ["character", "parenthetical", "dialogue"].includes(previousType);
+    const continuesSpeech = (block.type === "parenthetical" || block.type === "dialogue") && inDialogue;
+    if (out.length && !continuesSpeech) out.push("");
+    switch (block.type) {
+      case "scene-heading": {
+        const heading = text.toUpperCase();
+        const code = codes.get(block.id)?.code;
+        out.push(`${SCENE_START.test(heading) ? "" : "."}${heading}${code ? ` #${code}#` : ""}`);
+        break;
+      }
+      case "character": {
+        const name = text.toUpperCase();
+        out.push(/[A-ZÁÉÍÓÚÑÜ]/.test(name) && !SPECIAL_START.test(name) ? name : `@${name}`);
+        break;
+      }
+      case "parenthetical":
+        out.push(text.startsWith("(") ? text : `(${text})`);
+        break;
+      case "dialogue":
+        out.push(...text.split("\n").map((line) => line.trim() || " "));
+        break;
+      case "transition":
+        out.push(`> ${text.toUpperCase().replace(/^>\s*/, "")}`);
+        break;
+      case "shot":
+        out.push(`!${text.toUpperCase()}`);
+        break;
+      default: {
+        // Acción: cada línea tal cual; se fuerza con ! si Fountain la tomaría por otra cosa.
+        const paragraph = text.split("\n").map((line) => line.trimEnd());
+        if (SCENE_START.test(paragraph[0]) || SPECIAL_START.test(paragraph[0])) paragraph[0] = `!${paragraph[0]}`;
+        out.push(...paragraph);
+      }
+    }
+    previousType = block.type;
+  });
+  return `${lines.join("\n")}${out.join("\n")}\n`;
+}
+
+export function downloadFountain(blocks, title, author = "") {
+  downloadText(blocksToFountain(blocks, title, author), `${title || "guion"}.fountain`, "text/plain");
+}
+
+function oneLine(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim();
+}
