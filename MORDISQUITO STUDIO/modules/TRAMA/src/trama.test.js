@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStudioProject, importModuleData, sceneCode } from "../../../core/shared-data/studioProject.js";
+import { parseSceneHeading, reviewFormat } from "./screenplayRules.js";
 import { importScreenplay, parseFdx, parseFountain } from "./importers.js";
 import { blocksFromProject, buildStudioProjectFromTrama, formatEighths, sceneNumbering } from "./studioExport.js";
 
@@ -91,4 +92,30 @@ test("un proyecto empezado en SET: TRAMA parte de sus escenas y las adopta sin d
   assert.deepEqual(next.modules.SET, { plans: [1] });
   assert.equal(next.locations.filter((location) => location.status === "active").length, 1);
   assert.deepEqual(blocksFromProject(next).map((block) => block.text), blocks.map((block) => block.text));
+});
+
+test("INT./EXT. es una sola escena con la localización limpia", () => {
+  const cases = [
+    ["INT./EXT. COCHE DE MARCOS - DÍA", "INT./EXT.", "COCHE DE MARCOS", "DÍA"],
+    ["INT/EXT. PORTAL - NOCHE", "INT./EXT.", "PORTAL", "NOCHE"],
+    ["EXT./INT. PATIO - TARDE", "EXT./INT.", "PATIO", "TARDE"],
+    ["I/E. BAR - DÍA", "INT./EXT.", "BAR", "DÍA"],
+    ["INT. COCINA - NOCHE", "INT.", "COCINA", "NOCHE"],
+    ["EXT COCINA - NOCHE", "EXT.", "COCINA", "NOCHE"],
+  ];
+  for (const [text, setting, location, time] of cases) {
+    const parsed = parseSceneHeading(text);
+    assert.deepEqual([parsed.valid, parsed.setting, parsed.location, parsed.time], [true, setting, location, time], text);
+  }
+  assert.equal(parseSceneHeading("LUCÍA").valid, false);
+});
+
+test("los avisos de revisión numeran escenas, no bloques", () => {
+  const blocks = [
+    { id: "a", type: "scene-heading", text: "INT. A - DÍA" },
+    { id: "b", type: "action", text: "Algo." },
+    { id: "c", type: "action", text: "Más." },
+    { id: "d", type: "scene-heading", text: "COCINA" },
+  ];
+  assert.match(reviewFormat(blocks)[0].text, /^Escena 2:/);
 });

@@ -100,9 +100,20 @@ export function normalizeTextForType(type, text) {
   return value;
 }
 
+// INT., EXT., INT./EXT., EXT./INT., INT/EXT, I/E, E/I… con o sin puntos, seguidos de un espacio.
+const SCENE_HEADING_PATTERN = /^((?:INT|EXT)\.?\s*\/\s*(?:INT|EXT)\.?|[IE]\s*\/\s*[IE]\.?|INT\.?|EXT\.?)\s+(.+?)(?:\s+-\s+(.+))?$/;
+
+// Forma única para guardar el interior/exterior: «INT.», «EXT.», «INT./EXT.» o «EXT./INT.».
+function normalizeSetting(raw) {
+  const letters = String(raw).replace(/[.\s]/g, "").toUpperCase();
+  if (letters === "I/E") return "INT./EXT.";
+  if (letters === "E/I") return "EXT./INT.";
+  return letters.split("/").map((part) => `${part}.`).join("/");
+}
+
 export function parseSceneHeading(text) {
   const value = text.trim().toUpperCase();
-  const match = value.match(/^(INT\.|EXT\.|INT\/EXT\.|I\/E\.)\s+(.+?)(?:\s+-\s+(.+))?$/);
+  const match = value.match(SCENE_HEADING_PATTERN);
   if (!match) {
     return {
       location: value || "Sin localización",
@@ -112,7 +123,7 @@ export function parseSceneHeading(text) {
     };
   }
   return {
-    setting: match[1],
+    setting: normalizeSetting(match[1]),
     location: cleanScenePart(match[2] || ""),
     time: cleanScenePart(match[3] || ""),
     valid: true,
@@ -207,13 +218,15 @@ export function estimatePages(blocks) {
 
 export function reviewFormat(blocks) {
   const issues = [];
-  blocks.forEach((block, index) => {
+  let sceneNumber = 0;
+  blocks.forEach((block) => {
+    if (block.type === "scene-heading") sceneNumber += 1;
     if (!block.text.trim()) return;
     if (block.type === "scene-heading" && !parseSceneHeading(block.text).valid) {
       issues.push({
         id: `scene-${block.id}`,
         level: "warning",
-        text: `Escena ${index + 1}: revisa INT./EXT. y momento del dia.`,
+        text: `Escena ${sceneNumber}: revisa INT./EXT. y momento del día.`,
       });
     }
     if (block.type === "scene-heading" && parseSceneHeading(block.text).valid) {
@@ -222,7 +235,7 @@ export function reviewFormat(blocks) {
         issues.push({
           id: `scene-time-${block.id}`,
           level: "info",
-          text: `Escena ${index + 1}: revisa el momento del día.`,
+          text: `Escena ${sceneNumber}: revisa el momento del día.`,
         });
       }
     }
