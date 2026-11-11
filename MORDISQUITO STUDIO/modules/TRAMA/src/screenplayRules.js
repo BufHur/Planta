@@ -398,3 +398,93 @@ function countSentences(text) {
 function containsCameraInstruction(text) {
   return /\b(TRAVELLING|ZOOM|PANEO|PANOR[AÁ]MICA|C[AÁ]MARA|PRIMER PLANO|PLANO GENERAL|PLANO MEDIO|INSERTO)\b/i.test(text);
 }
+
+// --- Escribir, pegar o cortar sobre una selección (también de varios bloques) ---
+
+const HEADING_START = /^(?:(?:INT|EXT)\.?\s*\/\s*(?:INT|EXT)|[IE]\s*\/\s*[IE]|INT|EXT)\.\s*\S/i;
+
+// Adivina el tipo de cada párrafo de un texto pegado (por ejemplo desde Word): encabezados por su
+// INT./EXT., transiciones («CORTE A:»), un nombre en mayúsculas seguido de texto es un personaje, y
+// lo que sigue a un personaje es su diálogo (o su acotación entre paréntesis). Lo demás, acción.
+// `previousType` es el tipo del bloque que queda encima del pegado.
+export function classifyPastedParagraphs(paragraphs, previousType = null) {
+  const types = [];
+  let previous = previousType;
+  paragraphs.forEach((raw, index) => {
+    const text = String(raw).trim();
+    const upper = text === text.toUpperCase() && /[A-ZÁÉÍÓÚÑÜ]/.test(text);
+    let type = "action";
+    if (HEADING_START.test(text)) type = "scene-heading";
+    else if (previous === "character") type = /^\(.*\)$/.test(text) ? "parenthetical" : "dialogue";
+    else if (previous === "parenthetical") type = "dialogue";
+    else if (upper && /:$/.test(text) && text.length <= 40) type = "transition";
+    else if (upper && text.length <= 32 && !/[.!?¿¡]$/.test(text) && String(paragraphs[index + 1] ?? "").trim()) type = "character";
+    types.push(type);
+    previous = type;
+  });
+  return types;
+}
+
+function softText(type, text) {
+  const value = String(text).replace(/\t/g, " ");
+  return ["scene-heading", "character", "transition", "shot"].includes(type) ? value.toUpperCase() : value;
+}
+
+// Sustituye un rango del guion por un texto. `range` = { firstId, lastId, startOffset, endOffset }:
+// desde el carácter startOffset del bloque firstId hasta el endOffset del bloque lastId (si no hay
+// selección, los dos offsets coinciden). `insertedText` vacío = borrar (o cortar); con un solo
+// párrafo = escribir; con varios = pegar (cada párrafo, un bloque con su tipo adivinado). Con
+// `enter`, el texto es un salto de línea: parte el bloque como la tecla Enter.
+// Devuelve { blocks, caret: { id, offset } } o null si el rango no existe. No cambia `blocks`.
+export function replaceBlockRange(blocks, range, insertedText = "", { enter = false } = {}) {
+  let from = blocks.findIndex((block) => block.id === range.firstId);
+  let to = blocks.findIndex((block) => block.id === range.lastId);
+  if (from < 0 || to < 0) return null;
+  let startOffset = range.startOffset;
+  let endOffset = range.endOffset;
+  if (to < from || (to === from && endOffset < startOffset)) {
+    [from, to] = [to, from];
+    [startOffset, endOffset] = [endOffset, startOffset];
+  }
+  const first = blocks[from];
+  const last = blocks[to];
+  const before = String(first.text).slice(0, startOffset);
+  const after = String(last.text).slice(endOffset);
+
+  let paragraphs = String(insertedText).replace(/\r\n?/g, "\n").replace(/ /g, " ").split("\n");
+  if (!enter && paragraphs.length > 1) {
+    paragraphs = paragraphs.map((paragraph) => paragraph.replace(/\s+$/, "")).filter((paragraph) => paragraph.trim());
+    if (!paragraphs.length) paragraphs = [""];
+  }
+
+  const head = blocks.slice(0, from);
+  const tail = blocks.slice(to + 1);
+
+  if (paragraphs.length === 1) {
+    const text = softText(first.type, `${before}${paragraphs[0]}${after}`);
+    return {
+      blocks: [...head, { ...first, text }, ...tail],
+      caret: { id: first.id, offset: before.length + paragraphs[0].length },
+    };
+  }
+
+  let types;
+  if (enter) {
+    types = [first.type, after.trim() ? first.type : nextLogicalType(first.type)];
+  } else {
+    const startsEmpty = !before.trim();
+    const context = startsEmpty ? blocks[from - 1]?.type ?? null : first.type;
+    types = startsEmpty
+      ? classifyPastedParagraphs(paragraphs, context)
+      : [first.type, ...classifyPastedParagraphs(paragraphs.slice(1), first.type)];
+  }
+  const created = [{ ...first, type: types[0], text: softText(types[0], `${before}${paragraphs[0]}`) }];
+  paragraphs.slice(1).forEach((paragraph, index) => {
+    const isLast = index === paragraphs.length - 2;
+    created.push(createBlock(types[index + 1], softText(types[index + 1], `${paragraph}${isLast ? after : ""}`)));
+  });
+  return {
+    blocks: [...head, ...created, ...tail],
+    caret: { id: created.at(-1).id, offset: paragraphs.at(-1).length },
+  };
+}

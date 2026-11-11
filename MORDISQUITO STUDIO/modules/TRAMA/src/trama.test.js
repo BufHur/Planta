@@ -570,3 +570,54 @@ test("partir bloques: invariantes en guiones al azar (todas las líneas, sin pas
     });
   }
 });
+
+test("pegar y escribir sobre una selección: tipos adivinados y rangos de varios bloques", async () => {
+  const { classifyPastedParagraphs, replaceBlockRange } = await import("./screenplayRules.js");
+  const b = (id, type, text) => ({ id, type, text });
+  // Tipos de un guion pegado desde Word (un párrafo por línea).
+  assert.deepEqual(
+    classifyPastedParagraphs(["INT. COCINA - NOCHE", "Lucía pone la mesa.", "LUCÍA", "(en voz baja)", "Llegas tarde.", "TONI", "Ya voy.", "Se sienta.", "CORTE A:"]),
+    ["scene-heading", "action", "character", "parenthetical", "dialogue", "character", "dialogue", "action", "transition"],
+  );
+  assert.deepEqual(classifyPastedParagraphs(["FIN."]), ["action"]);
+
+  const blocks = [b("h", "scene-heading", "INT. A - DÍA"), b("a1", "action", "Uno dos tres."), b("a2", "action", "Cuatro cinco seis."), b("a3", "action", "Siete ocho nueve.")];
+  // Escribir una letra sobre una selección de la mitad de a1 a la mitad de a3: ningún bloque fantasma.
+  const typed = replaceBlockRange(blocks, { firstId: "a1", lastId: "a3", startOffset: 4, endOffset: 6 }, "X");
+  assert.deepEqual(typed.blocks.map((x) => [x.id, x.text]), [["h", "INT. A - DÍA"], ["a1", "Uno Xocho nueve."]]);
+  assert.deepEqual(typed.caret, { id: "a1", offset: 5 });
+  // Borrar (o cortar) la misma selección.
+  assert.equal(replaceBlockRange(blocks, { firstId: "a1", lastId: "a3", startOffset: 4, endOffset: 6 }, "").blocks[1].text, "Uno ocho nueve.");
+  // Selección en el sentido contrario (de abajo arriba) da lo mismo.
+  assert.deepEqual(replaceBlockRange(blocks, { firstId: "a3", lastId: "a1", startOffset: 6, endOffset: 4 }, "X").blocks, typed.blocks);
+  // Seleccionarlo todo y borrar deja un bloque vacío, no ninguno.
+  const all = replaceBlockRange(blocks, { firstId: "h", lastId: "a3", startOffset: 0, endOffset: 18 }, "");
+  assert.deepEqual(all.blocks.map((x) => x.text), [""]);
+  // Una letra en un encabezado se pone en mayúsculas.
+  assert.equal(replaceBlockRange(blocks, { firstId: "h", lastId: "h", startOffset: 4, endOffset: 5 }, "z").blocks[0].text, "INT. Z - DÍA");
+  assert.equal(replaceBlockRange(blocks, { firstId: "nada", lastId: "a1", startOffset: 0, endOffset: 0 }, "x"), null);
+
+  // Pegar tres párrafos de Word en medio de una acción: uno por bloque, con lo que había detrás al final.
+  const word = "Lucía entra.\r\n\r\nLUCÍA\r\nHola.\r\n\r\nSe va.";
+  const pasted = replaceBlockRange(blocks, { firstId: "a2", lastId: "a2", startOffset: 7, endOffset: 7 }, word);
+  assert.deepEqual(pasted.blocks.map((x) => [x.type, x.text]), [
+    ["scene-heading", "INT. A - DÍA"],
+    ["action", "Uno dos tres."],
+    ["action", "Cuatro Lucía entra."],
+    ["character", "LUCÍA"],
+    ["dialogue", "Hola."],
+    ["action", "Se va.cinco seis."],
+    ["action", "Siete ocho nueve."],
+  ]);
+  assert.equal(pasted.caret.offset, "Se va.".length);
+  assert.equal(new Set(pasted.blocks.map((x) => x.id)).size, pasted.blocks.length);
+
+  // Pegar un guion en un bloque vacío usa los tipos adivinados también para el primer párrafo.
+  const empty = [b("h", "scene-heading", "INT. A - DÍA"), b("e", "action", "")];
+  const script = replaceBlockRange(empty, { firstId: "e", lastId: "e", startOffset: 0, endOffset: 0 }, "EXT. CALLE - DÍA\nLlueve.");
+  assert.deepEqual(script.blocks.map((x) => [x.type, x.text]), [["scene-heading", "INT. A - DÍA"], ["scene-heading", "EXT. CALLE - DÍA"], ["action", "Llueve."]]);
+
+  // Enter sobre una selección: borra lo seleccionado y parte el bloque.
+  const enter = replaceBlockRange(blocks, { firstId: "a1", lastId: "a2", startOffset: 3, endOffset: 7 }, "\n", { enter: true });
+  assert.deepEqual(enter.blocks.map((x) => [x.type, x.text]).slice(1, 3), [["action", "Uno"], ["action", "cinco seis."]]);
+});
