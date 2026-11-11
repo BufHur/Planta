@@ -4,7 +4,7 @@
 // lo propio de SET (escenarios, plantas e imágenes) en modules.SET. Dentro de SET se sigue
 // trabajando con el proyecto de siempre: este módulo traduce al abrir y al guardar. Los
 // .set.json anteriores se abren aquí y, al guardar, pasan a ser .mordi.
-import { ProjectFileError, projectFileName, readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
+import { ProjectFileError, inspectTarget, projectFileName, readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
 import { mergeOwnModule } from "../../../core/shared-data/mergeModule.js";
 import { canEdit, importModuleData, nameKey } from "../../../core/shared-data/studioProject.js";
 import { shotListRows } from "./equipment.js";
@@ -140,6 +140,22 @@ export function saveOverProjectText(diskText, project, baseWork, options = {}) {
   const { project: disk, readOnly } = readProjectFile(diskText);
   if (readOnly) throw new ProjectFileError("Este proyecto se guardó con una versión más nueva. Actualiza SET para guardar en él.");
   return writeProjectFile(mergeOwnModule(disk, studioFromProject(project, disk), MODULE, { baseWork }), { app: MODULE, ...options });
+}
+
+// Regla al escribir en un archivo (docs/ARCHIVO-DE-PROYECTO.md): leer siempre antes de escribir.
+// - archivo nuevo o vacío → "new": se escribe la copia tal cual;
+// - mismo proyecto → "merge": se fusiona solo lo de SET con lo que hay en el disco;
+// - otro proyecto (o algo que no es un proyecto) → "other": hay que preguntar; `text` es lo que
+//   se escribiría si la persona acepta sustituirlo;
+// - proyecto de una versión más nueva → "readonly": no se escribe.
+export function writePlan(diskText, project, baseWork, options = {}) {
+  const target = inspectTarget(diskText, project.workspace.studio.id);
+  if (!target.exists) return { kind: "new", text: newProjectText(project, options) };
+  if (target.otherProject) {
+    return { kind: "other", title: target.project?.work?.title ?? "", notAProject: Boolean(target.notAProject), text: newProjectText(project, options) };
+  }
+  if (target.readOnly) return { kind: "readonly" };
+  return { kind: "merge", text: saveOverProjectText(diskText, project, baseWork, options) };
 }
 
 // «La cena.mordi»; sin título de obra, el nombre de la planta.

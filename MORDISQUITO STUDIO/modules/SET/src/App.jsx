@@ -87,7 +87,15 @@ import { isCurvedTrajectory, nextPositionPoint, positionChain } from "./position
 import { axesReport, charactersInFrame, framingLabel, normalizeActionAxes } from "./framing";
 import { axisLabelPoints } from "./axisLabels";
 import { PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError } from "../../../core/shared-data/projectFile.js";
-import { newProjectText, openProjectText, projectFilenameFor, saveOverProjectText } from "./mordiFile";
+import { newProjectText, openProjectText, projectFilenameFor, writePlan } from "./mordiFile";
+
+// Permiso de escritura del archivo enlazado (tras recargar hay que pedirlo otra vez; el clic en
+// Guardar lo permite).
+async function ensureReadWrite(handle) {
+  if (!handle.queryPermission) return true;
+  if ((await handle.queryPermission({ mode: "readwrite" })) === "granted") return true;
+  return (await handle.requestPermission({ mode: "readwrite" })) === "granted";
+}
 import {
   LIGHT_VARIANTS,
   PROP_CATALOG,
@@ -2499,7 +2507,14 @@ export default function App() {
 
   useEffect(() => {
     const warnUnsaved = (event) => {
-      if (!storageReady || persistedProjectRef.current === projectRef.current) return;
+      if (!storageReady) return;
+      const browserPending = persistedProjectRef.current !== projectRef.current;
+      // Con un archivo enlazado, también avisa si lo último no está en el archivo (M17): la
+      // copia del navegador no es la que se pasa a las otras apps.
+      const linked = Boolean(currentFileRef.current?.handle || fileSaveRef.current);
+      const clean = cleanProjectRef.current;
+      const fileBehind = linked && clean !== projectRef.current && projectContentKey(clean) !== projectContentKey(projectRef.current);
+      if (!browserPending && !fileBehind) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -3599,31 +3614,79 @@ export default function App() {
   const fileError = (error, fallback) => (error instanceof ProjectFileError ? error.message : fallback);
   const READ_ONLY_NOTICE = "Este proyecto es de una versión más nueva: actualiza SET para guardar en él";
 
+  // Regla al escribir en un archivo: leer antes. Mismo proyecto → solo cambia lo de SET; otro
+  // proyecto → se pregunta; nuevo o vacío → se escribe la copia. Devuelve si se escribió.
+  const writeWithPlan = useCallback(async (handle, baseWork, data) => {
+    const disk = await (await handle.getFile()).text();
+    const plan = writePlan(disk, data, baseWork, { appVersion: SET_VERSION });
+    if (plan.kind === "readonly") {
+      setNotice(READ_ONLY_NOTICE);
+      return false;
+    }
+    if (plan.kind === "other") {
+      const what = plan.notAProject ? "no es un proyecto de MORDISQUITO STUDIO" : `es otro proyecto${plan.title ? ` («${plan.title}»)` : ""}`;
+      if (!window.confirm(`El archivo «${handle.name}» ${what}.\n\n¿Sustituirlo por este proyecto?`)) {
+        setNotice("Guardado cancelado: no se ha cambiado el archivo");
+        return false;
+      }
+    }
+    await writeToHandle(handle, plan.text);
+    return true;
+  }, [writeToHandle]);
+
+  // El enlace al archivo se recuerda (Chrome y Edge) junto al id del proyecto, para seguir
+  // guardando en él tras recargar la pestaña.
+  const persistFileLink = useCallback((data, file) => {
+    const id = data.workspace?.studio?.id;
+    if (!id || !file?.handle) return;
+    writeStoredValue(`file-link:${id}`, { handle: file.handle, baseWork: file.baseWork }).catch(() => {});
+  }, []);
+  const recallFileLink = useCallback(async () => {
+    const id = projectRef.current.workspace?.studio?.id;
+    if (!id || currentFileRef.current) return;
+    try {
+      const link = await readStoredValue(`file-link:${id}`);
+      if (link?.handle && !currentFileRef.current && projectRef.current.workspace?.studio?.id === id) {
+        currentFileRef.current = { handle: link.handle, baseWork: link.baseWork ?? null, readOnly: false };
+        rememberFileLink();
+      }
+    } catch {
+      // Sin enlace recordado se pide el archivo al guardar.
+    }
+  }, [rememberFileLink]);
+  useEffect(() => {
+    if (storageReady) recallFileLink();
+  }, [storageReady, recallFileLink]);
+
   const saveProjectAs = useCallback(async () => {
     if (currentFileRef.current?.readOnly) {
       setNotice(READ_ONLY_NOTICE);
       return;
     }
+    const saved = projectRef.current;
     const data = projectSnapshot();
-    const text = newProjectText(data, { appVersion: SET_VERSION });
     const suggestedName = projectFilenameFor(data);
     try {
       if (window.showSaveFilePicker) {
         const handle = await window.showSaveFilePicker({ suggestedName, types: PROJECT_FILE_TYPES });
-        await writeToHandle(handle, text);
+        // Regla al escribir: se lee lo que hay en el archivo elegido antes de escribir.
+        const baseWork = currentFileRef.current?.baseWork ?? data.workspace.studio.work;
+        if (!(await writeWithPlan(handle, baseWork, data))) return;
         currentFileRef.current = { handle, baseWork: data.workspace.studio.work, readOnly: false };
+        persistFileLink(data, currentFileRef.current);
         rememberProject(data, handle.name);
-        markFileSaved(handle.name);
+        markFileSaved(handle.name, false, saved);
       } else {
-        downloadBlob(new Blob([text], { type: PROJECT_MIME }), suggestedName);
+        // Sin acceso al archivo (Safari, Firefox) se descarga una copia con el nombre del proyecto.
+        downloadBlob(new Blob([newProjectText(data, { appVersion: SET_VERSION })], { type: PROJECT_MIME }), suggestedName);
         rememberProject(data, suggestedName);
-        markFileSaved(suggestedName);
+        markFileSaved(suggestedName, false, saved);
       }
       setNotice("Proyecto guardado en archivo");
     } catch (error) {
       if (error?.name !== "AbortError") setNotice(fileError(error, "No se pudo guardar el proyecto"));
     }
-  }, [markFileSaved, projectSnapshot, rememberProject, writeToHandle]);
+  }, [markFileSaved, persistFileLink, projectSnapshot, rememberProject, writeWithPlan]);
 
   const saveProject = useCallback(async () => {
     const file = currentFileRef.current;
@@ -3632,18 +3695,27 @@ export default function App() {
       return;
     }
     try {
+      // Tras recargar el enlace se recuerda, pero el permiso hay que pedirlo otra vez.
+      if (!(await ensureReadWrite(file.handle))) {
+        await saveProjectAs();
+        return;
+      }
+      const saved = projectRef.current;
       const data = projectSnapshot();
-      // Se relee el disco y solo cambia lo de SET: otra app puede haber guardado entretanto.
-      const disk = await (await file.handle.getFile()).text();
-      await writeToHandle(file.handle, saveOverProjectText(disk, data, file.baseWork, { appVersion: SET_VERSION }));
+      if (!(await writeWithPlan(file.handle, file.baseWork, data))) return;
       currentFileRef.current = { ...file, baseWork: data.workspace.studio.work };
+      persistFileLink(data, currentFileRef.current);
       rememberProject(data, file.handle.name);
-      markFileSaved(file.handle.name);
+      markFileSaved(file.handle.name, false, saved);
       setNotice("Proyecto guardado en archivo");
     } catch (error) {
-      if (error?.name !== "AbortError") setNotice(fileError(error, "No se pudo guardar el proyecto"));
+      if (error?.name === "NotFoundError") {
+        // El archivo enlazado ya no existe (movido o borrado): se elige dónde guardar.
+        currentFileRef.current = null;
+        await saveProjectAs();
+      } else if (error?.name !== "AbortError") setNotice(fileError(error, "No se pudo guardar el proyecto"));
     }
-  }, [markFileSaved, projectSnapshot, rememberProject, saveProjectAs, writeToHandle]);
+  }, [markFileSaved, persistFileLink, projectSnapshot, rememberProject, saveProjectAs, writeWithPlan]);
 
   // Monta lo leído de un archivo. Un archivo antiguo de SET no se sobrescribe: al guardar se
   // crea un .mordi. Un proyecto de una versión más nueva queda en solo lectura.
@@ -3652,12 +3724,13 @@ export default function App() {
     swapProject(() => {
       applyLoadedProject(opened, name);
       currentFileRef.current = legacy ? null : { handle, baseWork, readOnly };
+      if (!legacy && handle && !readOnly) persistFileLink(projectRef.current, currentFileRef.current);
       if (legacy) setFileSave(null);
       else markFileSaved(name, readOnly);
     });
     if (legacy) setNotice("Archivo antiguo abierto · al guardar se creará un .mordi");
     else if (readOnly) setNotice("Abierto en solo lectura: es de una versión más nueva de SET");
-  }, [applyLoadedProject, markFileSaved, setFileSave, swapProject]);
+  }, [applyLoadedProject, markFileSaved, persistFileLink, setFileSave, swapProject]);
 
   const loadProject = async (event) => {
     const file = event.target.files?.[0];
@@ -3706,7 +3779,8 @@ export default function App() {
       applyLoadedProject(recent.project, recent.sourceName);
       setFileSave(null);
     });
-  }, [applyLoadedProject, confirmDiscard, setFileSave, swapProject]);
+    recallFileLink();
+  }, [applyLoadedProject, confirmDiscard, recallFileLink, setFileSave, swapProject]);
 
   const clearRecentProjects = useCallback(() => {
     setRecentProjects([]);

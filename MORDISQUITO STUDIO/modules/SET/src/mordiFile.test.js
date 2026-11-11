@@ -4,7 +4,7 @@ import { STUDIO_SCHEMA_VERSION, createEntity, createStudioProject } from "../../
 import { readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
 import { createExampleProject } from "./exampleProject.js";
 import { createObject, normalizeProject } from "./projectModel.js";
-import { newProjectText, openProjectText, projectFilenameFor, saveOverProjectText } from "./mordiFile.js";
+import { newProjectText, openProjectText, projectFilenameFor, saveOverProjectText, writePlan } from "./mordiFile.js";
 
 const names = (project) => project.objects.map((object) => object.name).sort();
 
@@ -153,4 +153,29 @@ test("una figura con el nombre de un personaje de TRAMA se enlaza a él sin toca
   assert.deepEqual(sameName[0].aliases, ["Lu"]);
   const scene = saved.scenes.find((item) => item.id === example.workspace.plans[0].sceneId);
   assert.ok(scene.characterIds.includes(lucia.id));
+});
+
+test("regla al escribir: lee antes y decide (nuevo, mismo proyecto, otro proyecto, solo lectura)", () => {
+  const original = createExampleProject();
+  const text = newProjectText(original);
+  const { project, baseWork } = openProjectText(text);
+  assert.equal(writePlan("", project, baseWork).kind, "new");
+  assert.equal(writePlan("   ", project, baseWork).kind, "new");
+  // Mismo proyecto: se conserva lo que otra app guardó después.
+  const disk = readProjectFile(text).project;
+  disk.modules.ORDEN = { days: [{ id: "d1" }] };
+  const merged = writePlan(writeProjectFile(disk, { app: "ORDEN" }), { ...project, scene: "Nueva" }, baseWork);
+  assert.equal(merged.kind, "merge");
+  const saved = readProjectFile(merged.text).project;
+  assert.deepEqual(saved.modules.ORDEN, { days: [{ id: "d1" }] });
+  assert.equal(saved.modules.SET.scene, "Nueva");
+  // Otro proyecto o un archivo que no es un proyecto: hay que preguntar.
+  const other = newProjectText(createExampleProject());
+  const asked = writePlan(other, project, baseWork);
+  assert.equal(asked.kind, "other");
+  assert.ok(asked.text);
+  assert.equal(writePlan("esto no es un proyecto", project, baseWork).kind, "other");
+  // Versión más nueva: no se escribe.
+  const newer = JSON.stringify({ ...JSON.parse(text), schemaVersion: STUDIO_SCHEMA_VERSION + 1 });
+  assert.equal(writePlan(newer, project, baseWork).kind, "readonly");
 });
