@@ -49,7 +49,7 @@ Los proyectos anteriores se abren sin cambios (cada uno se convierte en un escen
 - Aplicación web optimizada para ordenador de escritorio y portátil.
 - Los proyectos se guardan localmente mediante IndexedDB; no se envían a ningún servidor.
 - Los proyectos antiguos guardados en el navegador se migran automáticamente al abrir esta versión.
-- Guardado y apertura mediante archivos JSON de SET.
+- Guardado y apertura mediante el archivo de proyecto común `.mordi` (los `.set.json` anteriores se siguen abriendo).
 - Exportación a PNG, JPG y PDF.
 - Importación de imágenes PNG, JPG, WEBP y GIF de hasta 4 MB y 30 megapíxeles, optimizadas antes de guardarse.
 - Formulario de comentarios que prepara un correo para `elmordisquitofilms@gmail.com`.
