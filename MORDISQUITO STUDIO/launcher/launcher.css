@@ -1,5 +1,6 @@
 /* Carcasa de MORDISQUITO STUDIO. Colores, letras y componentes: design-system. */
-@font-face { font-family: "Manrope"; font-weight: 400 600; font-display: swap; src: url("../modules/SET/node_modules/@fontsource/manrope/files/manrope-latin-wght-normal.woff2") format("woff2"), local("Manrope"); }
+@font-face { font-family: "Manrope"; font-weight: 400; font-display: swap; src: url("../modules/SET/node_modules/@fontsource/manrope/files/manrope-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Manrope"; font-weight: 600; font-display: swap; src: url("../modules/SET/node_modules/@fontsource/manrope/files/manrope-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Cormorant Garamond"; font-weight: 600; font-display: swap; src: url("../modules/SET/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Cormorant Garamond"; font-weight: 400; font-style: italic; font-display: swap; src: url("../modules/SET/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-400-italic.woff2") format("woff2"); }
 
@@ -19,7 +20,7 @@ button, input { font: inherit; color: inherit; }
 
 #workspace { display: grid; grid-template-rows: 46px minmax(0, 1fr); height: 100%; }
 .bar { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--papel-hondo); border-bottom: 1px solid var(--linea); }
-.bar .ms-boton, .bar .ms-boton-principal { height: 30px; }
+.bar .ms-boton, .bar .ms-boton-principal { height: 30px; white-space: nowrap; }
 .bar-title { width: 220px; min-width: 80px; padding: 3px 6px; border: 0; border-bottom: 1px solid transparent; outline: 0; background: transparent; font: 600 20px/1 var(--fuente-titulos); }
 .bar-title:focus { border-bottom-color: var(--mordisco); }
 .bar-sections { flex: 0 0 auto; align-self: stretch; margin: 0 auto; border-bottom: 0; }
