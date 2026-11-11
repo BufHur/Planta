@@ -18,10 +18,29 @@ function openDatabase() {
 async function run(mode, action) {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE, mode);
-    const request = action(transaction.objectStore(STORE));
-    transaction.oncomplete = () => resolve(request?.result);
-    transaction.onerror = () => reject(transaction.error);
+    // La conexión se cierra al terminar: si no, queda abierta y bloquea cualquier cambio de esa base de datos.
+    let transaction;
+    let request;
+    try {
+      transaction = db.transaction(STORE, mode);
+      request = action(transaction.objectStore(STORE));
+    } catch (error) {
+      db.close();
+      reject(error);
+      return;
+    }
+    transaction.oncomplete = () => {
+      db.close();
+      resolve(request?.result);
+    };
+    transaction.onerror = () => {
+      db.close();
+      reject(transaction.error);
+    };
+    transaction.onabort = () => {
+      db.close();
+      reject(transaction.error);
+    };
   });
 }
 
