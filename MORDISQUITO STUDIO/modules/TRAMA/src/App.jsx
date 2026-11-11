@@ -54,7 +54,7 @@ import { mergeOwnModule } from "../../../core/shared-data/mergeModule.js";
 import { createProjectStore, projectIdFromUrl } from "../../../core/shared-data/projectStore.js";
 import { EMBEDDED, saveScreenplayToStore } from "./embedded.js";
 import { nameKey } from "../../../core/shared-data/studioProject.js";
-import { renameCharacterInBlocks } from "./screenplayRules.js";
+import { renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
 import { bibleFromProject, characterIdsOf, emptySheet } from "./studioExport.js";
 import CharacterSheets from "./CharacterSheets.jsx";
 import { MORE_TEXT, SCREENPLAY_PAGE, fragmentText, layoutScreenplay } from "./screenplayFormat.js";
@@ -694,10 +694,25 @@ function App() {
       return;
     }
 
-    if (hasTextSelectionInside(event.currentTarget) && ["Backspace", "Delete"].includes(event.key)) {
-      event.preventDefault();
-      deleteTextSelection(event.currentTarget);
-      return;
+    if (hasTextSelectionInside(event.currentTarget)) {
+      const selection = getEditorSelection(event.currentTarget);
+      const spansNodes = selection && selection.startBlockNode !== selection.endBlockNode;
+      const printable = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent?.isComposing;
+      if (["Backspace", "Delete"].includes(event.key)) {
+        event.preventDefault();
+        replaceRange(currentRange(event.currentTarget), "");
+        return;
+      }
+      if (event.key === "Enter" && selection) {
+        event.preventDefault();
+        replaceRange(currentRange(event.currentTarget), "\n", { enter: true });
+        return;
+      }
+      if (printable && spansNodes) {
+        event.preventDefault();
+        replaceRange(currentRange(event.currentTarget), event.key);
+        return;
+      }
     }
 
     if (event.key === "Enter") {
@@ -781,40 +796,72 @@ function App() {
     }
   }
 
-  function deleteTextSelection(editorNode) {
-    const selectionData = getEditorSelection(editorNode);
-    if (!selectionData) return;
-    const { startBlockNode, endBlockNode, startOffset, endOffset } = selectionData;
-    const startId = startBlockNode.dataset.blockId;
-    const endId = endBlockNode.dataset.blockId;
-    const startIndex = doc.blocks.findIndex((item) => item.id === startId);
-    const endIndex = doc.blocks.findIndex((item) => item.id === endId);
-    if (startIndex === -1 || endIndex === -1) return;
+  // Sustituye por un texto lo que haya seleccionado (o el cursor): teclear sobre una selección de
+  // varios bloques, pegar, cortar y borrar pasan todos por aquí, así que el guion y la pantalla
+  // nunca se desincronizan (el navegador no borra nada por su cuenta).
+  function replaceRange(range, insertedText = "", options = {}) {
+    if (!range) return;
+    const live = liveTexts();
+    const base = docRef.current.blocks.map((block) => (live.has(block.id) ? { ...block, text: live.get(block.id) } : block));
+    const result = replaceBlockRange(base, range, insertedText, options);
+    if (!result) return;
+    pendingCaretPlacement.current = result.caret.offset;
+    caretRequest.current = { id: result.caret.id, placement: result.caret.offset };
+    patchDocument((current) => ({ ...current, blocks: result.blocks, activeId: result.caret.id }));
+  }
 
-    const firstIndex = Math.min(startIndex, endIndex);
-    const lastIndex = Math.max(startIndex, endIndex);
-    const firstNode = startIndex <= endIndex ? startBlockNode : endBlockNode;
-    const lastNode = startIndex <= endIndex ? endBlockNode : startBlockNode;
-    const firstOffset = startIndex <= endIndex ? startOffset : endOffset;
-    const lastOffset = startIndex <= endIndex ? endOffset : startOffset;
-    const before = liveBlockText(firstNode.dataset.blockId).slice(0, firstOffset);
-    const after = liveBlockText(lastNode.dataset.blockId).slice(lastOffset);
-    const focusId = doc.blocks[firstIndex].id;
-
-    patchDocument((current) => {
-      pendingCaretPlacement.current = before.length;
+  // Rango de la selección (de un bloque a otro) o, sin selección, del cursor.
+  function currentRange(editorNode) {
+    const selection = getEditorSelection(editorNode);
+    if (selection) {
       return {
-        ...current,
-        blocks: current.blocks
-          .map((item, itemIndex) =>
-            itemIndex === firstIndex
-              ? { ...item, text: normalizeTextForType(item.type, `${before}${after}`) }
-              : item,
-          )
-          .filter((_, itemIndex) => itemIndex <= firstIndex || itemIndex > lastIndex),
-        activeId: focusId,
+        firstId: selection.startBlockNode.dataset.blockId,
+        lastId: selection.endBlockNode.dataset.blockId,
+        startOffset: selection.startOffset,
+        endOffset: selection.endOffset,
       };
-    });
+    }
+    const node = getSelectedBlockNode(editorNode);
+    if (!node) return null;
+    const offset = blockCaretOffset(node);
+    return { firstId: node.dataset.blockId, lastId: node.dataset.blockId, startOffset: offset, endOffset: offset };
+  }
+
+  // El texto seleccionado, un bloque por línea (sin etiquetas ni números de escena).
+  function selectedPlainText(selection) {
+    const live = liveTexts();
+    const blocks = docRef.current.blocks;
+    const firstId = selection.startBlockNode.dataset.blockId;
+    const lastId = selection.endBlockNode.dataset.blockId;
+    const from = blocks.findIndex((block) => block.id === firstId);
+    const to = blocks.findIndex((block) => block.id === lastId);
+    if (from < 0 || to < 0) return "";
+    const textOf = (block) => live.get(block.id) ?? block.text;
+    if (from === to) return textOf(blocks[from]).slice(selection.startOffset, selection.endOffset);
+    return blocks
+      .slice(from, to + 1)
+      .map((block, index, list) => {
+        const text = textOf(block);
+        if (index === 0) return text.slice(selection.startOffset);
+        if (index === list.length - 1) return text.slice(0, selection.endOffset);
+        return text;
+      })
+      .join("\n");
+  }
+
+  function handlePaste(event) {
+    event.preventDefault(); // nunca se pega el formato del origen: solo el texto
+    const text = event.clipboardData?.getData("text/plain") ?? "";
+    if (!text) return;
+    replaceRange(currentRange(event.currentTarget), text);
+  }
+
+  function handleCopyOrCut(event, cut) {
+    const selection = getEditorSelection(event.currentTarget);
+    if (!selection) return;
+    event.preventDefault();
+    event.clipboardData?.setData("text/plain", selectedPlainText(selection));
+    if (cut) replaceRange(currentRange(event.currentTarget), "");
   }
 
   function updateActiveBlockFromSelection(editorNode) {
@@ -1026,6 +1073,35 @@ function App() {
       savedAt: null,
     });
   }
+
+  // Lo que se escribe sin pasar por el teclado (teclado virtual, dictado, método de entrada…) llega
+  // como «beforeinput». Sobre una selección que abarca varios bloques lo trata TRAMA, no el navegador.
+  const selectionHandlers = useRef({});
+  selectionHandlers.current = { replaceRange, currentRange };
+  useEffect(() => {
+    const onBeforeInput = (event) => {
+      const editor = event.target?.closest?.(".page-editor");
+      if (!editor || event.isComposing) return;
+      const selection = getEditorSelection(editor);
+      if (!selection || selection.startBlockNode === selection.endBlockNode) return;
+      const { replaceRange: replace, currentRange: range } = selectionHandlers.current;
+      const type = event.inputType;
+      if (type === "insertText" || type === "insertReplacementText") {
+        event.preventDefault();
+        replace(range(editor), event.data ?? event.dataTransfer?.getData("text/plain") ?? "");
+      } else if (type === "insertParagraph" || type === "insertLineBreak") {
+        event.preventDefault();
+        replace(range(editor), "\n", { enter: true });
+      } else if (type.startsWith("delete")) {
+        event.preventDefault();
+        replace(range(editor), "");
+      } else if (type === "insertFromPaste" || type === "insertFromDrop" || type === "insertFromYank") {
+        event.preventDefault();
+      }
+    };
+    document.addEventListener("beforeinput", onBeforeInput);
+    return () => document.removeEventListener("beforeinput", onBeforeInput);
+  }, []);
 
   const filteredScenes = scenes.filter((scene) =>
     scene.title.toLowerCase().includes(query.toLowerCase()),
@@ -1383,6 +1459,11 @@ function App() {
                     syncEditorBlocks(event.currentTarget, true);
                   }}
                   onKeyDown={handleKeyDown}
+                  onPaste={handlePaste}
+                  onCopy={(event) => handleCopyOrCut(event, false)}
+                  onCut={(event) => handleCopyOrCut(event, true)}
+                  onDrop={(event) => event.preventDefault()}
+                  onDragStart={(event) => event.preventDefault()}
                   onKeyUp={(event) => updateActiveBlockFromSelection(event.currentTarget)}
                   onClick={handleEditorClick}
                   onMouseUp={(event) => updateActiveBlockFromSelection(event.currentTarget)}
@@ -1785,21 +1866,54 @@ function getSelectedBlockNode(editorNode) {
 function getEditorSelection(editorNode) {
   const selection = window.getSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
-
-  const anchorBlockNode = getClosestBlockNode(selection.anchorNode, editorNode);
-  const focusBlockNode = getClosestBlockNode(selection.focusNode, editorNode);
-  if (!anchorBlockNode || !focusBlockNode) return null;
-
-  const anchorOffset = getTextOffsetForPoint(anchorBlockNode, selection.anchorNode, selection.anchorOffset);
-  const focusOffset = getTextOffsetForPoint(focusBlockNode, selection.focusNode, selection.focusOffset);
+  const scope = editorNode.closest(".screenplay-pages") ?? editorNode;
+  const anchor = resolveSelectionPoint(selection.anchorNode, selection.anchorOffset, scope);
+  const focus = resolveSelectionPoint(selection.focusNode, selection.focusOffset, scope);
+  if (!anchor || !focus) return null;
   const anchorComesFirst = isSelectionAnchorBeforeFocus(selection);
-
   return {
-    startBlockNode: anchorComesFirst ? anchorBlockNode : focusBlockNode,
-    endBlockNode: anchorComesFirst ? focusBlockNode : anchorBlockNode,
-    startOffset: anchorComesFirst ? anchorOffset : focusOffset,
-    endOffset: anchorComesFirst ? focusOffset : anchorOffset,
+    startBlockNode: anchorComesFirst ? anchor.blockNode : focus.blockNode,
+    endBlockNode: anchorComesFirst ? focus.blockNode : anchor.blockNode,
+    startOffset: anchorComesFirst ? anchor.offset : focus.offset,
+    endOffset: anchorComesFirst ? focus.offset : anchor.offset,
   };
+}
+
+// Un extremo de la selección → { blockNode, offset } (offset en el texto entero del bloque). Si cae
+// fuera del texto de un bloque (su etiqueta, el número de escena, un (MÁS)/(CONT.) o el propio
+// editor, como al seleccionarlo todo) se lleva al bloque más cercano.
+function resolveSelectionPoint(container, offset, scope) {
+  if (!container) return null;
+  const element = container.nodeType === Node.ELEMENT_NODE ? container : container.parentElement;
+  const textNodeOf = (shell) => shell?.querySelector?.(".screenplay-block[data-block-id]") ?? null;
+  const blockNode = element?.closest?.(".screenplay-block[data-block-id]");
+  if (blockNode && scope.contains(blockNode)) return { blockNode, offset: getTextOffsetForPoint(blockNode, container, offset) };
+  const shell = element?.closest?.(".block-shell");
+  if (shell && scope.contains(shell)) {
+    const node = textNodeOf(shell);
+    return node ? { blockNode: node, offset: fragmentBase(node) } : null;
+  }
+  const ghost = element?.closest?.(".ghost-line");
+  if (ghost && scope.contains(ghost)) {
+    const isMore = ghost.textContent.trim().startsWith("(M");
+    const node = textNodeOf(isMore ? ghost.previousElementSibling : ghost.nextElementSibling);
+    if (!node) return null;
+    return { blockNode: node, offset: fragmentBase(node) + (isMore ? nodeText(node).length : 0) };
+  }
+  const editor = element?.closest?.(".page-editor");
+  if (editor && scope.contains(editor)) {
+    const kids = Array.from(editor.children);
+    const at = container === editor ? offset : kids.findIndex((kid) => kid.contains(container));
+    for (let index = Math.max(0, at); index < kids.length; index += 1) {
+      const node = textNodeOf(kids[index]);
+      if (node) return { blockNode: node, offset: fragmentBase(node) };
+    }
+    for (let index = Math.min(at, kids.length) - 1; index >= 0; index -= 1) {
+      const node = textNodeOf(kids[index]);
+      if (node) return { blockNode: node, offset: fragmentBase(node) + nodeText(node).length };
+    }
+  }
+  return null;
 }
 
 function getClosestBlockNode(node, editorNode) {
