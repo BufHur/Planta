@@ -973,3 +973,22 @@ button {
 }
 .script-scene-number.left { left: -70px; text-align: right; }
 .script-scene-number.right { right: -66px; text-align: left; }
+
+/* Secuencias: casilla «sigue la anterior», cabeceras en la lista y la escaleta */
+.scene-meta-fields .wide { grid-column: 1 / -1; }
+.scene-meta-fields .sequence-join { display: flex; align-items: center; gap: 8px; grid-column: 1 / -1; cursor: pointer; }
+.scene-meta-fields .sequence-join input { width: auto; margin: 0; accent-color: var(--mordisco); }
+.scene-meta-fields .sequence-join span { color: var(--tinta); font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 500; }
+.scene-meta-fields .sequence-join input:disabled + span { color: var(--piedra); }
+.manual-numbering summary { color: var(--piedra); font-size: var(--texto-xs); font-weight: 600; letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; cursor: pointer; }
+.manual-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.manual-fields label { display: grid; gap: 4px; }
+.sequence-header {
+  margin: 12px 4px 4px;
+  color: var(--mordisco);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+.sequence-header.outline { margin: 14px 0 4px; }

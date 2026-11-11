@@ -4,7 +4,7 @@ import { createStudioProject, importModuleData, sceneCode } from "../../../core/
 import { detectBlockType, parseSceneHeading, reviewFormat, suggestionsFor, tabType, typeForEmptyEnter } from "./screenplayRules.js";
 import { COLUMNS, layoutScreenplay, spaceBefore, wrapLines } from "./screenplayFormat.js";
 import { importScreenplay, parseFdx, parseFountain } from "./importers.js";
-import { blocksFromProject, buildStudioProjectFromTrama, formatEighths, sceneMeasures, sceneNumbering } from "./studioExport.js";
+import { blocksFromProject, buildStudioProjectFromTrama, formatEighths, nextLetter, sceneMeasures, sceneNumbering } from "./studioExport.js";
 
 const types = (blocks) => blocks.map((block) => block.type);
 
@@ -270,4 +270,63 @@ test("el guion de ejemplo está limpio y llega al proyecto con sus tres escenas"
   assert.equal(project.locations.filter((l) => l.status === "active").length, 2); // salón y coche
   assert.equal(project.scenes[2].storyDay, "2");
   assert.deepEqual(project.scenes.map((scene) => scene.pageEighths), [4, 3, 2]);
+});
+
+test("secuencias: sin marcar sigue 1A, 2A, 3A; «sigue la anterior» da 2A, 2B y el título llega al proyecto", () => {
+  const scene = (id, extra = {}) => ({ id, type: "scene-heading", text: `INT. ${id.toUpperCase()} - DÍA`, ...extra });
+  const codes = (blocks) => [...sceneNumbering(blocks).values()].map((item) => item.code);
+  assert.deepEqual(codes([scene("a"), scene("b"), scene("c")]), ["1A", "2A", "3A"]);
+  assert.deepEqual(codes([scene("a"), scene("b", { joinPrevious: true }), scene("c", { joinPrevious: true }), scene("d")]), ["1A", "1B", "1C", "2A"]);
+  // Marcar la primera escena no hace nada; una escena con secuencia a mano manda sobre la marca.
+  assert.deepEqual(codes([scene("a", { joinPrevious: true }), scene("b", { joinPrevious: true })]), ["1A", "1B"]);
+  assert.deepEqual(codes([scene("a"), scene("b", { sequence: "5", joinPrevious: true }), scene("c", { joinPrevious: true })]), ["1A", "5A", "5B"]);
+  // Una letra escrita a mano se respeta y la siguiente continúa desde ella.
+  assert.deepEqual(codes([scene("a"), scene("b", { joinPrevious: true, letter: "C" }), scene("c", { joinPrevious: true })]), ["1A", "1C", "1D"]);
+  assert.equal(nextLetter("Z"), "AA");
+  assert.equal(nextLetter("AZ"), "BA");
+
+  const blocks = [scene("a", { sequenceTitle: "La cena" }), scene("b", { joinPrevious: true }), scene("c")];
+  const info = sceneNumbering(blocks);
+  const [first, second, third] = [...info.values()];
+  assert.deepEqual([first.startsSequence, second.startsSequence, third.startsSequence], [true, false, true]);
+  assert.deepEqual([first.sequenceSize, second.sequenceSize, third.sequenceSize], [2, 2, 1]);
+  assert.equal(second.sequenceTitle, "La cena");
+
+  const project = buildStudioProjectFromTrama(blocks, "Obra");
+  assert.deepEqual(project.sequences.map((sequence) => [sequence.number, sequence.title, sequence.provisional]), [["1", "La cena", false], ["2", "", true]]);
+  assert.deepEqual(project.scenes.map((s) => sceneCode(project, s)), ["1A", "1B", "2A"]);
+  // El guion guarda las marcas y se recupera igual.
+  const saved = project.modules.TRAMA.screenplay.blocks;
+  assert.equal(saved[1].joinPrevious, true);
+  assert.equal(saved[0].sequenceTitle, "La cena");
+  assert.deepEqual(codes(saved), ["1A", "1B", "2A"]);
+});
+
+test("un proyecto empezado en SET trae sus secuencias con título y escenas 3A, 3B", () => {
+  const { project } = importModuleData(createStudioProject({ title: "La cena" }), "SET", {
+    sequences: [{ ref: "q", number: "3", title: "El robo" }],
+    locations: [{ ref: "l", name: "Cocina" }],
+    scenes: [
+      { ref: "s1", sequenceRef: "q", letter: "A", locationRef: "l", intExt: "INT.", timeOfDay: "NOCHE" },
+      { ref: "s2", sequenceRef: "q", letter: "B", locationRef: "l", intExt: "INT.", timeOfDay: "DÍA" },
+    ],
+  });
+  const blocks = blocksFromProject(project).filter((block) => block.type === "scene-heading");
+  assert.deepEqual(blocks.map((block) => block.sequenceTitle ?? ""), ["El robo", ""]);
+  assert.deepEqual([...sceneNumbering(blocks).values()].map((item) => item.code), ["3A", "3B"]);
+});
+
+test("cambiar el título o el agrupado de una secuencia no cambia los ids", () => {
+  const scene = (id, extra = {}) => ({ id, type: "scene-heading", text: `INT. ${id.toUpperCase()} - DÍA`, ...extra });
+  const first = buildStudioProjectFromTrama([scene("a"), scene("b")], "Obra");
+  const ids = first.scenes.map((s) => s.id);
+  const sequenceIds = first.sequences.map((s) => s.id);
+  // Juntar la segunda escena a la primera y ponerle título: mismas escenas, la 2.ª pasa a 1B.
+  const second = buildStudioProjectFromTrama([scene("a", { sequenceTitle: "Mañana" }), scene("b", { joinPrevious: true })], "Obra", first);
+  const active = (list) => list.filter((item) => item.status !== "missing");
+  assert.deepEqual(active(second.scenes).map((s) => s.id), ids);
+  assert.deepEqual(active(second.scenes).map((s) => sceneCode(second, s)), ["1A", "1B"]);
+  assert.equal(active(second.sequences).length, 1);
+  assert.equal(second.sequences.find((s) => s.id === sequenceIds[0]).title, "Mañana");
+  assert.equal(second.sequences.find((s) => s.id === sequenceIds[1]).status, "missing"); // la 2 ya no existe, no se borra
 });

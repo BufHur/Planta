@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -228,6 +228,8 @@ function App() {
     return sceneIndex <= activeIndex;
   }) || scenes[0];
   const activeHeading = doc.blocks.find((block) => block.id === activeScene?.id);
+  const activeNumber = activeHeading ? numbering.get(activeHeading.id) : null;
+  const activeSceneIndex = scenes.findIndex((scene) => scene.id === activeScene?.id);
 
   useEffect(() => {
     const savedAt = new Date().toLocaleTimeString("es-ES", {
@@ -971,19 +973,23 @@ function App() {
 
           <div className="scene-list">
             {filteredScenes.map((scene) => (
-              <button
-                key={scene.id}
-                className={`scene-row ${scene.id === activeScene?.id ? "active" : ""}`}
-                onClick={() => focusScene(scene.id)}
-              >
-                <span className="scene-number">{numbering.get(scene.id)?.code ?? scene.number}</span>
-                <span>
-                  <strong>{scene.title}</strong>
-                  <small>
-                    Pág. {measures.get(scene.id)?.pageRange || 1} · {formatEighths(measures.get(scene.id)?.pageEighths)} · {scene.time || "Momento"}
-                  </small>
-                </span>
-              </button>
+              <Fragment key={scene.id}>
+                {sequenceLabel(numbering.get(scene.id)) && (
+                  <div className="sequence-header">{sequenceLabel(numbering.get(scene.id))}</div>
+                )}
+                <button
+                  className={`scene-row ${scene.id === activeScene?.id ? "active" : ""}`}
+                  onClick={() => focusScene(scene.id)}
+                >
+                  <span className="scene-number">{numbering.get(scene.id)?.code ?? scene.number}</span>
+                  <span>
+                    <strong>{scene.title}</strong>
+                    <small>
+                      Pág. {measures.get(scene.id)?.pageRange || 1} · {formatEighths(measures.get(scene.id)?.pageEighths)} · {scene.time || "Momento"}
+                    </small>
+                  </span>
+                </button>
+              </Fragment>
             ))}
           </div>
 
@@ -1068,6 +1074,9 @@ function App() {
                 const summary = firstAction(doc.blocks, scene.id);
                 return (
                   <li key={scene.id}>
+                    {sequenceLabel(numbering.get(scene.id)) && (
+                      <div className="sequence-header outline">{sequenceLabel(numbering.get(scene.id))}</div>
+                    )}
                     <button
                       className="outline-row"
                       onClick={() => {
@@ -1171,22 +1180,23 @@ function App() {
             <strong>{activeScene ? `ESC. ${numbering.get(activeScene.id)?.code} · ${activeScene.title}` : "Sin escena"}</strong>
             {activeHeading && (
               <div className="scene-meta-fields">
-                <label>
-                  <span>Secuencia</span>
+                <label className="sequence-join" title="Agrupa esta escena con la anterior en una misma secuencia: 2A, 2B, 2C…">
                   <input
-                    value={activeHeading.sequence ?? ""}
-                    placeholder={numbering.get(activeHeading.id)?.sequence}
-                    inputMode="numeric"
-                    onChange={(event) => updateSceneMeta(activeHeading.id, { sequence: event.target.value.trim() })}
+                    type="checkbox"
+                    checked={!activeNumber?.startsSequence}
+                    disabled={activeSceneIndex <= 0}
+                    onChange={(event) =>
+                      updateSceneMeta(activeHeading.id, { joinPrevious: event.target.checked, sequence: "", letter: "" })
+                    }
                   />
+                  <span>Sigue la secuencia anterior</span>
                 </label>
-                <label>
-                  <span>Letra</span>
+                <label className="wide">
+                  <span>{activeNumber ? `Título de la secuencia ${activeNumber.sequence}` : "Título de la secuencia"}</span>
                   <input
-                    value={activeHeading.letter ?? ""}
-                    placeholder="A"
-                    maxLength={2}
-                    onChange={(event) => updateSceneMeta(activeHeading.id, { letter: event.target.value.trim().toUpperCase() })}
+                    value={activeNumber?.sequenceTitle ?? ""}
+                    placeholder="Opcional: «El robo»"
+                    onChange={(event) => updateSceneMeta(activeNumber?.firstSceneId ?? activeHeading.id, { sequenceTitle: event.target.value })}
                   />
                 </label>
                 <label>
@@ -1197,6 +1207,29 @@ function App() {
                     onChange={(event) => updateSceneMeta(activeHeading.id, { storyDay: event.target.value })}
                   />
                 </label>
+                <details className="wide manual-numbering">
+                  <summary>Numeración a mano</summary>
+                  <div className="manual-fields">
+                    <label>
+                      <span>Secuencia</span>
+                      <input
+                        value={activeHeading.sequence ?? ""}
+                        placeholder={activeNumber?.sequence}
+                        inputMode="numeric"
+                        onChange={(event) => updateSceneMeta(activeHeading.id, { sequence: event.target.value.trim() })}
+                      />
+                    </label>
+                    <label>
+                      <span>Letra</span>
+                      <input
+                        value={activeHeading.letter ?? ""}
+                        placeholder={activeNumber?.letter}
+                        maxLength={2}
+                        onChange={(event) => updateSceneMeta(activeHeading.id, { letter: event.target.value.trim().toUpperCase() })}
+                      />
+                    </label>
+                  </div>
+                </details>
               </div>
             )}
             <dl>
@@ -1273,6 +1306,12 @@ function App() {
       </footer>
     </main>
   );
+}
+
+// Cabecera de secuencia en la lista de escenas: solo si agrupa varias escenas o tiene título.
+function sequenceLabel(info) {
+  if (!info?.startsSequence || (info.sequenceSize <= 1 && !info.sequenceTitle)) return "";
+  return info.sequenceTitle ? `SEC. ${info.sequence} · ${info.sequenceTitle}` : `SEC. ${info.sequence}`;
 }
 
 // Primera acción de la escena, como resumen en la escaleta.
@@ -1570,7 +1609,9 @@ function hasMeaningfulDocumentChange(current, next) {
       block.text !== nextBlock.text ||
       block.sequence !== nextBlock.sequence ||
       block.letter !== nextBlock.letter ||
-      block.storyDay !== nextBlock.storyDay
+      block.storyDay !== nextBlock.storyDay ||
+      Boolean(block.joinPrevious) !== Boolean(nextBlock.joinPrevious) ||
+      (block.sequenceTitle ?? "") !== (nextBlock.sequenceTitle ?? "")
     );
   });
 }

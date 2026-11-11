@@ -33,9 +33,9 @@ export function tramaStudioData(blocks, title, author = "") {
       if (!locations.has(key)) locations.set(key, { ref: key, name: locationName, settingTypes: new Set() });
       if (parsed.setting) locations.get(key).settingTypes.add(parsed.setting);
     }
-    const { sequence, letter, explicit } = numbering.get(scene.id);
+    const { sequence, letter, explicit, sequenceTitle } = numbering.get(scene.id);
     if (!sequences.has(sequence)) {
-      sequences.set(sequence, { ref: `sequence-${sequence}`, number: sequence, order: sequences.size, provisional: !explicit });
+      sequences.set(sequence, { ref: `sequence-${sequence}`, number: sequence, title: sequenceTitle, order: sequences.size, provisional: !explicit });
     } else if (explicit) {
       sequences.get(sequence).provisional = false;
     }
@@ -67,9 +67,17 @@ export function tramaStudioData(blocks, title, author = "") {
     scenes: studioScenes,
     data: {
       screenplay: {
-        blocks: blocks.map(({ id, type, text, sequence, letter, storyDay }) => ({
+        blocks: blocks.map(({ id, type, text, sequence, letter, storyDay, joinPrevious, sequenceTitle }) => ({
           id, type, text,
-          ...(type === "scene-heading" ? { sequence: sequence ?? "", letter: letter ?? "", storyDay: storyDay ?? "" } : {}),
+          ...(type === "scene-heading"
+            ? {
+                sequence: sequence ?? "",
+                letter: letter ?? "",
+                storyDay: storyDay ?? "",
+                ...(joinPrevious ? { joinPrevious: true } : {}),
+                ...(String(sequenceTitle ?? "").trim() ? { sequenceTitle: String(sequenceTitle).trim() } : {}),
+              }
+            : {}),
         })),
       },
     },
@@ -82,18 +90,69 @@ export function buildStudioProjectFromTrama(blocks, title, project = createStudi
   return importModuleData(project, "TRAMA", tramaStudioData(blocks, title, author)).project;
 }
 
-// Secuencia y letra de cada escena: las que indica el encabezado o, si no, la secuencia
-// siguiente a la mayor vista hasta ahí, con la letra A.
+// A → B → … → Z → AA → AB…
+export function nextLetter(letter) {
+  const chars = String(letter || "A").toUpperCase().split("");
+  let index = chars.length - 1;
+  while (index >= 0) {
+    if (chars[index] !== "Z") {
+      chars[index] = String.fromCharCode(chars[index].charCodeAt(0) + 1);
+      return chars.join("");
+    }
+    chars[index] = "A";
+    index -= 1;
+  }
+  return `A${chars.join("")}`;
+}
+
+// Secuencia y letra de cada escena, en este orden de preferencia:
+// 1. Las que escribe el encabezado a mano (`sequence`, `letter`).
+// 2. Si marca «sigue la secuencia anterior» (`joinPrevious`): la secuencia de la escena anterior
+//    y la letra siguiente (3A → 3B).
+// 3. Si no, abre la secuencia siguiente a la mayor vista hasta ahí, con la letra A. Es lo de antes:
+//    un guion sin marcar sigue numerado 1A, 2A, 3A…
+// Devuelve por escena { sequence, letter, explicit, code, startsSequence, sequenceTitle, sequenceSize, firstSceneId }.
 export function sceneNumbering(blocks) {
   const result = new Map();
+  const headings = blocks.filter((block) => block.type === "scene-heading");
   let highest = 0;
-  blocks.filter((block) => block.type === "scene-heading").forEach((block) => {
-    const explicit = String(block.sequence ?? "").trim();
-    const sequence = explicit || String(highest + 1);
+  let previous = null;
+  headings.forEach((block) => {
+    const typedSequence = String(block.sequence ?? "").trim();
+    const typedLetter = String(block.letter ?? "").trim().toUpperCase();
+    const joins = !typedSequence && Boolean(block.joinPrevious) && previous;
+    const sequence = typedSequence || (joins ? previous.sequence : String(highest + 1));
     const numeric = Number.parseInt(sequence, 10);
     if (Number.isFinite(numeric)) highest = Math.max(highest, numeric);
-    const letter = String(block.letter ?? "").trim().toUpperCase() || "A";
-    result.set(block.id, { sequence, letter, explicit: Boolean(explicit), code: `${sequence}${letter}` });
+    const sameAsPrevious = previous?.sequence === sequence;
+    const letter = typedLetter || (sameAsPrevious ? nextLetter(previous.letter) : "A");
+    const entry = {
+      sequence,
+      letter,
+      explicit: Boolean(typedSequence) || Boolean(joins),
+      code: `${sequence}${letter}`,
+      startsSequence: !sameAsPrevious,
+    };
+    result.set(block.id, entry);
+    previous = entry;
+  });
+
+  // Tamaño y título de cada secuencia (el título lo lleva su primera escena).
+  const sizes = new Map();
+  const titles = new Map();
+  const firstOf = new Map();
+  headings.forEach((block) => {
+    const { sequence } = result.get(block.id);
+    sizes.set(sequence, (sizes.get(sequence) ?? 0) + 1);
+    if (!firstOf.has(sequence)) {
+      firstOf.set(sequence, block.id);
+      titles.set(sequence, String(block.sequenceTitle ?? "").trim());
+    }
+  });
+  result.forEach((entry) => {
+    entry.sequenceSize = sizes.get(entry.sequence);
+    entry.sequenceTitle = titles.get(entry.sequence) ?? "";
+    entry.firstSceneId = firstOf.get(entry.sequence);
   });
   return result;
 }
@@ -151,7 +210,11 @@ export function blocksFromProject(project) {
       || String(a.scene.letter).localeCompare(String(b.scene.letter))
       || (a.scene.order ?? 0) - (b.scene.order ?? 0));
   const blocks = [];
+  const titled = new Set();
   scenes.forEach(({ scene, sequence }) => {
+    // El título de la secuencia lo lleva su primera escena.
+    const sequenceTitle = sequence && !titled.has(sequence.id) ? String(sequence.title ?? "").trim() : "";
+    if (sequence) titled.add(sequence.id);
     const location = locations.get(scene.locationId)?.name || "SIN LOCALIZACIÓN";
     const text = scene.heading || `${scene.intExt || "INT."} ${location} - ${scene.timeOfDay || "DÍA"}`;
     blocks.push({
@@ -160,6 +223,7 @@ export function blocksFromProject(project) {
       sequence: String(sequence?.number ?? ""),
       letter: String(scene.letter ?? ""),
       storyDay: String(scene.storyDay ?? ""),
+      ...(sequenceTitle ? { sequenceTitle } : {}),
     });
     blocks.push(createBlock("action", scene.summary || ""));
   });
