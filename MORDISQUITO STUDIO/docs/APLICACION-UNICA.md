@@ -46,11 +46,18 @@ Con `?proyecto=<id>&incrustada=1` en la dirección, la app:
    `saveProject`. Nunca abre ni guarda archivos: eso es de la carcasa.
 3. Oculta lo que duplica la carcasa: marca, título de la obra, nuevo, abrir, guardar en
    archivo y lista de proyectos. Conserva sus acciones propias (exportar PDF, deshacer…).
-4. Antes de irse (`pagehide` / `visibilitychange`), vuelca lo pendiente al almacén.
+4. Antes de irse (`pagehide` / `visibilitychange`, y al perder el foco), vuelca lo pendiente
+   al almacén. No basta: si se cambia de sección muy deprisa, el marco se destruye antes de
+   que termine el guardado. Por eso existe el acuerdo del punto 5.
+5. **Acuerdo de guardado con la carcasa** (lo propuso y probó ORDEN). Antes de cambiar de
+   sección, volver a Proyectos, cambiar el título o guardar el archivo, la carcasa envía
+   `{ type: "mordisquito:guardar", id }` a la app con `postMessage` y espera hasta 1 s. La
+   app vuelca lo pendiente al almacén y responde a `parent` con
+   `{ type: "mordisquito:guardado", app: "<APP>", id }` cuando ya está guardado.
 
 | App | Estado del modo incrustado |
 | --- | --- |
-| ORDEN | Ya abre `?proyecto=` y guarda sola en el almacén. Falta ocultar lo duplicado |
+| ORDEN | Hecho (11-11-2026), con el acuerdo de guardado |
 | SET | Pendiente (hoy ignora `?proyecto=`) |
 | TRAMA | Pendiente (hoy ignora `?proyecto=`) |
 

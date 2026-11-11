@@ -64,7 +64,31 @@ async function showProject(id, sectionId = null) {
   openSection(sectionId ?? SECTIONS.find((item) => item.url && used.includes(item.id))?.id ?? "TRAMA");
 }
 
-function openSection(id) {
+// Acuerdo con las apps incrustadas: antes de cambiar de sección, salir o guardar el archivo,
+// la carcasa pide a la sección abierta que vuelque lo pendiente al almacén y espera su
+// respuesta («mordisquito:guardado»). Si la app no responde (aún no lo implementa), sigue a
+// los 1000 ms. Sin esto, un cambio hecho justo antes de cambiar de sección podría perderse.
+const FLUSH_TIMEOUT = 1000;
+function flushSection() {
+  const frame = $("stage").contentWindow;
+  if (!current || !section || !frame) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const done = (saved) => {
+      window.removeEventListener("message", onMessage);
+      clearTimeout(timer);
+      resolve(saved);
+    };
+    const onMessage = (event) => {
+      if (event.source === frame && event.data?.type === "mordisquito:guardado" && event.data.id === current.id) done(true);
+    };
+    const timer = setTimeout(() => done(false), FLUSH_TIMEOUT);
+    window.addEventListener("message", onMessage);
+    frame.postMessage({ type: "mordisquito:guardar", id: current.id }, location.origin);
+  });
+}
+
+async function openSection(id) {
+  if (section) await flushSection();
   section = SECTIONS.find((item) => item.id === id && item.url) ?? SECTIONS.find((item) => item.url);
   $("sections").replaceChildren(...SECTIONS.map((item) => element("button", {
     textContent: item.name,
@@ -120,14 +144,19 @@ $("import-file").onchange = async (event) => {
 
 $("title").onchange = async () => {
   // Se relee el almacén: la sección abierta puede haber guardado desde que se cargó la carcasa.
+  await flushSection();
   const stored = await store.getProject(current.id);
   current = await store.saveProject({ ...stored, work: { ...stored.work, title: $("title").value.trim() } });
 };
 
-$("back").onclick = showHome;
+$("back").onclick = async () => {
+  await flushSection();
+  await showHome();
+};
 
 $("save-file").onclick = async () => {
   try {
+    await flushSection();
     // Lo que vale es el almacén: ahí guarda cada sección lo suyo.
     const project = await store.getProject(current.id);
     const text = writeProjectFile(project, { app: "STUDIO" });
