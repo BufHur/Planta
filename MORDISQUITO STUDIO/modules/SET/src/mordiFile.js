@@ -83,7 +83,13 @@ export function shotsOf(workspace) {
   });
 }
 
-const personName = (object) => (object.type === "person" ? String(object.name ?? "").trim() : "");
+// Una figura que aún se llama «Personaje 1» (el nombre automático) no tiene nombre propio: no es
+// un personaje del proyecto hasta que la persona le pone nombre (si no, se colaría en el reparto).
+const AUTOMATIC_PERSON = /^personaje\s*\d*$/i;
+const personName = (object) => {
+  const name = object.type === "person" ? String(object.name ?? "").trim() : "";
+  return AUTOMATIC_PERSON.test(name) ? "" : name;
+};
 
 // Personajes publicados: cada figura con nombre es un personaje del proyecto. Si ya existe uno
 // con ese nombre (de TRAMA, o de SET de antes) se enlaza; si no, SET lo crea como provisional.
@@ -92,12 +98,20 @@ const personName = (object) => (object.type === "person" ? String(object.name ??
 // provisional de SET que ya no tiene figura queda como desaparecido. Las escenas que son de
 // SET reciben los personajes de su planta; las de TRAMA ya los traen de su guion.
 export function linkCharacters(studio, workspace) {
-  const names = new Map();
-  workspace.plans.forEach((plan) => plan.objects.map(personName).filter(Boolean).forEach((name) => {
-    if (!names.has(nameKey(name))) names.set(nameKey(name), name);
-  }));
   const active = studio.characters.filter((character) => character.status !== "missing");
   const known = new Set(active.map((character) => nameKey(character.name)));
+  // Si TRAMA renombró a un personaje (el nombre anterior queda en aliases) y la figura aún se
+  // llama como antes, es ese personaje: no se crea uno duplicado.
+  const byAlias = new Map();
+  active.forEach((character) => (character.aliases ?? []).forEach((alias) => {
+    const key = nameKey(alias);
+    if (key && !known.has(key) && !byAlias.has(key)) byAlias.set(key, character.name);
+  }));
+  const canonical = (name) => byAlias.get(nameKey(name)) ?? name;
+  const names = new Map();
+  workspace.plans.forEach((plan) => plan.objects.map(personName).filter(Boolean).map(canonical).forEach((name) => {
+    if (!names.has(nameKey(name))) names.set(nameKey(name), name);
+  }));
   const own = (character) => character.provisional && character.origin?.module === MODULE;
   const orphans = active.filter((character) => own(character) && !names.has(nameKey(character.name)));
   const added = [...names.keys()].filter((key) => !known.has(key));
@@ -120,7 +134,7 @@ export function linkCharacters(studio, workspace) {
     scenes: project.scenes.map((scene) => {
       const plan = workspace.plans.find((item) => item.sceneId === scene.id);
       if (!plan || !canEdit("scenes", scene, MODULE)) return scene;
-      return { ...scene, characterIds: [...new Set(plan.objects.map(personName).filter(Boolean).map(idOf))] };
+      return { ...scene, characterIds: [...new Set(plan.objects.map(personName).filter(Boolean).map(canonical).map(idOf))] };
     }),
   };
 }

@@ -212,3 +212,28 @@ test("modo incrustado: se abre el proyecto del almacén y se guarda solo lo de S
   assert.equal(merged.shots.filter((shot) => shot.sceneId === scene.id).length, 1);
   assert.equal(merged.scenes.length, 1);
 });
+
+test("una figura con el nombre automático («Personaje 1») no se publica como personaje", () => {
+  const example = createExampleProject();
+  const withUnnamed = { ...example, objects: [...example.objects, createObject("person", "Personaje 1")] };
+  const { project: studio } = readProjectFile(newProjectText(withUnnamed));
+  const names = studio.characters.filter((character) => character.status !== "missing").map((character) => character.name).sort();
+  assert.deepEqual(names, ["Lucía", "Toni"]);
+  // Al ponerle nombre, entra.
+  const named = { ...withUnnamed, objects: withUnnamed.objects.map((object) => (object.name === "Personaje 1" ? { ...object, name: "Marta" } : object)) };
+  const again = readProjectFile(saveOverProjectText(writeProjectFile(studio, { app: "ORDEN" }), named, null)).project;
+  assert.deepEqual(again.characters.filter((character) => character.status !== "missing").map((character) => character.name).sort(), ["Lucía", "Marta", "Toni"]);
+});
+
+test("al guardar, una figura con el nombre anterior de un personaje renombrado en TRAMA no crea un duplicado", () => {
+  const example = createExampleProject();
+  const { project: studio } = readProjectFile(newProjectText(example));
+  const lucia = studio.characters.find((character) => character.name === "Lucía");
+  // SET suelta seguía abierta con «Lucía» cuando TRAMA la renombró en el archivo.
+  const renamed = { ...studio, characters: studio.characters.map((character) => (character.id === lucia.id ? { ...character, name: "LUCÍA MARTÍN", aliases: ["Lucía"], provisional: false, origin: { module: "TRAMA", ref: "lucia" } } : character)) };
+  const saved = readProjectFile(saveOverProjectText(writeProjectFile(renamed, { app: "TRAMA" }), example, null)).project;
+  const active = saved.characters.filter((character) => character.status !== "missing");
+  assert.deepEqual(active.map((character) => character.name).sort(), ["LUCÍA MARTÍN", "Toni"]);
+  const scene = saved.scenes.find((item) => item.id === example.workspace.plans[0].sceneId);
+  assert.ok(scene.characterIds.includes(lucia.id));
+});
