@@ -87,7 +87,14 @@ import { isCurvedTrajectory, nextPositionPoint, positionChain } from "./position
 import { axesReport, charactersInFrame, framingLabel, normalizeActionAxes } from "./framing";
 import { axisLabelPoints } from "./axisLabels";
 import { PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError } from "../../../core/shared-data/projectFile.js";
-import { newProjectText, openProjectText, projectFilenameFor, writePlan } from "./mordiFile";
+import { mergeIntoStore, newProjectText, openProjectText, openStudioProject, projectFilenameFor, writePlan } from "./mordiFile";
+import { createProjectStore, projectIdFromUrl } from "../../../core/shared-data/projectStore.js";
+
+// Modo incrustado (docs/APLICACION-UNICA.md): dentro de la carcasa de MORDISQUITO STUDIO, con
+// ?proyecto=<id>&incrustada=1. La carcasa pone la marca, el título, los proyectos y el archivo;
+// SET trabaja sobre las escenas de ese proyecto y guarda en el almacén común solo lo suyo.
+const EMBEDDED = new URLSearchParams(globalThis.location?.search ?? "").get("incrustada") === "1";
+const commonStore = createProjectStore();
 
 // Permiso de escritura del archivo enlazado (tras recargar hay que pedirlo otra vez; el clic en
 // Guardar lo permite).
@@ -302,7 +309,7 @@ function Header({
   onRename, onDuplicateProject, onCloseProject, onRecover, canRecover, onProjectInfo, onExportSettings,
   onUndo, onRedo, canUndo, canRedo, savedAt, fileStatus, scene, onScene, sceneTitle,
   onFeedback, onShotList, animationOpen, onToggleAnimation,
-  recentProjects, onOpenRecent, onDeleteRecent, onClearRecents,
+  recentProjects, onOpenRecent, onDeleteRecent, onClearRecents, embedded = false,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -341,14 +348,14 @@ function Header({
         {menuOpen && (
           <div className="file-menu" role="menu" aria-label="Archivo">
             <div className="file-menu-heading"><span>Archivo</span><small>Proyecto actual</small></div>
-            <div className="file-menu-group">
+            {!embedded && <div className="file-menu-group">
               <button role="menuitem" onClick={() => runMenuAction(onNew)}><FilePlus2 size={15} /><span>Nueva planta</span><kbd>Ctrl+N</kbd></button>
               <button role="menuitem" onClick={() => runMenuAction(onOpenExample)}><PanelsTopLeft size={15} /><span>Abrir el ejemplo</span></button>
               <button role="menuitem" onClick={() => runMenuAction(onLoad)}><FolderOpen size={15} /><span>Abrir proyecto...</span><kbd>Ctrl+O</kbd></button>
               <button role="menuitem" onClick={() => runMenuAction(onDuplicateProject)}><Copy size={15} /><span>Duplicar proyecto</span></button>
               <button role="menuitem" onClick={() => runMenuAction(onCloseProject)}><X size={15} /><span>Cerrar proyecto</span></button>
-            </div>
-            <div className="file-menu-recent">
+            </div>}
+            {!embedded && <div className="file-menu-recent">
               <div className="file-menu-section-title">
                 <span>Archivos recientes</span>
                 {!!recentProjects.length && <button onClick={onClearRecents}>Limpiar</button>}
@@ -362,12 +369,12 @@ function Header({
                   <button className="recent-project-delete" aria-label={`Eliminar ${recent.scene} de recientes`} onClick={() => onDeleteRecent(recent.id)}><X size={12} /></button>
                 </div>
               )) : <p>No hay proyectos recientes.</p>}
-            </div>
-            <div className="file-menu-group">
+            </div>}
+            {!embedded && <div className="file-menu-group">
               <button role="menuitem" title="Guarda el proyecto completo en un archivo .mordi: el mismo que abren las demás apps y que puedes llevar a otro ordenador" onClick={() => runMenuAction(onSave)}><Save size={15} /><span>Guardar en archivo</span><kbd>Ctrl+S</kbd></button>
               <button role="menuitem" onClick={() => runMenuAction(onSaveAs)}><SaveAll size={15} /><span>Guardar como...</span><kbd>Ctrl+Mayús+S</kbd></button>
               <button role="menuitem" disabled={!canRecover} onClick={() => runMenuAction(onRecover)}><RotateCcw size={15} /><span>Recuperar versión anterior</span><kbd>+5 min</kbd></button>
-            </div>
+            </div>}
             <div className="file-menu-group">
               <button role="menuitem" onClick={() => runMenuAction(onProjectInfo)}><Info size={15} /><span>Obra y escena...</span></button>
               <button role="menuitem" onClick={() => runMenuAction(onExportSettings)}><Settings2 size={15} /><span>Configurar exportación...</span></button>
@@ -383,13 +390,13 @@ function Header({
             </div>
           </div>
         )}
-        <div className="brand">
+        {!embedded && <div className="brand">
           <div className="brand-title"><span>SET</span><BrandMark /></div>
           <div className="brand-subtitle">
             <span>Editor de plantas de cámara</span>
             <small>por El Mordisquito Films</small>
           </div>
-        </div>
+        </div>}
       </div>
       <div className="project-meta">
         {/* Con datos de escena, la cabecera identifica la escena (ESC. 3B · Comisaría · INT. DÍA). */}
@@ -397,7 +404,9 @@ function Header({
           ? <button className="scene-heading" title="Editar obra y escena" onClick={onProjectInfo}>{sceneTitle}</button>
           : <input className="project-name" value={scene} onChange={(event) => onScene(event.target.value)} aria-label="Nombre de la planta" />}
         {/* Guardado en el navegador siempre; la copia en archivo es la que se puede llevar a otro ordenador. */}
-        {fileStatus?.readOnly
+        {embedded
+          ? <span className="save-state is-file" title="Se guarda sola en el proyecto"><Save size={13} /> Guardado · {savedAt}</span>
+          : fileStatus?.readOnly
           ? <span className="save-state" title={`${fileStatus.name}: se guardó con una versión más nueva de SET`}><Save size={13} /> Solo lectura · versión más nueva</span>
           : fileStatus?.current
           ? <span className="save-state is-file" title={`Copia en archivo: ${fileStatus.name}`}><Save size={13} /> Guardado en archivo · {fileStatus.time}</span>
@@ -2343,7 +2352,82 @@ export default function App() {
     projectRef.current = project;
   }, [project]);
 
+  // Modo incrustado: se abre el proyecto de la carcasa (no el último trabajo de SET) y se guarda
+  // en el almacén común, en fila y solo lo de SET. Nunca abre ni guarda archivos.
+  const [embeddedState, setEmbeddedState] = useState(EMBEDDED ? { status: "loading" } : { status: "off" });
+  const embeddedIdRef = useRef(null);
+  const embeddedBaseWorkRef = useRef(null);
+  const embeddedSavedKeyRef = useRef("");
+  const embeddedPendingRef = useRef(false);
+  const embeddedSavingRef = useRef(Promise.resolve());
+  const saveEmbeddedRef = useRef(() => Promise.resolve());
   useEffect(() => {
+    if (!EMBEDDED) return;
+    const id = projectIdFromUrl();
+    embeddedIdRef.current = id;
+    if (!id) { setEmbeddedState({ status: "error", message: "Falta el proyecto en la dirección." }); return; }
+    commonStore.getProject(id)
+      .then((found) => {
+        if (!found) { setEmbeddedState({ status: "error", message: `No se encuentra el proyecto ${id}.` }); return; }
+        const { project: opened, baseWork } = openStudioProject(found);
+        embeddedBaseWorkRef.current = baseWork;
+        embeddedSavedKeyRef.current = projectContentKey(opened);
+        projectRef.current = opened;
+        cleanProjectRef.current = opened;
+        setProject(opened);
+        setStorageReady(true);
+        setEmbeddedState({ status: "ready" });
+      })
+      .catch((reason) => setEmbeddedState({ status: "error", message: reason.message }));
+  }, []);
+  saveEmbeddedRef.current = () => {
+    if (!EMBEDDED || !embeddedPendingRef.current) return embeddedSavingRef.current;
+    embeddedPendingRef.current = false;
+    const current = projectRef.current;
+    const key = projectContentKey(current);
+    if (key === embeddedSavedKeyRef.current) return embeddedSavingRef.current;
+    embeddedSavingRef.current = embeddedSavingRef.current
+      .then(() => commonStore.getProject(embeddedIdRef.current))
+      .then((stored) => commonStore.saveProject(mergeIntoStore(stored, current, embeddedBaseWorkRef.current)))
+      .then(() => {
+        embeddedSavedKeyRef.current = key;
+        embeddedBaseWorkRef.current = current.workspace.studio.work;
+        cleanProjectRef.current = current;
+        setSavedAt(new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }));
+      })
+      .catch(() => { embeddedPendingRef.current = true; setSavedAt("error al guardar"); });
+    return embeddedSavingRef.current;
+  };
+  useEffect(() => {
+    if (!EMBEDDED || embeddedState.status !== "ready" || project === cleanProjectRef.current) return undefined;
+    embeddedPendingRef.current = true;
+    const timer = window.setTimeout(() => saveEmbeddedRef.current(), 150);
+    return () => window.clearTimeout(timer);
+  }, [project, embeddedState.status]);
+  useEffect(() => {
+    if (!EMBEDDED) return undefined;
+    const flush = () => saveEmbeddedRef.current();
+    const onVisibility = () => { if (document.visibilityState === "hidden") flush(); };
+    // La carcasa pide «guarda ahora» antes de cambiar de sección o de guardar el archivo y espera:
+    // { type: "mordisquito:guardar" } → { type: "mordisquito:guardado" }.
+    const onMessage = (event) => {
+      if (event.source !== window.parent || event.origin !== window.location.origin || event.data?.type !== "mordisquito:guardar") return;
+      saveEmbeddedRef.current().then(() => window.parent.postMessage({ type: "mordisquito:guardado", app: "SET", id: event.data.id ?? null }, window.location.origin === "null" ? "*" : window.location.origin));
+    };
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("blur", flush);
+    window.addEventListener("message", onMessage);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("blur", flush);
+      window.removeEventListener("message", onMessage);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (EMBEDDED) return undefined;
     let active = true;
     const migrate = async () => {
       try {
@@ -2506,6 +2590,7 @@ export default function App() {
   }, [project, layerFolders, metadata, objects, storageReady, storageWritable, viewport, scene, timeline, actionAxes]);
 
   useEffect(() => {
+    if (EMBEDDED) return undefined; // guarda sola en el almacén; el archivo es de la carcasa
     const warnUnsaved = (event) => {
       if (!storageReady) return;
       const browserPending = persistedProjectRef.current !== projectRef.current;
@@ -2545,6 +2630,11 @@ export default function App() {
         setSpacePressed(true);
       }
       const modifier = event.ctrlKey || event.metaKey;
+      // Nuevo, abrir y guardar archivos son de la carcasa en modo incrustado.
+      if (EMBEDDED && modifier && !event.altKey && ["n", "o", "s"].includes(event.key.toLowerCase())) {
+        event.preventDefault();
+        return;
+      }
       if (modifier && !event.altKey && event.key.toLowerCase() === "n") {
         event.preventDefault();
         newProjectActionRef.current();
@@ -3655,7 +3745,7 @@ export default function App() {
     }
   }, [rememberFileLink]);
   useEffect(() => {
-    if (storageReady) recallFileLink();
+    if (storageReady && !EMBEDDED) recallFileLink();
   }, [storageReady, recallFileLink]);
 
   const saveProjectAs = useCallback(async () => {
@@ -4042,14 +4132,25 @@ export default function App() {
 
   if (!storageReady) return <main className="fatal-error" role="status">Abriendo tu proyecto de SET...</main>;
 
+  if (embeddedState.status !== "off" && embeddedState.status !== "ready") {
+    return (
+      <div className="app-shell" style={{ display: "grid", placeItems: "center", padding: 24, textAlign: "center" }}>
+        {embeddedState.status === "error"
+          ? <div><h2>No se puede abrir la planta</h2><p>{embeddedState.message}</p></div>
+          : <p>Cargando la planta…</p>}
+      </div>
+    );
+  }
+
   return (
-    <div className={`app-shell ${timelineOpen ? "animation-open" : "animation-closed"}`}>
+    <div className={`app-shell ${embeddedState.status === "ready" ? "incrustada" : ""} ${timelineOpen ? "animation-open" : "animation-closed"}`}>
       <aside className="small-screen-notice" role="status">
         <div className="small-screen-mark" aria-hidden="true"><i /><i /></div>
         <strong>SET está optimizado para escritorio</strong>
         <span>Para crear y editar una planta con precisión, abre la aplicación en un ordenador o amplía la ventana.</span>
       </aside>
       <Header
+        embedded={EMBEDDED}
         onNew={newProject}
         fileStatus={fileSave ? { current: fileSave.project === project, name: fileSave.name, time: fileSave.time, readOnly: fileSave.readOnly } : null}
         onOpenExample={openExampleProject}
@@ -4162,7 +4263,7 @@ export default function App() {
         />
         <EditorCanvas
           canvasRef={canvasRef}
-          onOpenExample={openExampleProject}
+          onOpenExample={EMBEDDED ? undefined : openExampleProject}
           objects={animatedVisibleObjects}
           selectedId={selectedId}
           selectedIds={selectedIds}

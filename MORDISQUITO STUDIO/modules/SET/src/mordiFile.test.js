@@ -4,7 +4,7 @@ import { STUDIO_SCHEMA_VERSION, createEntity, createStudioProject } from "../../
 import { readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
 import { createExampleProject } from "./exampleProject.js";
 import { createObject, normalizeProject } from "./projectModel.js";
-import { newProjectText, openProjectText, projectFilenameFor, saveOverProjectText, writePlan } from "./mordiFile.js";
+import { mergeIntoStore, newProjectText, openProjectText, openStudioProject, projectFilenameFor, saveOverProjectText, writePlan } from "./mordiFile.js";
 
 const names = (project) => project.objects.map((object) => object.name).sort();
 
@@ -192,4 +192,23 @@ test("si TRAMA renombra un personaje (nombre anterior en aliases), la figura tom
   const active = again.characters.filter((character) => character.status !== "missing");
   assert.deepEqual(active.map((character) => character.name).sort(), ["Lucía Martín", "Toni"]);
   assert.ok(active.some((character) => character.id === lucia.id));
+});
+
+test("modo incrustado: se abre el proyecto del almacén y se guarda solo lo de SET sin pisar a las demás", () => {
+  let studio = createStudioProject({ title: "La cena", createdBy: "TRAMA" });
+  const location = createEntity("locations", { name: "Salón" }, { module: "TRAMA" });
+  const scene = createEntity("scenes", { locationId: location.id, letter: "A" }, { module: "TRAMA" });
+  studio = { ...studio, locations: [location], scenes: [scene], modules: { TRAMA: { screenplay: { blocks: [] } } } };
+  const { project, baseWork } = openStudioProject(studio);
+  assert.equal(project.workspace.plans.length, 1);
+  assert.equal(project.workspace.plans[0].sceneId, scene.id);
+  // Se dibuja una cámara; entretanto ORDEN guardó sus jornadas en el almacén.
+  const edited = { ...project, objects: [...project.objects, createObject("camera", "Cámara 1")] };
+  const stored = { ...studio, modules: { ...studio.modules, ORDEN: { days: [{ id: "d1" }] } } };
+  const merged = mergeIntoStore(stored, edited, baseWork);
+  assert.deepEqual(merged.modules.ORDEN, { days: [{ id: "d1" }] });
+  assert.deepEqual(merged.modules.TRAMA, { screenplay: { blocks: [] } });
+  assert.equal(merged.modules.SET.plans[0].objects.filter((object) => object.type === "camera").length, 1);
+  assert.equal(merged.shots.filter((shot) => shot.sceneId === scene.id).length, 1);
+  assert.equal(merged.scenes.length, 1);
 });

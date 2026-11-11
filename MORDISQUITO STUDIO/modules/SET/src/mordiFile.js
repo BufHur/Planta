@@ -38,6 +38,11 @@ export function openProjectText(text) {
     return { project: normalizeOrExplain(data), readOnly: false, legacy: true, baseWork: null };
   }
   const { project: studio, readOnly } = readProjectFile(text);
+  return openStudioProject(studio, readOnly);
+}
+
+// El proyecto común (del archivo o del almacén de la aplicación única) montado como proyecto de SET.
+export function openStudioProject(studio, readOnly = false) {
   const { [MODULE]: saved, ...otherModules } = studio.modules;
   const built = workspaceForStudio({ ...studio, modules: otherModules }, saved);
   const opened = { ...built, plans: renameFiguresByAlias(built.plans, studio.characters) };
@@ -185,4 +190,10 @@ export function renameFiguresByAlias(plans, characters) {
       return name ? { ...object, name } : object;
     }) };
   });
+}
+
+// Modo incrustado: guardar en el almacén común solo lo de SET sobre lo que haya ahora allí.
+export function mergeIntoStore(stored, project, baseWork = null) {
+  const local = studioFromProject(project, stored ?? null);
+  return stored ? mergeOwnModule(stored, local, MODULE, { baseWork }) : local;
 }
