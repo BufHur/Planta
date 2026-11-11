@@ -162,6 +162,7 @@ function App() {
   const [suggest, setSuggest] = useState(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef(null);
+  const stageRef = useRef(null);
   const [showBlockGuides, setShowBlockGuides] = useState(true);
   const [collapsedSections, setCollapsedSections] = useState({
     scenes: false,
@@ -243,6 +244,20 @@ function App() {
     const payload = { ...doc, savedAt };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }, [doc.blocks, doc.title, doc.author, doc.language, doc.activeId]);
+
+  // La hoja se encoge para caber cuando la ventana es estrecha (nunca por debajo del 55 %).
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || typeof ResizeObserver === "undefined") return undefined;
+    const fit = () => {
+      const zoom = Math.min(1, Math.max(0.55, (stage.clientWidth - 32) / 794));
+      stage.style.setProperty("--page-zoom", String(Math.round(zoom * 1000) / 1000));
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
 
   // El menú Exportar se cierra al pulsar fuera o con Esc.
   useEffect(() => {
@@ -930,7 +945,7 @@ function App() {
           />
           <button className="quiet-button" title="Abrir un guion de ejemplo" onClick={openExample}>
             <BookOpen size={16} />
-            Ejemplo
+            <span className="btn-label">Ejemplo</span>
           </button>
           <button
             className={showBlockGuides ? "quiet-button active" : "quiet-button"}
@@ -938,7 +953,7 @@ function App() {
             onClick={() => setShowBlockGuides((value) => !value)}
           >
             {showBlockGuides ? <Eye size={16} /> : <EyeOff size={16} />}
-            Guias
+            <span className="btn-label">Guías</span>
           </button>
           <div className="export-menu" ref={exportMenuRef}>
             <button
@@ -949,7 +964,7 @@ function App() {
               onClick={() => setExportMenuOpen((open) => !open)}
             >
               <Download size={16} />
-              {copy.exportMenu}
+              <span className="btn-label">{copy.exportMenu}</span>
               <ChevronDown size={14} />
             </button>
             {exportMenuOpen && (
@@ -972,7 +987,7 @@ function App() {
             onClick={() => saveFile()}
           >
             <Database size={16} />
-            {copy.exportStudio}
+            <span className="btn-label">{copy.exportStudio}</span>
           </button>
           <button
             className="primary-button"
@@ -1099,7 +1114,7 @@ function App() {
           }}
         />
 
-        <section className="editor-stage" aria-label="Editor de guion">
+        <section className="editor-stage" aria-label="Editor de guion" ref={stageRef}>
           <div className="floating-tools">
             <button className={view === "guion" ? "tool-tab active" : "tool-tab"} onClick={() => setView("guion")}>
               <FileText size={15} />
