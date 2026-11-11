@@ -143,7 +143,7 @@ export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: sin
     line(M, headerY - 5, W - M, headerY - 5);
   };
   entries.forEach(({ sheet = {}, plan = null, rows = [], notes = "", legend = [] }, entryIndex) => {
-  const title = sheet.workTitle || sheet.fileTitle || "Planta de cámara";
+  const title = sheet.workTitle || sheet.fileTitle || "Sin título";
 
   // Página 1: planta y columna.
   newPage();
@@ -299,7 +299,7 @@ export function buildPlanPdf({ sheets = null, sheet: singleSheet = {}, plan: sin
     text(W - M, M, `${index + 1} / ${pages.length}`, { size: 7.5, fill: STONE, align: "right" });
   });
 
-  const title = documentTitle || [first.workTitle || first.fileTitle || "Planta de cámara", entries.length === 1 ? first.sceneCode : ""].filter(Boolean).join(" · ");
+  const title = documentTitle || [first.workTitle || first.fileTitle || "Sin título", entries.length === 1 ? first.sceneCode : ""].filter(Boolean).join(" · ");
   return serializePdf(pages, { title, images: [...entries.map((entry) => entry.plan), logo] });
 }
 

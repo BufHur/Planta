@@ -111,3 +111,11 @@ test("el logo de la productora va en la cabecera común del guion técnico", () 
   assert.ok(pdf.includes("/Width 300 /Height 100"));
   assert.match(pdf, /\/Im2 Do/);
 });
+
+test("sin título de obra ni nombre de planta, el PDF dice «Sin título» y no «Nueva planta»", () => {
+  const pdf = asText(buildPlanPdf({ sheet: { workTitle: "", fileTitle: "" }, plan: null, rows: [], measure }));
+  assert.ok(pdf.includes("Sin título"));
+  assert.ok(!pdf.includes("Nueva planta"));
+  const titled = asText(buildPlanPdf({ sheet: { workTitle: "La cena", fileTitle: "" }, plan: null, rows: [], measure }));
+  assert.ok(titled.includes("La cena"));
+});

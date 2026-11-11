@@ -4030,7 +4030,8 @@ export default function App() {
         resolve({
           sheet: {
             workTitle: info.workTitle,
-            fileTitle: current.scene,
+            // Dentro de la aplicación única la obra es la del proyecto, no el nombre de la planta.
+            fileTitle: EMBEDDED ? "" : current.scene,
             sequence: sequenceLabel(info),
             sceneCode: sceneCode(info),
             setName: info.setName,
@@ -4073,7 +4074,7 @@ export default function App() {
       const sheet = await capturePdfSheet();
       const logo = await logoForPdf(projectRef.current.workspace?.studio?.work?.logo);
       const bytes = buildPlanPdf({ sheets: [sheet], logo, measure: measurePdfText });
-      downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${safeFileName(scene)}.pdf`);
+      downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${safeFileName(EMBEDDED ? (sheet.workTitle || "Sin título") : scene)}.pdf`);
       setNotice("Documento PDF exportado");
     } catch {
       setNotice("No se pudo generar el PDF. Revisa las imágenes importadas o guarda una copia en archivo.");
