@@ -164,13 +164,15 @@ $("back").onclick = async () => {
   await showHome();
 };
 
-$("save-file").onclick = async () => {
+// Guardar: en el archivo del proyecto (si no lo hay, pregunta dónde). Guardar como: siempre
+// pregunta dónde y el proyecto pasa a guardarse en ese archivo nuevo.
+async function saveFile({ asCopy = false } = {}) {
   try {
     await flushSection();
     // Lo que vale es el almacén: ahí guarda cada sección lo suyo.
     const project = await store.getProject(current.id);
     const text = writeProjectFile(project, { app: "STUDIO" });
-    let handle = handles.get(project.id);
+    let handle = asCopy ? null : handles.get(project.id);
     if (!handle && window.showSaveFilePicker) {
       handle = await window.showSaveFilePicker({ suggestedName: projectFileName(project), types: PROJECT_FILE_TYPES });
     }
@@ -198,7 +200,15 @@ $("save-file").onclick = async () => {
   } catch (error) {
     if (error?.name !== "AbortError") setStatus(error.message);
   }
-};
+}
+
+$("save-file").onclick = () => saveFile();
+$("save-as").onclick = () => saveFile({ asCopy: true });
+window.addEventListener("keydown", (event) => {
+  if (!current || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
+  event.preventDefault();
+  saveFile({ asCopy: event.shiftKey });
+});
 
 $("delete").onclick = async () => {
   if (!confirm(`¿Borrar «${titleOf(current)}» de este navegador? No se puede deshacer. Si no lo has guardado en un archivo, guárdalo antes.`)) return;
