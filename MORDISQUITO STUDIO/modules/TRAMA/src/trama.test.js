@@ -343,7 +343,7 @@ test("exportar: Fountain y .fdx se vuelven a importar igual (tipos, textos, tít
 
   const fountain = blocksToFountain(blocks, "La cena & más", "Ana <Prueba>");
   assert.match(fountain, /^Title: La cena & más\nCredit: Escrito por\nAuthor: Ana <Prueba>\n/);
-  assert.match(fountain, /^INT\. SALÓN - NOCHE #1A#$/m);
+  assert.match(fountain, /^INT\. SALÓN - NOCHE \[\[TRAMA: día=1; secuencia=La cena\]\] #1A#$/m);
   assert.match(fountain, /^> CORTE A:$/m);
   same(parseFountain(fountain));
 
@@ -365,7 +365,7 @@ test("exportar a Fountain fuerza lo que se confundiría con otra cosa", async ()
   assert.match(text, /^\.FLASHBACK EN EL PATIO #1A#$/m);
   assert.match(text, /^!INT\. es lo que lee Lucía en el cartel\.$/m);
   assert.match(text, /^@123\nHola\.$/m);
-  assert.match(text, /^!PRIMER PLANO$/m);
+  assert.match(text, /^!PRIMER PLANO \[\[TRAMA: plano\]\]$/m);
   const back = parseFountain(text);
   assert.equal(back.blocks[0].text, "FLASHBACK EN EL PATIO");
   assert.equal(back.blocks[1].type, "action");
@@ -690,4 +690,41 @@ test("B10: importar un guion dentro de un proyecto conserva las escenas con el m
   const twice = adoptProjectScenes(importScreenplay("x.fountain", "INT. CASA - DÍA\n\nUno.\n\nINT. CASA - DÍA\n\nDos.\n").blocks, buildStudioProjectFromTrama(importScreenplay("y.fountain", "INT. CASA - DÍA\n\nA.\n\nINT. CASA - DÍA\n\nB.\n").blocks, "Obra"));
   assert.equal(twice.matched, 2);
   assert.notEqual(twice.blocks.filter((block) => block.sceneId)[0].sceneId, twice.blocks.filter((block) => block.sceneId)[1].sceneId);
+});
+
+test("N7: la ida y vuelta por Fountain y .fdx conserva código de escena, secuencia, día de ficción, planos y personajes sin diálogo", async () => {
+  const { blocksToFountain } = await import("./exporters/fountainExporter.js");
+  const { blocksToFdx } = await import("./exporters/fdxExporter.js");
+  const heading = (id, text, extra = {}) => ({ id, type: "scene-heading", text, ...extra });
+  const blocks = [
+    heading("h1", "INT. SALÓN - NOCHE", { sequence: "2", letter: "A", storyDay: "3", sequenceTitle: "La cena" }),
+    { id: "a1", type: "action", text: "Cenan en silencio." },
+    { id: "s1", type: "shot", text: "PRIMER PLANO DE LUCÍA" },
+    { id: "c1", type: "character", text: "TONI" },
+    { id: "c2", type: "character", text: "LUCÍA (V.O.)" },
+    { id: "p2", type: "parenthetical", text: "(baja)" },
+    { id: "d2", type: "dialogue", text: "Hola." },
+    heading("h2", "EXT. CALLE - NOCHE", { sequence: "2", letter: "B", storyDay: "3", joinPrevious: true }),
+    { id: "a2", type: "action", text: "Llueve." },
+    heading("h3", "INT. COCHE - DÍA", { sequence: "7", letter: "C" }),
+    { id: "a3", type: "action", text: "Arranca." },
+  ];
+  const fields = (list) => list.filter((b) => b.type === "scene-heading").map((b) => [b.text, b.sequence ?? "", b.letter ?? "", b.storyDay ?? "", b.sequenceTitle ?? "", Boolean(b.joinPrevious)]);
+  const expected = fields(blocks);
+  for (const [name, back] of [
+    ["fountain", parseFountain(blocksToFountain(blocks, "Obra", "Ana"))],
+    ["fdx", parseFdx(blocksToFdx(blocks, "Obra", "Ana"))],
+  ]) {
+    assert.deepEqual(back.blocks.map((b) => [b.type, b.text]), blocks.map((b) => [b.type, b.text]), name);
+    assert.deepEqual(fields(back.blocks), expected, name);
+    assert.deepEqual([...sceneNumbering(back.blocks).values()].map((n) => n.code), ["2A", "2B", "7C"], name);
+  }
+  // Una nota de TRAMA no se ve en otras herramientas (es una nota estándar de Fountain) y el código sigue en #…#.
+  const text = blocksToFountain(blocks, "Obra");
+  assert.match(text, /^INT\. SALÓN - NOCHE \[\[TRAMA: día=3; secuencia=La cena\]\] #2A#$/m);
+  assert.match(text, /^@TONI \[\[TRAMA: personaje\]\]$/m);
+  assert.match(text, /^!PRIMER PLANO DE LUCÍA \[\[TRAMA: plano\]\]$/m);
+  // Un código sin letra (FD numera «5») o raro no rompe nada.
+  const plain = parseFdx('<FinalDraft><Content><Paragraph Type="Scene Heading" Number="5"><Text>INT. A - DÍA</Text></Paragraph><Paragraph Type="Scene Heading" Number="A-5"><Text>INT. B - DÍA</Text></Paragraph></Content></FinalDraft>');
+  assert.deepEqual([plain.blocks[0].sequence, plain.blocks[0].letter, plain.blocks[1].sequence], ["5", "", undefined]);
 });

@@ -9,6 +9,12 @@ import { downloadText } from "./download.js";
 const SCENE_START = /^(INT|EXT|EST|INT\.?\s*\/\s*EXT|I\s*\/\s*E)[.\s]/i;
 const SPECIAL_START = /^[@~=#>.!]/;
 
+// Lo propio de TRAMA que no tiene sitio en Fountain va en una nota: [[TRAMA: día=2; secuencia=La cena; sigue]].
+function tramaNote(parts) {
+  return parts.length ? ` [[TRAMA: ${parts.join("; ")}]]` : "";
+}
+const clean = (value) => String(value ?? "").replace(/[;=\[\]]/g, " ").replace(/\s+/g, " ").trim();
+
 export function blocksToFountain(blocks, title, author = "") {
   const codes = sceneNumbering(blocks);
   const lines = [`Title: ${oneLine(title) || "Sin título"}`];
@@ -19,7 +25,7 @@ export function blocksToFountain(blocks, title, author = "") {
 
   const out = [];
   let previousType = null;
-  blocks.forEach((block) => {
+  blocks.forEach((block, blockIndex) => {
     const text = String(block.text ?? "").replace(/\r/g, "").trim();
     if (!text) return;
     const inDialogue = ["character", "parenthetical", "dialogue"].includes(previousType);
@@ -29,12 +35,19 @@ export function blocksToFountain(blocks, title, author = "") {
       case "scene-heading": {
         const heading = text.toUpperCase();
         const code = codes.get(block.id)?.code;
-        out.push(`${SCENE_START.test(heading) ? "" : "."}${heading}${code ? ` #${code}#` : ""}`);
+        const parts = [];
+        if (clean(block.storyDay)) parts.push(`día=${clean(block.storyDay)}`);
+        if (clean(block.sequenceTitle)) parts.push(`secuencia=${clean(block.sequenceTitle)}`);
+        if (block.joinPrevious) parts.push("sigue");
+        out.push(`${SCENE_START.test(heading) ? "" : "."}${heading}${tramaNote(parts)}${code ? ` #${code}#` : ""}`);
         break;
       }
       case "character": {
         const name = text.toUpperCase();
-        out.push(/[A-ZÁÉÍÓÚÑÜ]/.test(name) && !SPECIAL_START.test(name) ? name : `@${name}`);
+        // Un personaje sin diálogo detrás no sería personaje en Fountain: se marca para recuperarlo.
+        const following = blocks.slice(blockIndex + 1).find((item) => String(item.text ?? "").trim());
+        const alone = !following || !["dialogue", "parenthetical"].includes(following.type);
+        out.push(`${alone || !/[A-ZÁÉÍÓÚÑÜ]/.test(name) || SPECIAL_START.test(name) ? "@" : ""}${name}${alone ? tramaNote(["personaje"]) : ""}`);
         break;
       }
       case "parenthetical":
@@ -47,7 +60,7 @@ export function blocksToFountain(blocks, title, author = "") {
         out.push(`> ${text.toUpperCase().replace(/^>\s*/, "")}`);
         break;
       case "shot":
-        out.push(`!${text.toUpperCase()}`);
+        out.push(`!${text.toUpperCase()}${tramaNote(["plano"])}`);
         break;
       default: {
         // Acción: cada línea tal cual; se fuerza con ! si Fountain la tomaría por otra cosa.

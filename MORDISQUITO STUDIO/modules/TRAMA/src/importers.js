@@ -16,6 +16,34 @@ const FDX_TYPES = {
   shot: "shot",
 };
 
+// Datos propios de TRAMA que viajan en una nota (Fountain: [[TRAMA: día=2; secuencia=La cena; sigue]]) o en
+// SceneProperties/Title (.fdx): día de ficción, título de la secuencia, «sigue la anterior», plano y
+// personaje sin diálogo. Otras herramientas ignoran la nota.
+export function parseTramaMeta(raw) {
+  const meta = {};
+  String(raw ?? "").replace(/^\s*TRAMA\s*:\s*/i, "").split(";").forEach((part) => {
+    const [key, ...rest] = part.split("=");
+    const name = key.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (!name) return;
+    meta[name] = rest.length ? rest.join("=").trim() : true;
+  });
+  return meta;
+}
+
+// Código de escena «7C» → secuencia 7, letra C; más lo que trae la nota de TRAMA.
+function sceneFields(code, meta) {
+  const fields = {};
+  const match = String(code ?? "").trim().match(/^(\d+)([A-Za-z]*)$/);
+  if (match) {
+    fields.sequence = match[1];
+    fields.letter = match[2].toUpperCase();
+  }
+  if (meta?.dia) fields.storyDay = String(meta.dia);
+  if (meta?.secuencia) fields.sequenceTitle = String(meta.secuencia);
+  if (meta?.sigue) fields.joinPrevious = true;
+  return fields;
+}
+
 export function parseFdx(xml) {
   const text = String(xml ?? "");
   if (!/<FinalDraft[\s>]/i.test(text)) throw new Error("El archivo no parece un guion de Final Draft (.fdx).");
@@ -26,7 +54,14 @@ export function parseFdx(xml) {
     if (!type) continue;
     const value = [...match[2].matchAll(/<Text\b[^>]*>([\s\S]*?)<\/Text>/gi)].map((part) => decodeXml(part[1])).join("");
     if (!value.trim()) continue;
-    blocks.push(createBlock(type, normalizeTextForType(type, value)));
+    const block = createBlock(type, normalizeTextForType(type, value));
+    if (type === "scene-heading") {
+      const code = match[1].match(/\bNumber="([^"]*)"/i)?.[1] ?? "";
+      const title = match[2].match(/<SceneProperties\b[^>]*\bTitle="([^"]*)"/i)?.[1];
+      const meta = title && /^\s*TRAMA\s*:/i.test(decodeXml(title)) ? parseTramaMeta(decodeXml(title)) : null;
+      Object.assign(block, sceneFields(decodeXml(code), meta));
+    }
+    blocks.push(block);
   }
   const { title, author } = fdxTitlePage(text);
   return { title, author, blocks };
@@ -55,13 +90,31 @@ const TRANSITION = /^[A-ZÁÉÍÓÚÑ\s]+(TO|A):$/;
 
 export function parseFountain(source) {
   let text = String(source ?? "").replace(/\r\n?/g, "\n").replace(/^﻿/, "");
+  // La nota de TRAMA se guarda al final de su línea antes de quitar las notas, para leerla después.
+  text = text.replace(/[ \t]*\[\[\s*TRAMA\s*:\s*([^\]]*?)\s*\]\]([^\n]*)/g, (all, meta, rest) => `${rest} ⟦${meta}⟧`);
   text = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\[\[[\s\S]*?\]\]/g, "");
   const { title, author, body } = splitTitlePage(text);
   const lines = body.split("\n");
   const blocks = [];
   const add = (type, value) => {
-    const clean = value.replace(/\*+|_+/g, "").trim();
-    if (clean) blocks.push(createBlock(type, normalizeTextForType(type, clean)));
+    let meta = null;
+    let rest = value.replace(/\s*⟦([^⟧]*)⟧\s*$/, (all, raw) => {
+      meta = parseTramaMeta(raw);
+      return "";
+    });
+    let code = "";
+    if (type === "scene-heading") {
+      rest = rest.replace(/\s+#([^#]+)#\s*$/, (all, found) => {
+        code = found;
+        return "";
+      });
+    }
+    const clean = rest.replace(/\*+|_+/g, "").trim();
+    if (!clean) return;
+    const finalType = type === "action" && meta?.plano ? "shot" : type;
+    const block = createBlock(finalType, normalizeTextForType(finalType, clean));
+    if (type === "scene-heading") Object.assign(block, sceneFields(code, meta));
+    blocks.push(block);
   };
   let index = 0;
   while (index < lines.length) {
@@ -73,7 +126,12 @@ export function parseFountain(source) {
       continue;
     }
     if (before && (line.startsWith(".") && !line.startsWith("..") || SCENE_START.test(line))) {
-      add("scene-heading", line.replace(/^\./, "").replace(/\s+#[^#]+#\s*$/, ""));
+      add("scene-heading", line.replace(/^\./, ""));
+      index += 1;
+      continue;
+    }
+    if (before && /⟦[^⟧]*\bpersonaje\b[^⟧]*⟧\s*$/.test(line)) {
+      add("character", line.replace(/^@/, "").replace(/\s*\^\s*(?=⟦)/, " "));
       index += 1;
       continue;
     }

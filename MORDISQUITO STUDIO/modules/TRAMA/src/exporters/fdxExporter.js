@@ -19,7 +19,15 @@ export function blocksToFdx(blocks, title, author = "") {
     .map((block) => {
       const type = FDX_TYPES[block.type] ?? "Action";
       const number = block.type === "scene-heading" && codes.has(block.id) ? ` Number="${escapeXml(codes.get(block.id).code)}"` : "";
-      return `    <Paragraph Type="${type}"${number}>\n      <Text>${escapeXml(String(block.text).trim())}</Text>\n    </Paragraph>`;
+      // Lo propio de TRAMA (día de ficción, título de secuencia, «sigue») va en SceneProperties/Title.
+      const parts = [];
+      if (block.type === "scene-heading") {
+        if (String(block.storyDay ?? "").trim()) parts.push(`día=${clean(block.storyDay)}`);
+        if (String(block.sequenceTitle ?? "").trim()) parts.push(`secuencia=${clean(block.sequenceTitle)}`);
+        if (block.joinPrevious) parts.push("sigue");
+      }
+      const properties = parts.length ? `\n      <SceneProperties Title="${escapeXml(`TRAMA: ${parts.join("; ")}`)}"/>` : "";
+      return `    <Paragraph Type="${type}"${number}>${properties}\n      <Text>${escapeXml(String(block.text).trim())}</Text>\n    </Paragraph>`;
     });
 
   const titlePage = [
@@ -51,6 +59,8 @@ export function blocksToFdx(blocks, title, author = "") {
 export function downloadFdx(blocks, title, author = "") {
   downloadText(blocksToFdx(blocks, title, author), `${title || "guion"}.fdx`, "application/xml");
 }
+
+const clean = (value) => String(value ?? "").replace(/[;=]/g, " ").replace(/\s+/g, " ").trim();
 
 function escapeXml(value) {
   return String(value)
