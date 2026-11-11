@@ -119,6 +119,7 @@ import {
   STORED_BACKUP_KEY,
   STORED_RECENTS_KEY,
   deleteStoredValue,
+  projectContentKey,
   migrateLegacyWorkspace,
   readStoredValue,
   saveProjectLocally,
@@ -2295,6 +2296,14 @@ export default function App() {
   const historyTransactionRef = useRef(null);
   const projectRef = useRef(project);
   const persistedProjectRef = useRef(null);
+  // Punto "limpio": el proyecto tal como se abrió o se guardó por última vez. Lo que difiera
+  // son cambios sin guardar (B3, M17).
+  const cleanProjectRef = useRef(project);
+  const fileSaveRef = useRef(null);
+  // Cada proyecto montado recuerda a qué archivo estaba enlazado: Ctrl+Z tras abrir otro no
+  // debe dejar un proyecto enlazado al archivo de otro (B9).
+  const linkMapRef = useRef(new WeakMap());
+  const restoreFileLinkRef = useRef(() => {});
   const [, setHistoryVersion] = useState(0);
   const { objects, viewport, scene, timeline, metadata, layerFolders = [] } = project;
   // Si se borra uno de los personajes, el eje deja de existir.
@@ -2340,6 +2349,7 @@ export default function App() {
           const restored = normalizeProject(workspace.project);
           projectRef.current = restored;
           persistedProjectRef.current = restored;
+          cleanProjectRef.current = restored;
           setProject(restored);
         }
         setRecentProjects(formatRecentProjects(workspace.recentProjects));
@@ -2437,6 +2447,7 @@ export default function App() {
     historyFutureRef.current.push(cloneProject(projectRef.current));
     projectRef.current = previous;
     setProject(previous);
+    restoreFileLinkRef.current(previous);
     setSelectedId(null);
     setSelectedIds([]);
     notifyHistory();
@@ -2449,6 +2460,7 @@ export default function App() {
     historyPastRef.current.push(cloneProject(projectRef.current));
     projectRef.current = next;
     setProject(next);
+    restoreFileLinkRef.current(next);
     setSelectedId(null);
     setSelectedIds([]);
     notifyHistory();
@@ -3392,10 +3404,50 @@ export default function App() {
   }, []);
 
   // Último proyecto guardado o abierto desde un archivo; si el proyecto cambia, la copia queda atrás.
-  const [fileSave, setFileSave] = useState(null);
-  const markFileSaved = useCallback((name, readOnly = false) => {
-    setFileSave({ project: projectRef.current, name, readOnly, time: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) });
+  const [fileSave, setFileSaveState] = useState(null);
+  const setFileSave = useCallback((value) => {
+    fileSaveRef.current = value;
+    setFileSaveState(value);
   }, []);
+  const markFileSaved = useCallback((name, readOnly = false, saved = projectRef.current) => {
+    cleanProjectRef.current = saved;
+    setFileSave({ project: saved, name, readOnly, time: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) });
+  }, [setFileSave]);
+
+  // ¿Hay cambios que no están ni en el archivo abierto ni en el último guardado? Mover el
+  // encuadre del lienzo no cuenta.
+  const hasUnsavedChanges = useCallback(() => {
+    const current = projectRef.current;
+    const clean = cleanProjectRef.current;
+    if (current === clean) return false;
+    return projectContentKey(current) !== projectContentKey(clean);
+  }, []);
+  const confirmDiscard = useCallback((question) => {
+    if (!hasUnsavedChanges()) return true;
+    return window.confirm(`Hay cambios sin guardar en «${projectRef.current.scene || "Nueva planta"}». Si sigues, se perderán.\n\n${question}`);
+  }, [hasUnsavedChanges]);
+
+  // Guarda a qué archivo estaba enlazado el proyecto que se muestra, para que deshacer y
+  // rehacer devuelvan también el enlace (abrir otro archivo y Ctrl+Z no mezcla dos proyectos).
+  const rememberFileLink = useCallback(() => {
+    linkMapRef.current.set(projectRef.current, { file: currentFileRef.current, save: fileSaveRef.current, clean: cleanProjectRef.current });
+  }, []);
+  // Cambia el proyecto montado por otro (abrir, nuevo, ejemplo…): `change` hace el cambio y
+  // deja puesto el enlace nuevo; lo que queda en pantalla es lo "limpio".
+  const swapProject = useCallback((change) => {
+    rememberFileLink();
+    change();
+    cleanProjectRef.current = projectRef.current;
+    rememberFileLink();
+  }, [rememberFileLink]);
+  restoreFileLinkRef.current = (target) => {
+    const link = linkMapRef.current.get(target);
+    if (!link) return;
+    if (link.file?.handle && link.file.handle === currentFileRef.current?.handle) return; // mismo archivo: nada que devolver
+    currentFileRef.current = link.file;
+    cleanProjectRef.current = link.clean;
+    setFileSave(link.save);
+  };
 
   const applyLoadedProject = useCallback((projectData, sourceName = "") => {
     const loaded = normalizeProject(projectData);
@@ -3408,23 +3460,28 @@ export default function App() {
   const newProject = useCallback(() => {
     const current = projectSnapshot();
     if (current.objects.length || current.scene !== "Nueva planta") rememberProject(current);
-    currentFileRef.current = null;
-    changeProject(normalizeProject({ objects: [], viewport: EMPTY_VIEWPORT, scene: "Nueva planta" }));
-    resetEditorAfterLoad();
-    setFileSave(null);
+    swapProject(() => {
+      currentFileRef.current = null;
+      changeProject(normalizeProject({ objects: [], viewport: EMPTY_VIEWPORT, scene: "Nueva planta" }));
+      resetEditorAfterLoad();
+      setFileSave(null);
+    });
     setNotice("Nueva planta creada");
-  }, [changeProject, projectSnapshot, rememberProject, resetEditorAfterLoad]);
+  }, [changeProject, projectSnapshot, rememberProject, resetEditorAfterLoad, setFileSave, swapProject]);
 
   // El ejemplo se abre como un proyecto más; el que estaba abierto queda en Recientes.
   const openExampleProject = useCallback(() => {
+    if (!confirmDiscard("¿Abrir el ejemplo de todos modos?")) return;
     const current = projectSnapshot();
     if (current.objects.length || current.scene !== "Nueva planta") rememberProject(current);
-    currentFileRef.current = null;
-    changeProject(createExampleProject());
-    resetEditorAfterLoad();
-    setFileSave(null);
+    swapProject(() => {
+      currentFileRef.current = null;
+      changeProject(createExampleProject());
+      resetEditorAfterLoad();
+      setFileSave(null);
+    });
     setNotice("Ejemplo abierto: prueba a mover una cámara o a exportar el PDF");
-  }, [changeProject, projectSnapshot, rememberProject, resetEditorAfterLoad]);
+  }, [changeProject, confirmDiscard, projectSnapshot, rememberProject, resetEditorAfterLoad, setFileSave, swapProject]);
 
   const renameProject = useCallback(() => {
     window.requestAnimationFrame(() => {
@@ -3488,22 +3545,26 @@ export default function App() {
       scene: `Copia de ${current.scene}`,
       savedAt: new Date().toISOString(),
     });
-    currentFileRef.current = null;
-    changeProject(duplicate);
-    resetEditorAfterLoad();
-    setFileSave(null);
+    swapProject(() => {
+      currentFileRef.current = null;
+      changeProject(duplicate);
+      resetEditorAfterLoad();
+      setFileSave(null);
+    });
     setNotice("Proyecto duplicado");
-  }, [changeProject, projectSnapshot, rememberProject, resetEditorAfterLoad]);
+  }, [changeProject, projectSnapshot, rememberProject, resetEditorAfterLoad, setFileSave, swapProject]);
 
   const closeProject = useCallback(() => {
     const current = projectSnapshot();
     if (current.objects.length || current.scene !== "Nueva planta") rememberProject(current);
-    currentFileRef.current = null;
-    changeProject(normalizeProject({ objects: [], viewport: EMPTY_VIEWPORT, scene: "Nueva planta" }));
-    resetEditorAfterLoad();
-    setFileSave(null);
+    swapProject(() => {
+      currentFileRef.current = null;
+      changeProject(normalizeProject({ objects: [], viewport: EMPTY_VIEWPORT, scene: "Nueva planta" }));
+      resetEditorAfterLoad();
+      setFileSave(null);
+    });
     setNotice("Proyecto cerrado");
-  }, [changeProject, projectSnapshot, rememberProject, resetEditorAfterLoad]);
+  }, [changeProject, projectSnapshot, rememberProject, resetEditorAfterLoad, setFileSave, swapProject]);
 
   const recoverLastVersion = useCallback(async () => {
     try {
@@ -3514,9 +3575,12 @@ export default function App() {
         return;
       }
       const recovered = normalizeProject(stored);
-      currentFileRef.current = null;
-      changeProject(recovered);
-      resetEditorAfterLoad();
+      swapProject(() => {
+        currentFileRef.current = null;
+        changeProject(recovered);
+        resetEditorAfterLoad();
+        setFileSave(null);
+      });
       const savedTime = Date.parse(stored.savedAt);
       setNotice(Number.isFinite(savedTime)
         ? `Recuperada la versión de las ${new Date(savedTime).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })} · Ctrl+Z la deshace`
@@ -3524,7 +3588,7 @@ export default function App() {
     } catch {
       setNotice("No se pudo recuperar la versión anterior");
     }
-  }, [changeProject, resetEditorAfterLoad]);
+  }, [changeProject, resetEditorAfterLoad, setFileSave, swapProject]);
 
   const writeToHandle = useCallback(async (handle, text) => {
     const writable = await handle.createWritable();
@@ -3585,16 +3649,15 @@ export default function App() {
   // crea un .mordi. Un proyecto de una versión más nueva queda en solo lectura.
   const openFileText = useCallback((text, name, handle = null) => {
     const { project: opened, readOnly, legacy, baseWork } = openProjectText(text);
-    applyLoadedProject(opened, name);
-    currentFileRef.current = legacy ? null : { handle, baseWork, readOnly };
-    if (legacy) {
-      setFileSave(null);
-      setNotice("Archivo antiguo abierto · al guardar se creará un .mordi");
-      return;
-    }
-    markFileSaved(name, readOnly);
-    if (readOnly) setNotice("Abierto en solo lectura: es de una versión más nueva de SET");
-  }, [applyLoadedProject, markFileSaved]);
+    swapProject(() => {
+      applyLoadedProject(opened, name);
+      currentFileRef.current = legacy ? null : { handle, baseWork, readOnly };
+      if (legacy) setFileSave(null);
+      else markFileSaved(name, readOnly);
+    });
+    if (legacy) setNotice("Archivo antiguo abierto · al guardar se creará un .mordi");
+    else if (readOnly) setNotice("Abierto en solo lectura: es de una versión más nueva de SET");
+  }, [applyLoadedProject, markFileSaved, setFileSave, swapProject]);
 
   const loadProject = async (event) => {
     const file = event.target.files?.[0];
@@ -3622,6 +3685,7 @@ export default function App() {
   };
 
   const openProject = useCallback(async () => {
+    if (!confirmDiscard("¿Abrir otro proyecto de todos modos?")) return;
     if (!window.showOpenFilePicker) {
       fileInputRef.current?.click();
       return;
@@ -3633,13 +3697,16 @@ export default function App() {
     } catch (error) {
       if (error?.name !== "AbortError") setNotice(fileError(error, "No se pudo abrir el proyecto"));
     }
-  }, [openFileText]);
+  }, [confirmDiscard, openFileText]);
 
   const openRecentProject = useCallback((recent) => {
-    currentFileRef.current = null;
-    applyLoadedProject(recent.project, recent.sourceName);
-    setFileSave(null);
-  }, [applyLoadedProject]);
+    if (!confirmDiscard("¿Abrir este proyecto reciente de todos modos?")) return;
+    swapProject(() => {
+      currentFileRef.current = null;
+      applyLoadedProject(recent.project, recent.sourceName);
+      setFileSave(null);
+    });
+  }, [applyLoadedProject, confirmDiscard, setFileSave, swapProject]);
 
   const clearRecentProjects = useCallback(() => {
     setRecentProjects([]);
