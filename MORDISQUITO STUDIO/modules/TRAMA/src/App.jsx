@@ -160,6 +160,45 @@ function App() {
   const pendingCaretPlacement = useRef("end");
   const skipProgrammaticFocus = useRef(false);
   const historyRef = useRef({ undo: [], redo: [] });
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  const persistTimer = useRef(null);
+
+  // Copia de seguridad del texto tal como está en pantalla, sin pasar por el estado de React
+  // (así el cursor no salta mientras se escribe). Se llama al teclear y al cerrar la pestaña.
+  function persistLiveText() {
+    window.clearTimeout(persistTimer.current);
+    const nodes = document.querySelectorAll(".screenplay-block[data-block-id]");
+    if (!nodes.length) return;
+    const values = new Map(Array.from(nodes).map((node) => [node.dataset.blockId, node.innerText.replace(/\n$/, "")]));
+    const current = docRef.current;
+    const blocks = current.blocks.map((block) => (values.has(block.id) ? { ...block, text: values.get(block.id) } : block));
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ ...current, blocks, savedAt: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) }),
+      );
+    } catch {
+      // Sin almacenamiento local: el archivo sigue siendo lo que vale.
+    }
+  }
+
+  function schedulePersist() {
+    window.clearTimeout(persistTimer.current);
+    persistTimer.current = window.setTimeout(persistLiveText, 500);
+  }
+
+  useEffect(() => {
+    const flush = () => persistLiveText();
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", flush);
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, []);
 
   const copy = COPY[doc.language];
   const labels = TYPE_LABELS[doc.language];
@@ -410,9 +449,23 @@ function App() {
       ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "z") ||
       ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y");
 
-    if (isUndo && undoDocumentChange()) {
-      event.preventDefault();
-      return;
+    if (isUndo) {
+      // Si hay texto tecleado que aún no está en el historial, se recoge primero y se deshace después.
+      const editorNode = event.currentTarget;
+      const typed = Array.from(editorNode.querySelectorAll(".screenplay-block[data-block-id]")).some((node) => {
+        const saved = doc.blocks.find((item) => item.id === node.dataset.blockId);
+        return saved && saved.text !== node.innerText.replace(/\n$/, "");
+      });
+      if (typed) {
+        event.preventDefault();
+        syncEditorBlocks(editorNode);
+        window.setTimeout(() => undoDocumentChange(), 0);
+        return;
+      }
+      if (undoDocumentChange()) {
+        event.preventDefault();
+        return;
+      }
     }
 
     if (isRedo && redoDocumentChange()) {
@@ -937,6 +990,7 @@ function App() {
                   contentEditable
                   suppressContentEditableWarning
                   spellCheck
+                  onInput={schedulePersist}
                   onBlur={(event) => syncEditorBlocks(event.currentTarget, true)}
                   onKeyDown={handleKeyDown}
                   onKeyUp={(event) => updateActiveBlockFromSelection(event.currentTarget)}
