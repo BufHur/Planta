@@ -594,7 +594,7 @@ test("pegar y escribir sobre una selección: tipos adivinados y rangos de varios
   const all = replaceBlockRange(blocks, { firstId: "h", lastId: "a3", startOffset: 0, endOffset: 18 }, "");
   assert.deepEqual(all.blocks.map((x) => x.text), [""]);
   // Una letra en un encabezado se pone en mayúsculas.
-  assert.equal(replaceBlockRange(blocks, { firstId: "h", lastId: "h", startOffset: 4, endOffset: 5 }, "z").blocks[0].text, "INT. Z - DÍA");
+  assert.equal(replaceBlockRange(blocks, { firstId: "h", lastId: "h", startOffset: 5, endOffset: 6 }, "z").blocks[0].text, "INT. Z - DÍA");
   assert.equal(replaceBlockRange(blocks, { firstId: "nada", lastId: "a1", startOffset: 0, endOffset: 0 }, "x"), null);
 
   // Pegar tres párrafos de Word en medio de una acción: uno por bloque, con lo que había detrás al final.
