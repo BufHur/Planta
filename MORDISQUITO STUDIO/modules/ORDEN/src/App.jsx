@@ -23,6 +23,11 @@ import { INT_EXT, TIMES_OF_DAY, addScene, canEditScene, removeScene, sceneForm, 
 
 const store = createProjectStore();
 
+// Modo incrustado (docs/APLICACION-UNICA.md): dentro de la carcasa de MORDISQUITO STUDIO, con
+// ?proyecto=<id>&incrustada=1. La carcasa pone la marca, el título, los proyectos y el archivo;
+// ORDEN solo trabaja sobre el proyecto del almacén y guarda ahí lo suyo.
+const EMBEDDED = new URLSearchParams(globalThis.location?.search ?? "").get("incrustada") === "1";
+
 export default function App() {
   const [project, setProject] = useState(null);
   const [source, setSource] = useState(null); // "store" | "file"
@@ -94,6 +99,7 @@ export default function App() {
     }
   }
 
+  if (!project && EMBEDDED) return <div className="ms-vacio">{error ? <><h2>No se puede abrir el plan de rodaje</h2><p>{error}</p></> : <p>Cargando el plan de rodaje…</p>}</div>;
   if (!project) return <Welcome projects={projects} error={error} onPick={(item) => open(item, "store")} onFile={openFile} onPickFile={pickFile} onCreate={create} />;
   return <Planner project={project} source={source} file={file} onFile={setFile} onChange={setProject} />;
 }
@@ -219,15 +225,55 @@ function Planner({ project, source, file, onFile, onChange }) {
     setSelected({ kind: "scene", id: sceneId });
   }
 
+  // Guardado en el almacén: poco después del último cambio (medio segundo; una décima dentro de
+  // la carcasa, que puede cambiar de sección en cualquier momento), o al momento si ORDEN se va
+  // (otra sección, cerrar la pestaña, pulsar fuera del marco). Siempre se relee el almacén y se
+  // aplica solo lo de ORDEN (mergeOwnModule): otra sección o la carcasa pueden haber escrito
+  // entre medias. Los guardados van en fila para que uno no pise a otro.
+  const latest = useRef(project);
+  latest.current = project;
+  const savePending = useRef(false);
+  const saving = useRef(Promise.resolve());
+  const saveNow = useRef(null);
+  saveNow.current = () => {
+    if (!savePending.current || source !== "store") return saving.current;
+    savePending.current = false;
+    const current = latest.current;
+    saving.current = saving.current
+      .then(() => store.getProject(current.id))
+      .then((stored) => store.saveProject(mergeOwn(stored, current, baseWork.current.store)))
+      .then(() => { sharedDirty.current = false; baseWork.current.store = current.work; setSaved(clock()); })
+      .catch(() => { savePending.current = true; setSaved("error al guardar"); });
+    return saving.current;
+  };
+
   useEffect(() => {
-    if (!dirty.current || source !== "store") return;
-    const timer = setTimeout(() => {
-      const work = project.work;
-      const saving = sharedDirty.current ? store.getProject(project.id).then((stored) => store.saveProject(mergeOwn(stored, project, baseWork.current.store))) : store.saveModuleData(project.id, MODULE, plan);
-      saving.then(() => { sharedDirty.current = false; baseWork.current.store = work; setSaved(clock()); }).catch(() => setSaved("error al guardar"));
-    }, 500);
+    if (!dirty.current || source !== "store") return undefined;
+    savePending.current = true;
+    const timer = setTimeout(() => saveNow.current(), EMBEDDED ? 100 : 500);
     return () => clearTimeout(timer);
-  }, [project, plan, source]);
+  }, [project, source]);
+
+  useEffect(() => {
+    const flush = () => saveNow.current();
+    const onVisibility = () => { if (document.visibilityState === "hidden") flush(); };
+    // La carcasa puede pedir «guarda ahora» antes de cambiar de sección o de guardar el archivo,
+    // y esperar la respuesta: { type: "mordisquito:guardar" } → { type: "mordisquito:guardado" }.
+    const onMessage = (event) => {
+      if (event.source !== window.parent || event.data?.type !== "mordisquito:guardar") return;
+      saveNow.current().then(() => window.parent.postMessage({ type: "mordisquito:guardado", app: MODULE, id: event.data.id ?? null }, "*"));
+    };
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("blur", flush);
+    window.addEventListener("message", onMessage);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("blur", flush);
+      window.removeEventListener("message", onMessage);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
 
   // Guardar el archivo de proyecto (PROJECT_EXTENSION):
   // - abierto en Chrome/Edge: encima del mismo archivo, releyéndolo antes y cambiando solo lo de
@@ -239,7 +285,7 @@ function Planner({ project, source, file, onFile, onChange }) {
 
   // Aviso del navegador al cerrar o recargar con cambios que aún no están en el archivo (la
   // copia del navegador sí se guarda sola, pero lo que vale es el archivo).
-  const unsavedFile = Boolean(file && !file.readOnly && fileState === "cambios sin guardar");
+  const unsavedFile = Boolean(!EMBEDDED && file && !file.readOnly && fileState === "cambios sin guardar");
   useEffect(() => {
     if (!unsavedFile) return undefined;
     const warn = (event) => { event.preventDefault(); event.returnValue = ""; };
@@ -295,16 +341,16 @@ function Planner({ project, source, file, onFile, onChange }) {
   }[view];
 
   return (
-    <div className="app">
+    <div className={`app ${EMBEDDED ? "incrustada" : ""}`}>
       <header className="ms-cabecera">
-        <Brand />
+        {!EMBEDDED && <Brand />}
         <div className="ms-contexto">
-          <div className="ms-contexto-nombre">{project.work.title || "Sin título"}</div>
+          {!EMBEDDED && <div className="ms-contexto-nombre">{project.work.title || "Sin título"}</div>}
           <nav className="vistas">
             {VIEWS.map(([key, label]) => <button key={key} className={view === key ? "activa" : ""} onClick={() => setView(key)}>{label}</button>)}
           </nav>
           <div className="ms-estado-guardado">
-            {file ? `${file.name}${file.readOnly ? " (solo lectura)" : ""} · ${fileState || "sin cambios"}` : source === "store" ? `En este navegador · ${saved}` : `Sin guardar · ${saved}`}
+            {EMBEDDED ? `Guardado · ${saved}` : file ? `${file.name}${file.readOnly ? " (solo lectura)" : ""} · ${fileState || "sin cambios"}` : source === "store" ? `En este navegador · ${saved}` : `Sin guardar · ${saved}`}
             <button className="ms-boton-icono deshacer" onClick={undo} disabled={!history.current.past.length} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
             <button className="ms-boton-icono deshacer" onClick={redo} disabled={!history.current.future.length} title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>
           </div>
@@ -319,8 +365,10 @@ function Planner({ project, source, file, onFile, onChange }) {
           {view === "plan" && pending.length > 0 && <button className="ms-boton" onClick={() => change(proposeByLocation(project, plan))} title="Crea una jornada por cada localización con las escenas que aún no tienen jornada">Una jornada por localización</button>}
           {view === "plan" && <button className="ms-boton" onClick={addNewScene} title="Si hay una jornada seleccionada, la escena entra en ella">+ Escena</button>}
           {view === "plan" && <button className="ms-boton" onClick={addDay}>+ Jornada</button>}
-          <button className="ms-boton" onClick={saveFile} disabled={file?.readOnly}
-            title={file?.handle ? `Guarda en ${file.name} (solo cambia lo de ORDEN)` : `Guarda el proyecto en un archivo ${PROJECT_EXTENSION}`}>{file?.handle ? "Guardar" : "Guardar archivo"}</button>
+          {!EMBEDDED && (
+            <button className="ms-boton" onClick={saveFile} disabled={file?.readOnly}
+              title={file?.handle ? `Guarda en ${file.name} (solo cambia lo de ORDEN)` : `Guarda el proyecto en un archivo ${PROJECT_EXTENSION}`}>{file?.handle ? "Guardar" : "Guardar archivo"}</button>
+          )}
           {exportPdf && <button className="ms-boton-principal" onClick={exportPdf}>Exportar PDF</button>}
         </div>
       </header>

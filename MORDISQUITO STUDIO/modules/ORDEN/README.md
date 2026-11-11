@@ -9,6 +9,11 @@ producción, a partir del guion de TRAMA o desde cero.
   archivo que también se abre con doble clic).
 - `npm test`: pruebas de la lógica (`src/*.test.js`).
 - Desde el lanzador: `app.html?proyecto=prj_…` abre el proyecto común y guarda solo.
+- Dentro de la aplicación única (carcasa `launcher/`, ver docs/APLICACION-UNICA.md), con
+  `&incrustada=1`: sin marca, título, proyectos ni archivo (los pone la carcasa); guarda en el
+  almacén una décima después de cada cambio y al irse (`pagehide`, `visibilitychange`, al
+  perder el foco), siempre releyendo el almacén y aplicando solo lo de ORDEN. Si la carcasa le
+  manda `{ type: "mordisquito:guardar" }`, guarda y contesta `{ type: "mordisquito:guardado" }`.
 - Suelta: lista los proyectos del almacén, crea uno nuevo («Nuevo plan de rodaje») o abre un
   archivo de proyecto **.mordi** (también los .mordisquito y .json de antes). Ver docs/ARCHIVO-DE-PROYECTO.md:
   el archivo manda y el navegador guarda la copia de trabajo. «Guardar» escribe encima del mismo

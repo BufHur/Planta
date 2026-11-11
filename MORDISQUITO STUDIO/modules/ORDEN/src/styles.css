@@ -307,3 +307,8 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 /* Tiempo sugerido por los planos de SET: gris y en cursiva hasta que se acepta */
 .strip .cell.sugerido { color: var(--piedra); font-style: italic; font-weight: 400; }
 .sugerencia { margin: 0; color: var(--piedra); font: italic 400 14px/1.4 var(--fuente-titulos); }
+
+/* Modo incrustado en la carcasa: sin marca ni título (los pone la carcasa); vistas a la izquierda */
+.app.incrustada .ms-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: auto; min-height: 52px; padding: 8px 16px; }
+.app.incrustada .ms-contexto { justify-self: auto; display: flex; align-items: center; gap: 16px; text-align: left; }
+.app.incrustada .vistas, .app.incrustada .ms-estado-guardado { margin-top: 0; }
