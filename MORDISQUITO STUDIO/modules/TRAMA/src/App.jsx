@@ -47,7 +47,7 @@ import {
   writeProjectFile,
 } from "../../../core/shared-data/projectFile.js";
 import { mergeOwnModule } from "../../../core/shared-data/mergeModule.js";
-import { paginateBlocks } from "./screenplayFormat.js";
+import { SCREENPLAY_PAGE, layoutScreenplay } from "./screenplayFormat.js";
 import mordisquitoSlashes from "./assets/mordisquito-slashes-cutout.png";
 
 const STORAGE_KEY = "trama.screenplay.v1";
@@ -212,7 +212,7 @@ function App() {
   const characters = useMemo(() => deriveCharacters(doc.blocks), [doc.blocks]);
   const locations = useMemo(() => deriveLocations(doc.blocks), [doc.blocks]);
   const issues = useMemo(() => reviewFormat(doc.blocks), [doc.blocks]);
-  const paginatedBlocks = useMemo(() => paginateBlocks(doc.blocks), [doc.blocks]);
+  const paginatedBlocks = useMemo(() => layoutScreenplay(doc.blocks), [doc.blocks]);
   const pageCount = paginatedBlocks.length;
   const numbering = useMemo(() => sceneNumbering(doc.blocks), [doc.blocks]);
   const measures = useMemo(() => sceneMeasures(doc.blocks), [doc.blocks]);
@@ -1069,13 +1069,13 @@ function App() {
                   onClick={handleEditorClick}
                   onMouseUp={(event) => updateActiveBlockFromSelection(event.currentTarget)}
                 >
-                  {page.map((block, pageBlockIndex) => (
+                  {page.entries.map(({ block, before }) => (
                     <ScreenplayBlock
                       key={block.id}
                       block={block}
+                      before={before}
                       label={labels[block.type]}
                       active={block.id === doc.activeId}
-                      sceneBreak={pageBlockIndex > 0 && block.type === "scene-heading"}
                       suggestion={suggest?.blockId === block.id ? suggest : null}
                       onPickSuggestion={(item) => acceptSuggestion(block.id, item)}
                       setRef={(node) => {
@@ -1270,13 +1270,16 @@ function ScreenplayBlock({
   block,
   label,
   active,
-  sceneBreak,
+  before,
   suggestion,
   onPickSuggestion,
   setRef,
 }) {
   return (
-    <div className={`block-shell ${block.type} ${active ? "active" : ""} ${sceneBreak ? "scene-break" : ""}`}>
+    <div
+      className={`block-shell ${block.type} ${active ? "active" : ""}`}
+      style={{ marginTop: `${before * SCREENPLAY_PAGE.lineHeightPx}px` }}
+    >
       <span className="block-label" contentEditable={false}>
         {label}
       </span>

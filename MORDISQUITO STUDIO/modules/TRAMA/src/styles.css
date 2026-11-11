@@ -532,13 +532,10 @@ button {
 
 .block-shell {
   position: relative;
-  margin-bottom: 18px;
+  /* Los huecos entre bloques los pone la paginación (en líneas), no el CSS. */
+  margin: 0;
   --block-offset: 0px;
   outline: 1px solid transparent;
-}
-
-.block-shell.scene-break {
-  margin-top: 55px;
 }
 
 .block-shell.active {
@@ -568,7 +565,12 @@ button {
 }
 
 .screenplay-block {
-  min-height: 18px;
+  /* Una línea = 16 px y las columnas se miden en caracteres (ch): igual que en el PDF y en
+     screenplayFormat.js (COLUMNS). */
+  width: 57ch;
+  max-width: 100%;
+  min-height: 16px;
+  overflow-wrap: anywhere;
   cursor: text;
   user-select: text;
   -webkit-user-select: text;
@@ -576,7 +578,7 @@ button {
   color: var(--ink);
   font-family: var(--editor);
   font-size: 16px;
-  line-height: 1.15;
+  line-height: 16px;
 }
 
 .screenplay-block::selection,
@@ -602,14 +604,12 @@ button {
 }
 
 .character {
-  margin-top: 18px;
-  margin-bottom: 0;
   padding-left: 202px;
   --block-offset: 202px;
 }
 
 .character .screenplay-block {
-  width: 266px;
+  width: 27ch;
   text-align: left;
   text-transform: uppercase;
 }
@@ -620,17 +620,16 @@ button {
 }
 
 .dialogue .screenplay-block {
-  width: 324px;
+  width: 33ch;
 }
 
 .parenthetical {
-  margin-bottom: 2px;
   padding-left: 154px;
   --block-offset: 154px;
 }
 
 .parenthetical .screenplay-block {
-  width: 218px;
+  width: 22ch;
 }
 
 .transition {
@@ -639,7 +638,7 @@ button {
 }
 
 .transition .screenplay-block {
-  width: 122px;
+  width: 12ch;
   text-align: right;
   text-transform: uppercase;
 }

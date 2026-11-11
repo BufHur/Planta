@@ -3,7 +3,7 @@ import {
   importModuleData,
   nameKey,
 } from "../../../core/shared-data/studioProject.js";
-import { SCREENPLAY_PAGE, estimateBlockLines, paginateBlocks } from "./screenplayFormat.js";
+import { SCREENPLAY_PAGE, layoutScreenplay } from "./screenplayFormat.js";
 import {
   createBlock,
   deriveCharacters,
@@ -99,8 +99,9 @@ export function sceneNumbering(blocks) {
 
 // Extensión de cada escena en octavos de página (10 = 1 2/8) y páginas que ocupa («3-4»).
 export function sceneMeasures(blocks) {
-  const pageOf = new Map();
-  paginateBlocks(blocks).forEach((page, index) => page.forEach((block) => pageOf.set(block.id, index + 1)));
+  const slot = new Map();
+  layoutScreenplay(blocks).forEach((page, index) =>
+    page.entries.forEach((entry) => slot.set(entry.block.id, { page: index + 1, lines: entry.before + entry.lines })));
   const result = new Map();
   let current = null;
   const close = () => {
@@ -110,13 +111,14 @@ export function sceneMeasures(blocks) {
     result.set(current.id, { pageEighths: eighths, pageRange: range });
   };
   blocks.forEach((block) => {
+    const place = slot.get(block.id);
     if (block.type === "scene-heading") {
       close();
-      current = { id: block.id, lines: 0, first: pageOf.get(block.id) ?? 1, last: pageOf.get(block.id) ?? 1 };
+      current = { id: block.id, lines: 0, first: place?.page ?? 1, last: place?.page ?? 1 };
     }
     if (!current) return;
-    current.lines += estimateBlockLines(block);
-    current.last = pageOf.get(block.id) ?? current.last;
+    current.lines += place?.lines ?? 0;
+    current.last = place?.page ?? current.last;
   });
   close();
   return result;

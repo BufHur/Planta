@@ -1,30 +1,23 @@
 import { jsPDF } from "jspdf";
-import {
-  SCREENPLAY_PAGE,
-  buildPaginationUnits,
-} from "../screenplayFormat.js";
+import { SCREENPLAY_PAGE, blockTextLines, layoutScreenplay } from "../screenplayFormat.js";
 
 const PAGE = {
   width: 210,
   height: 297,
   top: 25.4,
-  bottom: 25.4,
 };
 
+// Posición horizontal (mm) de cada tipo de bloque. Los anchos salen de COLUMNS (en caracteres),
+// igual que en pantalla, así que el PDF parte las líneas por el mismo sitio.
 const FORMAT = {
-  "scene-heading": { x: 38.1, width: 146.5, gap: 8, uppercase: true },
-  action: { x: 38.1, width: 146.5, gap: 6 },
-  character: { x: 91.44, width: 70.3, gap: 2, uppercase: true },
-  dialogue: { x: 60.96, width: 85.54, gap: 6 },
-  parenthetical: { x: 78.74, width: 57.9, gap: 2 },
-  transition: { x: 139.7, width: 32.2, gap: 8, uppercase: true, align: "right" },
-  shot: { x: 38.1, width: 146.5, gap: 6, uppercase: true },
+  "scene-heading": { x: 38.1, uppercase: true },
+  action: { x: 38.1 },
+  character: { x: 91.44, uppercase: true },
+  dialogue: { x: 60.96 },
+  parenthetical: { x: 78.74 },
+  transition: { x: 139.7, width: 32.2, uppercase: true, align: "right" },
+  shot: { x: 38.1, uppercase: true },
 };
-
-function printableText(block) {
-  const options = FORMAT[block.type] || FORMAT.action;
-  return options.uppercase ? block.text.toUpperCase() : block.text;
-}
 
 export function downloadPdf(blocks, title) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -32,41 +25,32 @@ export function downloadPdf(blocks, title) {
   doc.setFontSize(12);
 
   addCoverPage(doc, title);
-  doc.addPage();
 
-  let y = PAGE.top;
-  let usedLines = 0;
-  let pageNumber = 1;
-  addPageNumber(doc, pageNumber);
+  layoutScreenplay(blocks).forEach((page, pageIndex) => {
+    doc.addPage();
+    doc.setFont("courier", "normal");
+    doc.setFontSize(12);
+    addPageNumber(doc, pageIndex + 1);
 
-  buildPaginationUnits(blocks).forEach((unit) => {
-    const startsWithScene = unit.blocks[0]?.type === "scene-heading";
-    const gapLines =
-      startsWithScene && usedLines > 0 ? SCREENPLAY_PAGE.sceneHeadingGapLines : 0;
-    const requiredLines = unit.lines + gapLines;
-
-    if (usedLines > 0 && usedLines + requiredLines > SCREENPLAY_PAGE.maxLines) {
-      doc.addPage();
-      pageNumber += 1;
-      addPageNumber(doc, pageNumber);
-      doc.setFontSize(12);
-      y = PAGE.top;
-      usedLines = 0;
-    }
-
-    if (startsWithScene && usedLines > 0) {
-      y += gapLines * 4.8;
-      usedLines += gapLines;
-    }
-
-    unit.blocks.forEach((block) => {
-      if (!block.text.trim()) return;
+    let line = 0;
+    page.entries.forEach(({ block, before }) => {
+      line += before;
       const options = FORMAT[block.type] || FORMAT.action;
-      const lines = doc.splitTextToSize(printableText(block), options.width);
-      drawBlock(doc, block, lines, options, y);
-      y += lines.length * 4.8 + options.gap;
+      const text = options.uppercase ? block.text.toUpperCase() : block.text;
+      const lines = blockTextLines({ ...block, text });
+      lines.forEach((value) => {
+        // Si un bloque enorme no cabe en la página, sigue en otra hoja en vez de salirse.
+        if (line >= SCREENPLAY_PAGE.maxLines + 3) {
+          doc.addPage();
+          addPageNumber(doc, `${pageIndex + 1}`);
+          line = 0;
+        }
+        const y = PAGE.top + line * SCREENPLAY_PAGE.lineMm;
+        if (options.align === "right") doc.text(value, options.x + options.width, y, { align: "right" });
+        else doc.text(value, options.x, y);
+        line += 1;
+      });
     });
-    usedLines += unit.lines;
   });
   doc.save(`${title || "guion"}.pdf`);
 }
@@ -86,14 +70,4 @@ function addPageNumber(doc, pageNumber) {
   doc.setFont("courier", "normal");
   doc.setFontSize(12);
   doc.text(`${pageNumber}.`, 195.58, 12.7, { align: "left" });
-}
-
-function drawBlock(doc, block, lines, options, y) {
-  const textX =
-    options.align === "center"
-      ? options.x + options.width / 2
-      : options.align === "right"
-        ? options.x + options.width
-        : options.x;
-  doc.text(lines, textX, y, { align: options.align || "left", maxWidth: options.width });
 }

@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStudioProject, importModuleData, sceneCode } from "../../../core/shared-data/studioProject.js";
 import { detectBlockType, parseSceneHeading, reviewFormat, suggestionsFor, tabType, typeForEmptyEnter } from "./screenplayRules.js";
+import { COLUMNS, layoutScreenplay, spaceBefore, wrapLines } from "./screenplayFormat.js";
 import { importScreenplay, parseFdx, parseFountain } from "./importers.js";
-import { blocksFromProject, buildStudioProjectFromTrama, formatEighths, sceneNumbering } from "./studioExport.js";
+import { blocksFromProject, buildStudioProjectFromTrama, formatEighths, sceneMeasures, sceneNumbering } from "./studioExport.js";
 
 const types = (blocks) => blocks.map((block) => block.type);
 
@@ -162,4 +163,70 @@ test("autocompletar: personajes por frecuencia, interior/exterior, localizacione
   assert.deepEqual(labels("scene-heading", "INT. COCINA - n"), ["NOCHE"]);
   assert.equal(suggestionsFor("scene-heading", "INT. COCINA - n", known)[0].text, "INT. COCINA - NOCHE");
   assert.deepEqual(labels("action", "lu"), []);
+});
+
+test("páginas: las líneas se parten por palabras como en pantalla y en el PDF", () => {
+  assert.deepEqual(wrapLines("uno dos tres", 7), ["uno dos", "tres"]);
+  assert.deepEqual(wrapLines("abcdefghij", 4), ["abcd", "efgh", "ij"]);
+  assert.deepEqual(wrapLines("a\n\nb", 10), ["a", "", "b"]);
+  assert.deepEqual(wrapLines("", 10), [""]);
+  assert.equal(wrapLines("x".repeat(57), COLUMNS.action).length, 1);
+  assert.equal(wrapLines("x".repeat(58), COLUMNS.action).length, 2);
+});
+
+test("páginas: huecos estándar entre bloques y ninguno al principio de página", () => {
+  const heading = { type: "scene-heading" }, action = { type: "action" }, character = { type: "character" };
+  const dialogue = { type: "dialogue" }, parenthetical = { type: "parenthetical" }, transition = { type: "transition" };
+  assert.equal(spaceBefore(heading, action), 2);
+  assert.equal(spaceBefore(action, heading), 1);
+  assert.equal(spaceBefore(character, dialogue), 1);
+  assert.equal(spaceBefore(parenthetical, character), 0);
+  assert.equal(spaceBefore(dialogue, parenthetical), 0);
+  assert.equal(spaceBefore(transition, dialogue), 1);
+  assert.equal(spaceBefore(heading, null), 0);
+  const [page] = layoutScreenplay([
+    { id: "1", type: "scene-heading", text: "INT. A - DÍA" },
+    { id: "2", type: "action", text: "Algo." },
+    { id: "3", type: "character", text: "LUCÍA" },
+    { id: "4", type: "dialogue", text: "Hola." },
+  ]);
+  assert.deepEqual(page.entries.map((entry) => entry.before), [0, 1, 1, 0]);
+  assert.equal(page.usedLines, 1 + (1 + 1) + (1 + 1) + (0 + 1));
+});
+
+test("páginas: 55 líneas por página, personaje y diálogo no se separan y el encabezado va con su acción", () => {
+  const blocks = [];
+  for (let i = 0; i < 12; i += 1) {
+    blocks.push({ id: `a${i}`, type: "action", text: "palabra ".repeat(30).trim() }); // 4 líneas
+    blocks.push({ id: `c${i}`, type: "character", text: "LUCÍA" });
+    blocks.push({ id: `d${i}`, type: "dialogue", text: "Hola, ¿qué tal? ".repeat(4).trim() });
+  }
+  const pages = layoutScreenplay(blocks);
+  assert.ok(pages.length > 1);
+  pages.forEach((page) => assert.ok(page.usedLines <= 55, `página con ${page.usedLines} líneas`));
+  pages.forEach((page) => {
+    const ids = page.entries.map((entry) => entry.block.id);
+    ids.forEach((id) => {
+      if (id.startsWith("c")) assert.ok(ids.includes(`d${id.slice(1)}`), "el diálogo se queda con su personaje");
+    });
+    assert.equal(page.entries[0].before, 0);
+  });
+  const heading = [
+    { id: "h", type: "scene-heading", text: "INT. A - DÍA" },
+    { id: "x", type: "action", text: "Algo." },
+  ];
+  const filler = Array.from({ length: 26 }, (_, i) => ({ id: `f${i}`, type: "action", text: "una\nde\ndos" })); // 3 líneas + 1 de hueco
+  const split = layoutScreenplay([...filler, ...heading]);
+  const pageOfHeading = split.findIndex((page) => page.entries.some((entry) => entry.block.id === "h"));
+  const pageOfAction = split.findIndex((page) => page.entries.some((entry) => entry.block.id === "x"));
+  assert.equal(pageOfHeading, pageOfAction);
+});
+
+test("octavos: una página llena son 8/8 y el rango de páginas sale de la misma cuenta", () => {
+  const blocks = [{ id: "h", type: "scene-heading", text: "INT. A - DÍA" }];
+  for (let i = 0; i < 27; i += 1) blocks.push({ id: `a${i}`, type: "action", text: "una\nde" }); // 2 líneas + 1 de hueco
+  const measures = sceneMeasures(blocks);
+  const only = measures.get("h");
+  assert.ok(only.pageEighths >= 8 && only.pageEighths <= 12, `octavos: ${only.pageEighths}`);
+  assert.match(only.pageRange, /^1(-2)?$/);
 });
