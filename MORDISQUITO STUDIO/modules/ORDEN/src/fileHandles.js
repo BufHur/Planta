@@ -49,6 +49,9 @@ export const rememberedHandle = (projectId) => run("readonly", (store) => store.
 
 export const rememberHandle = (projectId, handle) => run("readwrite", (store) => store.put(handle, projectId)).catch(() => {});
 
+// Olvida el enlace de un proyecto (p. ej. si el archivo se movió o se borró).
+export const forgetHandle = (projectId) => run("readwrite", (store) => store.delete(projectId)).catch(() => {});
+
 // Permiso para escribir en un archivo recordado. Hay que llamarlo desde un clic: el navegador
 // pregunta la primera vez tras recargar.
 export async function canWrite(handle) {

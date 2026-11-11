@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createStudioProject, normalizeStudioProject, setModuleData } from "../../../core/shared-data/studioProject.js";
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
 import { PROJECT_EXTENSION, PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError, inspectTarget, projectFileName, readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
-import { canWrite, rememberHandle, rememberedHandle } from "./fileHandles.js";
+import { contentSignature } from "../../../core/shared-data/fileMerge.js";
+import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
   numberedCast, parseEighths, shortIntExt, allDayWarnings, sortDayScenes, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
@@ -59,7 +60,7 @@ export default function App() {
       history.replaceState(null, "", url);
       // Recordar el archivo del proyecto tras recargar (B7): «Guardar» vuelve a escribir en él,
       // leyéndolo antes. Dentro de la carcasa no: el archivo es suyo.
-      if (!EMBEDDED) rememberedHandle(found.id).then((handle) => handle && setFile((current) => current ?? { handle, name: handle.name, readOnly: false }));
+      if (!EMBEDDED) relinkFile(found.id);
     }
   }
 
@@ -67,6 +68,27 @@ export default function App() {
   // manda y el almacén del navegador es la copia de trabajo. `handle` (Chrome/Edge) permite
   // guardar luego encima del mismo archivo.
   const [file, setFile] = useState(null); // { handle, name, readOnly }
+
+  // Tras recargar: recuperar el archivo recordado y comparar su contenido con la copia del
+  // navegador (X11). Sin permiso de lectura todavía, se enlaza «sin comprobar»; si el archivo ya
+  // no está donde estaba, se olvida el enlace (X10).
+  async function relinkFile(projectId) {
+    const handle = await rememberedHandle(projectId);
+    if (!handle) return;
+    let sig = null;
+    let readOnly = false;
+    try {
+      const { project: onDisk, readOnly: newer } = readProjectFile(await (await handle.getFile()).text());
+      sig = contentSignature(onDisk);
+      readOnly = newer;
+    } catch (reason) {
+      if (reason?.name === "NotFoundError") {
+        forgetHandle(projectId);
+        return;
+      }
+    }
+    setFile((current) => current ?? { handle, name: handle.name, readOnly, sig });
+  }
 
   async function openFile(picked, handle = null) {
     try {
@@ -76,7 +98,7 @@ export default function App() {
       // enlazado: al guardar se fusiona con él (B7), así que no se pierde nada de ninguno.
       const local = await store.getProject(read.id).catch(() => null);
       if (browserCopyIsNewer(local, read) && !window.confirm(newerCopyQuestion(local))) {
-        setFile({ handle, name: picked.name, readOnly });
+        setFile({ handle, name: picked.name, readOnly, sig: contentSignature(read) });
         open(local, "store");
         return;
       }
@@ -87,7 +109,7 @@ export default function App() {
       } catch {
         // Sin almacén (p. ej. navegador sin IndexedDB): se trabaja solo con el archivo.
       }
-      setFile({ handle, name: picked.name, readOnly });
+      setFile({ handle, name: picked.name, readOnly, sig: contentSignature(read) });
       open(read, from);
     } catch (reason) {
       setError(reason instanceof ProjectFileError ? reason.message : "El archivo no es un proyecto de MORDISQUITO STUDIO válido.");
@@ -163,7 +185,7 @@ function Planner({ project, source, file, onFile, onChange }) {
   const [breakdownSceneId, setBreakdownSceneId] = useState(null);
   const [selected, setSelected] = useState(null); // { kind: "scene" | "day", id }
   const [callDayId, setCallDayId] = useState(null);
-  const [saved, setSaved] = useState(clock());
+  const [saved, setSaved] = useState(""); // hora del último guardado en el almacén; vacío hasta que se guarda
   const dirty = useRef(false);
   const sharedDirty = useRef(false);
   // La obra (work) tal como estaba al abrir o al guardar por última vez, una para el almacén y
@@ -297,13 +319,20 @@ function Planner({ project, source, file, onFile, onChange }) {
   // - abierto en Chrome/Edge: encima del mismo archivo, releyéndolo antes y cambiando solo lo de
   //   ORDEN (así no se pisa lo que otra app haya guardado entretanto);
   // - si no, Chrome/Edge preguntan dónde guardarlo; Safari/Firefox descargan una copia.
-  const [fileState, setFileState] = useState(file ? "sin cambios" : "");
-  const fileChanges = useRef(0);
-  useEffect(() => { if (fileChanges.current++ && file) setFileState("cambios sin guardar"); }, [project]);
+  // El estado del archivo se calcula comparando el contenido (X11): «cambios sin guardar» si la
+  // copia de trabajo es distinta de lo que hay en el archivo, también tras recargar. Si no se pudo
+  // leer el archivo (sin permiso aún), se dice que no está comprobado. `fileNote` es un aviso
+  // puntual (un error, una descarga) que desaparece con el siguiente cambio.
+  const [fileNote, setFileNote] = useState("");
+  const currentSig = useMemo(() => (file ? contentSignature(project) : null), [file, project]);
+  const unsaved = Boolean(file && file.sig && file.sig !== currentSig);
+  const unchecked = Boolean(file && !file.sig);
+  const firstRender = useRef(true);
+  useEffect(() => { if (firstRender.current) { firstRender.current = false; return; } setFileNote(""); }, [project]);
 
   // Aviso del navegador al cerrar o recargar con cambios que aún no están en el archivo (la
   // copia del navegador sí se guarda sola, pero lo que vale es el archivo).
-  const unsavedFile = Boolean(!EMBEDDED && file && !file.readOnly && fileState === "cambios sin guardar");
+  const unsavedFile = Boolean(!EMBEDDED && file && !file.readOnly && unsaved);
   useEffect(() => {
     if (!unsavedFile) return undefined;
     const warn = (event) => { event.preventDefault(); event.returnValue = ""; };
@@ -316,7 +345,7 @@ function Planner({ project, source, file, onFile, onChange }) {
   async function saveFile(asNew = false) {
     if (EMBEDDED) return;
     if (file?.readOnly) {
-      setFileState("solo lectura: se guardó con una versión más nueva");
+      setFileNote("Solo lectura: el archivo se guardó con una versión más nueva.");
       return;
     }
     try {
@@ -327,7 +356,7 @@ function Planner({ project, source, file, onFile, onChange }) {
         link.download = projectFileName(project);
         link.click();
         URL.revokeObjectURL(link.href);
-        setFileState(`archivo descargado ${clock()}`);
+        setFileNote(`Archivo descargado ${clock()}`);
         return;
       }
       // Regla al escribir en un archivo (B7, docs/ARCHIVO-DE-PROYECTO.md): leer siempre lo que
@@ -335,7 +364,7 @@ function Planner({ project, source, file, onFile, onChange }) {
       // copia sea vieja); otro proyecto → preguntar; archivo nuevo o vacío → la copia tal cual.
       let handle = asNew ? null : file?.handle ?? null;
       if (handle && !(await canWrite(handle))) {
-        setFileState("sin permiso para escribir en el archivo");
+        setFileNote("Sin permiso para escribir en el archivo.");
         return;
       }
       if (!handle) handle = await window.showSaveFilePicker({ suggestedName: projectFileName(project), types: PROJECT_FILE_TYPES });
@@ -343,7 +372,7 @@ function Planner({ project, source, file, onFile, onChange }) {
       const action = writePlan(target);
       if (action === "readOnly") throw new ProjectFileError("El archivo se guardó con una versión más nueva: actualiza la app para guardar en él.");
       if (action === "ask" && !window.confirm(otherProjectQuestion(target, project))) {
-        setFileState("no se ha guardado");
+        setFileNote("No se ha guardado.");
         return;
       }
       const text = action === "merge"
@@ -352,13 +381,20 @@ function Planner({ project, source, file, onFile, onChange }) {
       await writeHandle(handle, text);
       baseWork.current.file = project.work;
       rememberHandle(project.id, handle);
-      if (handle !== file?.handle) onFile({ handle, name: handle.name, readOnly: false });
-      if (asNew) setFileState(`guardado como ${handle.name} ${clock()}`);
-      if (!asNew) setFileState(`archivo guardado ${clock()}`);
+      // Tras guardar, el archivo contiene esta copia: de ahí en adelante «cambios» es lo que se cambie después.
+      onFile({ handle, name: handle.name, readOnly: false, sig: contentSignature(project), savedAt: clock() });
+      if (asNew) setFileNote(`Guardado como ${handle.name} ${clock()}`);
       if (source !== "store") setSaved(clock());
     } catch (reason) {
       if (reason?.name === "AbortError") return;
-      setFileState(reason instanceof ProjectFileError ? reason.message : "no se pudo guardar el archivo");
+      // X10: el archivo recordado se movió o se borró → olvidar el enlace y explicarlo.
+      if (reason?.name === "NotFoundError") {
+        forgetHandle(project.id);
+        onFile(null);
+        setFileNote("El archivo ya no está donde estaba. Usa «Guardar como…».");
+        return;
+      }
+      setFileNote(reason instanceof ProjectFileError ? reason.message : "No se pudo guardar el archivo.");
     }
   }
 
@@ -388,7 +424,7 @@ function Planner({ project, source, file, onFile, onChange }) {
             {VIEWS.map(([key, label]) => <button key={key} className={view === key ? "activa" : ""} onClick={() => setView(key)}>{label}</button>)}
           </nav>
           <div className="ms-estado-guardado">
-            {EMBEDDED ? `Guardado · ${saved}` : file ? `${file.name}${file.readOnly ? " (solo lectura)" : ""} · ${fileState || "sin cambios"}` : source === "store" ? `En este navegador · ${saved}` : `Sin guardar · ${saved}`}
+            {EMBEDDED ? (saved ? `Guardado · ${saved}` : "Sin cambios") : file ? `${file.name}${file.readOnly ? " (solo lectura)" : ""} · ${fileNote || (unsaved ? "cambios sin guardar" : unchecked ? "sin comprobar con el archivo" : file.savedAt ? `guardado ${file.savedAt}` : "sin cambios")}` : source === "store" ? `En este navegador · ${saved || "sin cambios"}${fileNote ? ` · ${fileNote}` : ""}` : `Sin guardar${saved ? ` · ${saved}` : ""}${fileNote ? ` · ${fileNote}` : ""}`}
             <button className="ms-boton-icono deshacer" onClick={undo} disabled={!history.current.past.length} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
             <button className="ms-boton-icono deshacer" onClick={redo} disabled={!history.current.future.length} title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>
           </div>
