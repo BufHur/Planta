@@ -87,6 +87,7 @@ import { isCurvedTrajectory, nextPositionPoint, positionChain } from "./position
 import { axesReport, charactersInFrame, framingLabel, normalizeActionAxes } from "./framing";
 import { axisLabelPoints } from "./axisLabels";
 import { PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError } from "../../../core/shared-data/projectFile.js";
+import { PLACED_TYPES, freeSpot } from "./placement";
 import { mergeIntoStore, newProjectText, openProjectText, openStudioProject, projectFilenameFor, writePlan } from "./mordiFile";
 import { createProjectStore, projectIdFromUrl } from "../../../core/shared-data/projectStore.js";
 
@@ -929,7 +930,7 @@ function CompactInspectorRail({ object, onExpandSection }) {
   );
 }
 
-function Library({ onAdd, onCreateAxis, onImportImage, tool, onTool, activePanel, onPanel }) {
+function Library({ onAdd, onCreateAxis, onImportImage, tool, onTool, activePanel, onPanel, scriptCharacters = [], onAddNamedPerson }) {
   const [query, setQuery] = useState("");
   const [openFamilies, setOpenFamilies] = useState({ cameras: true, lights: false, architecture: false, windows: false, walls: false, doors: false, props: false, people: false, drawing: false, shapes: false });
   const beginDrag = (event, type) => {
@@ -1023,6 +1024,14 @@ function Library({ onAdd, onCreateAxis, onImportImage, tool, onTool, activePanel
             {(matches("Personajes") || matches("Personaje") || matches("Eje de acción")) && (
               <Family id="people" icon={<PersonPlanIcon size={19} />} title="Personajes" summary="Personas, figuración y eje" labels={["Personajes", "Personaje", "Eje de acción"]}>
                 {matches("Personaje") && <button draggable onDragStart={(event) => beginDrag(event, "person")} onClick={() => onAdd("person")}><span>Personaje</span><b>+</b></button>}
+                {matches("Personaje") && scriptCharacters.length > 0 && (
+                  <>
+                    <small className="property-hint">Del guion de esta escena</small>
+                    {scriptCharacters.map((name) => (
+                      <button key={name} title={`Añadir a ${name} a la planta`} onClick={() => onAddNamedPerson(name)}><span>{name}</span><b>+</b></button>
+                    ))}
+                  </>
+                )}
                 {(matches("Eje de acción") || matches("Personajes")) && <button title="Entre los dos personajes seleccionados o los dos primeros" onClick={onCreateAxis}><span>Eje de acción (180°)</span><b>↔</b></button>}
               </Family>
             )}
@@ -2843,15 +2852,38 @@ export default function App() {
     });
   }, [changeProject, currentTime, selectedKeyframe, timelineOpen]);
 
+  // Personajes del guion de la escena que aún no están en la planta (M6): se ofrecen al añadir
+  // un personaje, para no inventar «Personaje 1» y que el nombre llegue ya escrito igual.
+  const sceneCharacterNames = useMemo(() => {
+    const workspace = project.workspace;
+    const studio = workspace?.studio;
+    const plan = workspace?.plans?.find((item) => item.id === workspace.activePlanId);
+    const scene = studio?.scenes?.find((item) => item.id === plan?.sceneId);
+    if (!scene) return [];
+    const onPlan = new Set(objects.filter((object) => object.type === "person").map((object) => String(object.name ?? "").trim().toLocaleLowerCase("es-ES")));
+    return (scene.characterIds ?? [])
+      .map((id) => studio.characters.find((character) => character.id === id))
+      .filter((character) => character && character.status !== "missing")
+      .map((character) => character.name)
+      .filter((name) => !onPlan.has(String(name).trim().toLocaleLowerCase("es-ES")));
+  }, [project.workspace, objects]);
+  const selectedIdRef = useRef(null);
+  selectedIdRef.current = selectedId;
   const addObject = useCallback((type, position, overrides = {}, options = {}) => {
     const { keepToolActive = false, select = !keepToolActive } = options;
     changeProject((current) => {
       const name = nextAutomaticName(current.objects, type, type === "prop" ? overrides.propKind : type === "shape" ? overrides.shapeKind : type === "light" ? overrides.lightType : undefined);
       const identityOverrides = type === "person" && !overrides.color ? { color: nextPersonColor(current.objects) } : {};
-      const initialPoint = {
+      let initialPoint = {
         x: position?.x ?? current.viewport.centerX,
         y: position?.y ?? current.viewport.centerY,
       };
+      // Desde la biblioteca (sin arrastrar) un objeto nuevo no tapa a los que ya hay: cae cerca
+      // del último seleccionado, o del centro de la vista, en el primer sitio libre.
+      if (!position && PLACED_TYPES.has(type)) {
+        const anchorObject = current.objects.find((item) => item.id === selectedIdRef.current && Number.isFinite(item.x) && Number.isFinite(item.y));
+        initialPoint = freeSpot(current.objects, anchorObject ? { x: anchorObject.x, y: anchorObject.y } : initialPoint);
+      }
       const openingPlacement = ["door", "window"].includes(type) ? doorPlacementOnWall(current.objects, initialPoint) : null;
       const object = createObject(type, name, openingPlacement ? {
         x: openingPlacement.x,
@@ -2874,6 +2906,8 @@ export default function App() {
       return { ...current, objects: [...current.objects, object] };
     });
   }, [changeProject]);
+
+  const addNamedPerson = useCallback((name) => addObject("person", undefined, { name, label: name }), [addObject]);
 
   const createImageFromFile = useCallback(async (file, targetId = null, position = null) => {
     if (!isImportableImageFile(file)) {
@@ -4224,7 +4258,7 @@ export default function App() {
               onExport={exportScenesPdf}
             />
           ) : leftPanel === "library" ? (
-            <Library onAdd={addObject} onCreateAxis={createActionAxis} onImportImage={() => requestImageImport()} tool={tool} onTool={setTool} activePanel={leftPanel} onPanel={setLeftPanel} />
+            <Library scriptCharacters={sceneCharacterNames} onAddNamedPerson={addNamedPerson} onAdd={addObject} onCreateAxis={createActionAxis} onImportImage={() => requestImageImport()} tool={tool} onTool={setTool} activePanel={leftPanel} onPanel={setLeftPanel} />
           ) : (
             <LayersPanel
               objects={objects}
