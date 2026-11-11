@@ -223,7 +223,11 @@ export function importModuleData(project, module, incoming = {}) {
     const owner = OWNERSHIP[kind] === module;
     const list = [...next[kind]];
     const seen = new Set();
-    items.forEach((raw) => {
+    // Primero los datos que ya traen su `id` (o su ref conocido): reclaman su identidad antes de que
+    // otro dato nuevo, sin id, la adopte por número o nombre (insertar una escena en medio de un
+    // proyecto que empezó en otra app).
+    const claimed = (raw) => Boolean(raw.id) || (raw.ref && next[kind].some((entity) => entity.origin?.module === module && entity.origin.ref === String(raw.ref)));
+    [...items.filter(claimed), ...items.filter((raw) => !claimed(raw))].forEach((raw) => {
       const resolved = { ...raw };
       Object.entries(LINKS[kind] ?? {}).forEach(([refKey, [field, target]]) => {
         if (!(refKey in raw)) return;

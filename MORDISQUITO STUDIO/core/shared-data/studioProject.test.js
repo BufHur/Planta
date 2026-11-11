@@ -212,3 +212,24 @@ test("B5: insertar una escena en el guion no pasa las identidades a la escena de
   assert.ok(!Object.values(before).includes(after["blk-PASILLO"]));
   assert.equal(next.scenes.filter((scene) => scene.status === "active").length, 4);
 });
+
+test("B5 (SET → TRAMA): insertar una escena entre dos escenas de SET no le quita la identidad a la segunda", () => {
+  const { project } = importModuleData(createStudioProject(), "SET", {
+    sequences: [{ ref: "q1", number: "1" }, { ref: "q2", number: "2" }],
+    scenes: [{ ref: "s1", sequenceRef: "q1", letter: "A" }, { ref: "s2", sequenceRef: "q2", letter: "A" }],
+  });
+  const [first, second] = project.scenes.map((scene) => scene.id);
+  const { project: next } = importModuleData(project, "TRAMA", {
+    sequences: [{ ref: "a", number: "1" }, { ref: "n", number: "2" }, { ref: "b", number: "3" }],
+    scenes: [
+      { ref: "blk-1", id: first, sequenceRef: "a", letter: "A" },
+      { ref: "blk-new", sequenceRef: "n", letter: "A" },
+      { ref: "blk-2", id: second, sequenceRef: "b", letter: "A" },
+    ],
+  });
+  const active = next.scenes.filter((scene) => scene.status === "active");
+  assert.equal(active.length, 3);
+  assert.equal(active.find((scene) => scene.origin.ref === "blk-1").id, first);
+  assert.equal(active.find((scene) => scene.origin.ref === "blk-2").id, second);
+  assert.ok(![first, second].includes(active.find((scene) => scene.origin.ref === "blk-new").id));
+});
