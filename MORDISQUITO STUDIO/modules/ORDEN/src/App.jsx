@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createStudioProject, normalizeStudioProject, setModuleData } from "../../../core/shared-data/studioProject.js";
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
-import { PROJECT_EXTENSION, PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError, projectFileName, readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
+import { PROJECT_EXTENSION, PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError, inspectTarget, projectFileName, readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
+import { canWrite, rememberHandle, rememberedHandle } from "./fileHandles.js";
 import {
   MODULE, castCalendar, createDay, dayLocations, dayPages, emptyPlan, formatEighths, moveDay, moveScene, normalizePlan,
   numberedCast, parseEighths, shortIntExt, allDayWarnings, sortDayScenes, BREAK_KINDS, ITEM_KINDS, addBanner, budgetText, locationKind, sheetNumber, daySchedule, dayBudget, dayEnd, dayHoursOf, itemMinutes, itemPages, itemPart, moveItem, sceneParts, splitItem, updateItem, addBreak, autoDates, breakDates, dayMinutes, dayWarnings, formatDuration, parseDuration, removeBreak, sceneMinutes, sceneWarnings, setSceneMinutes, updateSchedule, proposeByLocation, removeDay, sceneInfo, stripTone, unscheduledIds, updateDay,
@@ -56,6 +57,9 @@ export default function App() {
       const url = new URL(location.href);
       url.searchParams.set(PROJECT_PARAM, found.id);
       history.replaceState(null, "", url);
+      // Recordar el archivo del proyecto tras recargar (B7): «Guardar» vuelve a escribir en él,
+      // leyéndolo antes. Dentro de la carcasa no: el archivo es suyo.
+      if (!EMBEDDED) rememberedHandle(found.id).then((handle) => handle && setFile((current) => current ?? { handle, name: handle.name, readOnly: false }));
     }
   }
 
@@ -96,6 +100,8 @@ export default function App() {
     try {
       const [handle] = await window.showOpenFilePicker({ types: PROJECT_FILE_TYPES, multiple: false });
       await openFile(await handle.getFile(), handle);
+      const { project: opened } = readProjectFile(await (await handle.getFile()).text());
+      rememberHandle(opened.id, handle);
     } catch (reason) {
       if (reason?.name !== "AbortError") setError("No se pudo abrir el archivo.");
     }
@@ -309,23 +315,39 @@ function Planner({ project, source, file, onFile, onChange }) {
       return;
     }
     try {
-      if (file?.handle) {
-        const { project: onDisk, readOnly } = readProjectFile(await (await file.handle.getFile()).text());
-        if (readOnly) throw new ProjectFileError("El archivo se guardó con una versión más nueva.");
-        await writeHandle(file.handle, writeProjectFile(mergeOwn(onDisk, project, baseWork.current.file), { app: MODULE }));
-        baseWork.current.file = project.work;
-      } else if (window.showSaveFilePicker) {
-        const handle = await window.showSaveFilePicker({ suggestedName: projectFileName(project), types: PROJECT_FILE_TYPES });
-        await writeHandle(handle, writeProjectFile(project, { app: MODULE }));
-        onFile({ handle, name: handle.name, readOnly: false });
-        baseWork.current.file = project.work;
-      } else {
+      // Safari y Firefox: solo se puede descargar una copia nueva; no sobrescribe nada.
+      if (!file?.handle && !window.showSaveFilePicker) {
         const link = document.createElement("a");
         link.href = URL.createObjectURL(new Blob([writeProjectFile(project, { app: MODULE })], { type: PROJECT_MIME }));
         link.download = projectFileName(project);
         link.click();
         URL.revokeObjectURL(link.href);
+        setFileState(`archivo descargado ${clock()}`);
+        return;
       }
+      // Regla al escribir en un archivo (B7, docs/ARCHIVO-DE-PROYECTO.md): leer siempre lo que
+      // hay antes de escribir. Mismo proyecto → fusionar (solo cambia lo de ORDEN, aunque esta
+      // copia sea vieja); otro proyecto → preguntar; archivo nuevo o vacío → la copia tal cual.
+      let handle = file?.handle ?? null;
+      if (handle && !(await canWrite(handle))) {
+        setFileState("sin permiso para escribir en el archivo");
+        return;
+      }
+      if (!handle) handle = await window.showSaveFilePicker({ suggestedName: projectFileName(project), types: PROJECT_FILE_TYPES });
+      const target = inspectTarget(await (await handle.getFile()).text(), project.id);
+      const action = writePlan(target);
+      if (action === "readOnly") throw new ProjectFileError("El archivo se guardó con una versión más nueva: actualiza la app para guardar en él.");
+      if (action === "ask" && !window.confirm(otherProjectQuestion(target, project))) {
+        setFileState("no se ha guardado");
+        return;
+      }
+      const text = action === "merge"
+        ? writeProjectFile(mergeOwn(target.project, project, baseWork.current.file), { app: MODULE })
+        : writeProjectFile(project, { app: MODULE });
+      await writeHandle(handle, text);
+      baseWork.current.file = project.work;
+      rememberHandle(project.id, handle);
+      if (handle !== file?.handle) onFile({ handle, name: handle.name, readOnly: false });
       setFileState(`archivo guardado ${clock()}`);
       if (source !== "store") setSaved(clock());
     } catch (reason) {
