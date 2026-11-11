@@ -33,12 +33,12 @@ export const STARTER_BLOCKS = [
   {
     id: "b-1",
     type: "scene-heading",
-    text: "INT. CASA VACIA - NOCHE",
+    text: "INT. CASA VACÍA - NOCHE",
   },
   {
     id: "b-2",
     type: "action",
-    text: "Una habitacion en silencio. La lluvia golpea la ventana con una cadencia irregular.",
+    text: "Una habitación en silencio. La lluvia golpea la ventana con una cadencia irregular.",
   },
   {
     id: "b-3",
@@ -48,7 +48,7 @@ export const STARTER_BLOCKS = [
   {
     id: "b-4",
     type: "dialogue",
-    text: "No deberiamos haber vuelto.",
+    text: "No deberíamos haber vuelto.",
   },
   {
     id: "b-5",

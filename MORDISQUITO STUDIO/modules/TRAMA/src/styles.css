@@ -874,7 +874,24 @@ button {
 }
 
 .visually-hidden { position: fixed; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
-.file-message { max-width: 360px; margin-top: 4px; color: var(--mordisco); font-size: 11.5px; text-align: center; }
+/* Aviso flotante bajo la cabecera: no empuja ni tapa los botones. Se cierra con un clic o solo. */
+.topbar { position: relative; z-index: 8; }
+.file-message {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, 90vw);
+  margin-top: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  background: var(--papel-claro);
+  box-shadow: 0 6px 18px rgba(17, 17, 17, 0.12);
+  color: var(--mordisco);
+  font-size: 12px;
+  text-align: center;
+  cursor: pointer;
+}
 .scene-meta-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
 .scene-meta-fields label { display: grid; gap: 4px; }
 .scene-meta-fields span { color: var(--piedra); font-size: var(--texto-xs); font-weight: 600; letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; }

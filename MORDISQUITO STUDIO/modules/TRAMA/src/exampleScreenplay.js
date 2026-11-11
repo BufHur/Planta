@@ -1,0 +1,53 @@
+// Guion de ejemplo que se abre en un clic: «La cena», la misma historia que el ejemplo de SET
+// (Lucía y Toni cenan en un salón). Tres escenas cortas, a propósito, para enseñar de un vistazo
+// lo que TRAMA hace: encabezados con INT./EXT. y momento del día, acción, diálogos con acotación,
+// voz en off, transiciones, una localización que se repite (el salón) y secuencias numeradas.
+import { createBlock } from "./screenplayRules.js";
+
+export const EXAMPLE_TITLE = "LA CENA";
+
+export function createExampleScreenplay() {
+  const heading = (text, sequence, storyDay) => ({ ...createBlock("scene-heading", text), sequence, letter: "A", storyDay });
+  const action = (text) => createBlock("action", text);
+  const character = (text) => createBlock("character", text);
+  const dialogue = (text) => createBlock("dialogue", text);
+  const parenthetical = (text) => createBlock("parenthetical", text);
+  const transition = (text) => createBlock("transition", text);
+
+  const blocks = [
+    heading("INT. SALÓN - NOCHE", "1", "1"),
+    action("Un salón pequeño. Una mesa para dos y una vela casi gastada. La ventana, entreabierta, deja entrar el ruido de la calle."),
+    action("LUCÍA (30) cena despacio. TONI (32) no ha tocado su plato."),
+    character("LUCÍA"),
+    parenthetical("(sin mirarlo)"),
+    dialogue("¿Vas a decírselo?"),
+    action("Toni aparta la mirada. Juega con el tenedor."),
+    character("LUCÍA"),
+    dialogue("Mañana viene. Tienes hasta entonces."),
+    character("TONI"),
+    dialogue("No es tan fácil."),
+    action("Lucía deja los cubiertos. Se levanta y camina hacia la ventana."),
+    character("LUCÍA"),
+    parenthetical("(de espaldas)"),
+    dialogue("Nunca lo es."),
+    transition("CORTE A:"),
+
+    heading("INT./EXT. COCHE DE TONI - NOCHE", "2", "1"),
+    action("Toni conduce bajo la lluvia. En el retrovisor, la ventana del salón sigue encendida."),
+    action("Suena el móvil. En la pantalla: MAMÁ. Toni duda y contesta."),
+    character("MADRE (V.O.)"),
+    dialogue("¿Ya se lo has dicho?"),
+    character("TONI"),
+    dialogue("Mañana, mamá."),
+    action("Cuelga. Los limpiaparabrisas van y vienen."),
+    transition("CORTE A:"),
+
+    heading("INT. SALÓN - AMANECER", "3", "2"),
+    action("La vela, apagada. Dos platos sin recoger. Lucía duerme en el sofá, vestida. Alguien llama a la puerta."),
+    character("LUCÍA"),
+    parenthetical("(a sí misma)"),
+    dialogue("Ya está aquí."),
+    transition("CORTE A NEGRO:"),
+  ];
+  return { title: EXAMPLE_TITLE, author: "", blocks };
+}

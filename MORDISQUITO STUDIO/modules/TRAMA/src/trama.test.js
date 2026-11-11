@@ -254,3 +254,20 @@ test("autor: Fountain (Author), Final Draft (portada) y work.writer del proyecto
   // Un autor vacío no borra el que el proyecto ya tenía.
   assert.equal(buildStudioProjectFromTrama(blocks, "La cena", project, "").work.writer, "Ana Prueba");
 });
+
+test("el guion de ejemplo está limpio y llega al proyecto con sus tres escenas", async () => {
+  const { createExampleScreenplay } = await import("./exampleScreenplay.js");
+  const { deriveCharacters, deriveScenes } = await import("./screenplayRules.js");
+  const example = createExampleScreenplay();
+  assert.deepEqual(reviewFormat(example.blocks), []);
+  assert.equal(deriveScenes(example.blocks).length, 3);
+  assert.deepEqual(deriveCharacters(example.blocks).map((c) => c.name), ["LUCÍA", "MADRE", "TONI"]);
+  assert.deepEqual([...sceneNumbering(example.blocks).values()].map((n) => n.code), ["1A", "2A", "3A"]);
+  assert.equal(layoutScreenplay(example.blocks).length, 2); // una página y un poco más
+  const project = buildStudioProjectFromTrama(example.blocks, example.title);
+  assert.equal(project.scenes.length, 3);
+  assert.equal(project.scenes[1].intExt, "INT./EXT.");
+  assert.equal(project.locations.filter((l) => l.status === "active").length, 2); // salón y coche
+  assert.equal(project.scenes[2].storyDay, "2");
+  assert.deepEqual(project.scenes.map((scene) => scene.pageEighths), [4, 3, 2]);
+});

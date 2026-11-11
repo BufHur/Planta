@@ -7,6 +7,7 @@ import {
   FileDown,
   FileText,
   FolderOpen,
+  BookOpen,
   Eye,
   EyeOff,
   Languages,
@@ -40,6 +41,7 @@ import {
   sceneNumbering,
 } from "./studioExport.js";
 import { importScreenplay } from "./importers.js";
+import { createExampleScreenplay } from "./exampleScreenplay.js";
 import {
   PROJECT_FILE_TYPES,
   projectFileName,
@@ -114,7 +116,7 @@ function loadInitialDocument() {
     // Local storage may be unavailable in private contexts.
   }
   return {
-    title: "LA CASA VACIA",
+    title: "LA CASA VACÍA",
     author: "",
     language: "es",
     activeId: "b-1",
@@ -235,6 +237,13 @@ function App() {
     const payload = { ...doc, savedAt };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }, [doc.blocks, doc.title, doc.author, doc.language, doc.activeId]);
+
+  // Los avisos se van solos a los 9 s (un clic también los cierra).
+  useEffect(() => {
+    if (!fileMessage) return undefined;
+    const timer = window.setTimeout(() => setFileMessage(""), 9000);
+    return () => window.clearTimeout(timer);
+  }, [fileMessage]);
 
   useEffect(() => {
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(panelWidths));
@@ -709,6 +718,16 @@ function App() {
     setDoc({ title, author, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
   }
 
+  // El ejemplo se abre como un guion más, sin proyecto: se guarda donde y como quieras.
+  function openExample() {
+    if (!confirmReplace()) return;
+    const example = createExampleScreenplay();
+    replaceDocument(example.title, example.blocks, example.author);
+    fileHandleRef.current = null;
+    setLink(null);
+    setFileMessage("Ejemplo abierto: «La cena». Escribe encima o pulsa + para empezar el tuyo.");
+  }
+
   async function openFile() {
     if (!confirmReplace()) return;
     if (!window.showOpenFilePicker) {
@@ -856,7 +875,11 @@ function App() {
               ? `${link.fileName}${link.readOnly ? " · solo lectura" : link.savedAt ? ` · guardado ${link.savedAt}` : " · sin guardar"}`
               : `En este navegador · ${doc.savedAt || "--:--"}`}
           </div>
-          {fileMessage && <div className="file-message" role="status">{fileMessage}</div>}
+          {fileMessage && (
+            <div className="file-message" role="status" title="Clic para cerrar" onClick={() => setFileMessage("")}>
+              {fileMessage}
+            </div>
+          )}
         </div>
 
         <div className="top-actions">
@@ -877,6 +900,10 @@ function App() {
               if (file) loadFile(file);
             }}
           />
+          <button className="quiet-button" title="Abrir un guion de ejemplo" onClick={openExample}>
+            <BookOpen size={16} />
+            Ejemplo
+          </button>
           <button
             className={showBlockGuides ? "quiet-button active" : "quiet-button"}
             title="Mostrar u ocultar etiquetas de bloque"
