@@ -12,6 +12,7 @@ import { exportCastCalendarPdf } from "./castCalendarPdf.js";
 import { ScheduleTable } from "./horizontal.jsx";
 import { extrasCount } from "./desglose.js";
 import { HoursPicker } from "./widgets.jsx";
+import { browserCopyIsNewer, newerCopyQuestion, otherProjectQuestion, writePlan } from "./fileOpen.js";
 import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView } from "./callsheet.jsx";
 import { ProductionView } from "./production.jsx";
@@ -66,6 +67,15 @@ export default function App() {
   async function openFile(picked, handle = null) {
     try {
       const { project: read, readOnly } = readProjectFile(await picked.text());
+      // B8: si este navegador tiene el mismo proyecto con cambios posteriores al archivo, se
+      // pregunta. Si no se quiere sustituir, se abre la copia del navegador y el archivo queda
+      // enlazado: al guardar se fusiona con él (B7), así que no se pierde nada de ninguno.
+      const local = await store.getProject(read.id).catch(() => null);
+      if (browserCopyIsNewer(local, read) && !window.confirm(newerCopyQuestion(local))) {
+        setFile({ handle, name: picked.name, readOnly });
+        open(local, "store");
+        return;
+      }
       let from = "file";
       try {
         await store.saveProject(read);
