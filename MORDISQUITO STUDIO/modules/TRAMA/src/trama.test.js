@@ -660,3 +660,34 @@ test("B5: insertar una escena en medio del guion no cambia el id de las demás",
   assert.ok(byHeading["INT. PARQUE - DÍA"] && !setIds.includes(byHeading["INT. PARQUE - DÍA"]));
   assert.equal(saved.scenes.filter((s) => s.status !== "missing").length, 3);
 });
+
+test("B10: importar un guion dentro de un proyecto conserva las escenas con el mismo encabezado", async () => {
+  const { adoptProjectScenes } = await import("./studioExport.js");
+  const { project: fromSet } = importModuleData(createStudioProject({ title: "Obra" }), "SET", {
+    sequences: [{ ref: "q1", number: "1" }, { ref: "q2", number: "2" }, { ref: "q3", number: "3" }],
+    locations: [{ ref: "l1", name: "Casa" }, { ref: "l2", name: "Bar" }, { ref: "l3", name: "Calle" }],
+    scenes: [
+      { ref: "s1", sequenceRef: "q1", letter: "A", locationRef: "l1", intExt: "INT.", timeOfDay: "DÍA" },
+      { ref: "s2", sequenceRef: "q2", letter: "A", locationRef: "l2", intExt: "INT.", timeOfDay: "DÍA" },
+      { ref: "s3", sequenceRef: "q3", letter: "A", locationRef: "l3", intExt: "EXT.", timeOfDay: "NOCHE" },
+    ],
+    data: { plans: ["planta de la casa"] },
+  });
+  const [casa, bar, calle] = fromSet.scenes.map((scene) => scene.id);
+  // Versión nueva del guion en Fountain: la casa y el bar siguen, hay una escena nueva en medio y la calle desaparece.
+  const { blocks } = importScreenplay("v2.fountain", "INT. CASA - DÍA\n\nLucía llega.\n\nINT. PARQUE - DÍA\n\nPaseo.\n\nINT. BAR - DÍA\n\nToni espera.\n");
+  const adopted = adoptProjectScenes(blocks, fromSet);
+  assert.deepEqual([adopted.matched, adopted.unmatched], [2, 1]);
+  const saved = buildStudioProjectFromTrama(adopted.blocks, "Obra", fromSet);
+  const byHeading = Object.fromEntries(saved.scenes.filter((scene) => scene.status !== "missing").map((scene) => [scene.heading, scene.id]));
+  assert.equal(byHeading["INT. CASA - DÍA"], casa);
+  assert.equal(byHeading["INT. BAR - DÍA"], bar);
+  assert.ok(byHeading["INT. PARQUE - DÍA"] && ![casa, bar, calle].includes(byHeading["INT. PARQUE - DÍA"]));
+  // La escena que ya no está se conserva (SET y ORDEN siguen teniendo su planta y su tira): no se borra.
+  assert.ok(saved.scenes.some((scene) => scene.id === calle));
+  assert.deepEqual(saved.modules.SET, { plans: ["planta de la casa"] });
+  // Dos escenas con el mismo encabezado se emparejan en orden.
+  const twice = adoptProjectScenes(importScreenplay("x.fountain", "INT. CASA - DÍA\n\nUno.\n\nINT. CASA - DÍA\n\nDos.\n").blocks, buildStudioProjectFromTrama(importScreenplay("y.fountain", "INT. CASA - DÍA\n\nA.\n\nINT. CASA - DÍA\n\nB.\n").blocks, "Obra"));
+  assert.equal(twice.matched, 2);
+  assert.notEqual(twice.blocks.filter((block) => block.sceneId)[0].sceneId, twice.blocks.filter((block) => block.sceneId)[1].sceneId);
+});

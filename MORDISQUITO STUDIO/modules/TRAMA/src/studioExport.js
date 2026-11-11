@@ -253,6 +253,32 @@ export function formatEighths(eighths) {
   return rest ? `${whole} ${rest}/8` : String(whole);
 }
 
+// Un guion importado (.fdx, .fountain) entra en un proyecto que ya tiene escenas: cada encabezado
+// recupera el id de la escena del proyecto que tiene el mismo encabezado (en orden, si se repite),
+// así su planta (SET) y su plan (ORDEN) siguen colgando de ella. Devuelve { blocks, matched, unmatched }:
+// los bloques con `sceneId`, las escenas que se reconocieron y las del proyecto que se quedaron sin pareja.
+export function adoptProjectScenes(blocks, project) {
+  const locations = new Map((project?.locations ?? []).map((location) => [location.id, location]));
+  const existing = (project?.scenes ?? []).filter((scene) => scene.status !== "missing").sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const pool = new Map();
+  existing.forEach((scene) => {
+    const text = scene.heading || `${scene.intExt || "INT."} ${locations.get(scene.locationId)?.name || ""} - ${scene.timeOfDay || "DÍA"}`;
+    const key = nameKey(text);
+    pool.set(key, [...(pool.get(key) ?? []), scene.id]);
+  });
+  const used = new Set(blocks.filter((block) => block.sceneId).map((block) => block.sceneId));
+  let matched = 0;
+  const adopted = blocks.map((block) => {
+    if (block.type !== "scene-heading" || block.sceneId) return block;
+    const id = pool.get(nameKey(block.text))?.find((candidate) => !used.has(candidate));
+    if (!id) return block;
+    used.add(id);
+    matched += 1;
+    return { ...block, sceneId: id };
+  });
+  return { blocks: adopted, matched, unmatched: existing.length - [...used].filter((id) => existing.some((scene) => scene.id === id)).length };
+}
+
 // Guion de partida para un proyecto: el guion de TRAMA si lo tiene; si no (proyecto empezado
 // en SET u ORDEN), un encabezado por escena, en orden, con su resumen como acción.
 export function blocksFromProject(project) {

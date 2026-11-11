@@ -55,7 +55,7 @@ import { createProjectStore, projectIdFromUrl } from "../../../core/shared-data/
 import { EMBEDDED, saveScreenplayToStore } from "./embedded.js";
 import { nameKey } from "../../../core/shared-data/studioProject.js";
 import { renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
-import { bibleFromProject, characterIdsOf, emptySheet } from "./studioExport.js";
+import { adoptProjectScenes, bibleFromProject, characterIdsOf, emptySheet } from "./studioExport.js";
 import CharacterSheets from "./CharacterSheets.jsx";
 import { MORE_TEXT, SCREENPLAY_PAGE, fragmentText, layoutScreenplay } from "./screenplayFormat.js";
 import mordisquitoSlashes from "./assets/mordisquito-slashes-cutout.png";
@@ -992,6 +992,18 @@ function App() {
       const text = await file.text();
       if (/.(fdx|fountain)$/i.test(file.name)) {
         const { title, author, blocks } = importScreenplay(file.name, text);
+        const open = link?.project;
+        if (open) {
+          // Con un proyecto abierto, el guion entra en él (sigue enlazado al archivo): las escenas con el
+          // mismo encabezado conservan su id, y con él su planta y su plan.
+          const adopted = adoptProjectScenes(blocks, open);
+          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {});
+          setFileMessage(
+            `Guion importado dentro del proyecto «${doc.title}»: ${adopted.matched} escena${adopted.matched === 1 ? "" : "s"} conserva${adopted.matched === 1 ? "" : "n"} su planta y su plan` +
+              (adopted.unmatched ? `; ${adopted.unmatched} del proyecto no tiene${adopted.unmatched === 1 ? "" : "n"} ya un encabezado igual.` : "."),
+          );
+          return;
+        }
         replaceDocument(title.toUpperCase(), blocks, author);
         fileHandleRef.current = null;
         setLink(null);
