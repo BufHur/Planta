@@ -13,6 +13,7 @@ import {
   Languages,
   Plus,
   Save,
+  SaveAll,
   Search,
 } from "lucide-react";
 import {
@@ -46,6 +47,7 @@ import { importScreenplay } from "./importers.js";
 import { createExampleScreenplay } from "./exampleScreenplay.js";
 import {
   PROJECT_FILE_TYPES,
+  inspectTarget,
   projectFileName,
   readProjectFile,
   writeProjectFile,
@@ -1031,13 +1033,24 @@ function App() {
         bible: doc.bible ?? {},
       });
       let handle = asCopy ? null : fileHandleRef.current;
-      if (handle) {
-        if ((await handle.requestPermission?.({ mode: "readwrite" })) === "denied") throw new Error("Sin permiso para guardar en el archivo.");
-        const disk = readProjectFile(await (await handle.getFile()).text());
-        if (disk.readOnly) throw new Error("El archivo se guardó con una versión más nueva: guarda una copia.");
-        project = mergeOwnModule(disk.project, project, "TRAMA", { baseWork: link?.baseWork });
-      } else if (window.showSaveFilePicker) {
+      if (!handle && window.showSaveFilePicker) {
         handle = await window.showSaveFilePicker({ suggestedName: projectFileName(project), types: PROJECT_FILE_TYPES });
+      }
+      if (handle) {
+        // Regla al escribir en un archivo (docs/ARCHIVO-DE-PROYECTO.md): siempre leer antes de escribir.
+        // Mismo proyecto → solo cambia lo de TRAMA (la copia del navegador puede ser vieja);
+        // otro proyecto → preguntar; archivo nuevo o vacío → la copia tal cual.
+        if ((await handle.requestPermission?.({ mode: "readwrite" })) === "denied") throw new Error("Sin permiso para guardar en el archivo.");
+        const target = inspectTarget(await (await handle.getFile()).text(), project.id);
+        if (target.readOnly) throw new Error("El archivo se guardó con una versión más nueva de MORDISQUITO STUDIO: guarda una copia con otro nombre.");
+        if (target.otherProject) {
+          const question = target.notAProject
+            ? "Este archivo no es un proyecto de MORDISQUITO STUDIO. ¿Sustituirlo?"
+            : `Este archivo es otro proyecto («${target.project?.work?.title || "sin título"}»). ¿Sustituirlo?`;
+          if (!window.confirm(question)) return;
+        } else if (target.exists) {
+          project = mergeOwnModule(target.project, project, "TRAMA", { baseWork: link?.baseWork });
+        }
       }
       const text = writeProjectFile(project, { app: "TRAMA", appVersion: APP_VERSION });
       let fileName = projectFileName(project);
@@ -1113,6 +1126,21 @@ function App() {
     };
     document.addEventListener("beforeinput", onBeforeInput);
     return () => document.removeEventListener("beforeinput", onBeforeInput);
+  }, []);
+
+  // Ctrl+S guarda en el archivo; Ctrl+Mayús+S, «Guardar como…». Solo en la TRAMA suelta: dentro de la
+  // carcasa guarda ella.
+  const saveShortcut = useRef(null);
+  saveShortcut.current = saveFile;
+  useEffect(() => {
+    if (EMBEDDED) return undefined;
+    const onKey = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "s") return;
+      event.preventDefault();
+      saveShortcut.current({ asCopy: event.shiftKey });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const filteredScenes = scenes.filter((scene) =>
@@ -1252,11 +1280,21 @@ function App() {
           {!EMBEDDED && (
             <button
               className="quiet-button"
-              title="Guardar el proyecto (.mordi): lo abren SET y ORDEN"
+              title="Guardar el proyecto (.mordi): lo abren SET y ORDEN (Ctrl+S)"
               onClick={() => saveFile()}
             >
               <Database size={16} />
               <span className="btn-label">{copy.exportStudio}</span>
+            </button>
+          )}
+          {!EMBEDDED && (
+            <button
+              className="quiet-button"
+              title="Guardar una copia con otro nombre o en otro sitio; el proyecto queda enlazado al archivo nuevo (Ctrl+Mayús+S)"
+              onClick={() => saveFile({ asCopy: true })}
+            >
+              <SaveAll size={16} />
+              <span className="btn-label">Guardar como…</span>
             </button>
           )}
           <button
