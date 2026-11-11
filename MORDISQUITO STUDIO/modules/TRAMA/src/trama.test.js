@@ -409,3 +409,66 @@ test("modo incrustado: guarda en el almacén solo lo de TRAMA y respeta lo que o
   assert.equal(second.modules.TRAMA.screenplay.blocks.at(-1).text, "Más lluvia.");
   await assert.rejects(() => saveScreenplayToStore(store, "no-existe", { blocks, title: "X", base }), /No existe/);
 });
+
+test("fichas de personaje: por id en modules.BIBLIA; renombrar no las rompe; las huérfanas se conservan", async () => {
+  const { renameCharacterInBlocks } = await import("./screenplayRules.js");
+  const { bibleFromProject, characterIdsOf, emptySheet } = await import("./studioExport.js");
+  const script = [
+    { id: "h", type: "scene-heading", text: "INT. SALÓN - NOCHE" },
+    { id: "c1", type: "character", text: "LUCÍA" },
+    { id: "d1", type: "dialogue", text: "Hola." },
+    { id: "c2", type: "character", text: "LUCÍA (V.O.)" },
+    { id: "d2", type: "dialogue", text: "Adiós." },
+    { id: "c3", type: "character", text: "TONI" },
+    { id: "d3", type: "dialogue", text: "Eh." },
+  ];
+  const sheet = { ...emptySheet(), age: "30", goal: "Que Toni hable" };
+  const first = buildStudioProjectFromTrama(script, "Obra", undefined, "", { bible: { lucia: sheet, toni: emptySheet() } });
+  const lucia = first.characters.find((c) => c.name === "LUCÍA");
+  assert.deepEqual(first.modules.BIBLIA.sheets, { [lucia.id]: sheet }); // la ficha vacía de Toni no se guarda
+  assert.deepEqual(bibleFromProject(first), { lucia: sheet });
+
+  // Renombrar LUCÍA → INÉS: mismo id, la ficha sigue ahí y solo cambian los bloques de personaje.
+  const renamed = renameCharacterInBlocks(script, "LUCÍA", "inés");
+  assert.equal(renamed.changed, 2);
+  assert.deepEqual(renamed.blocks.filter((b) => b.type === "character").map((b) => b.text), ["INÉS", "INÉS (V.O.)", "TONI"]);
+  const second = buildStudioProjectFromTrama(renamed.blocks, "Obra", first, "", { characterIds: { ...characterIdsOf(first), ines: lucia.id }, bible: { ines: sheet } });
+  assert.equal(second.characters.filter((c) => c.status !== "missing").length, 2);
+  assert.equal(second.characters.find((c) => c.id === lucia.id).name, "INÉS");
+  assert.deepEqual(second.modules.BIBLIA.sheets, { [lucia.id]: sheet });
+  assert.deepEqual(bibleFromProject(second), { ines: sheet });
+
+  // Si el personaje desaparece del guion, su ficha se conserva (el personaje queda `missing`).
+  const third = buildStudioProjectFromTrama(script.slice(0, 1).concat(script.slice(5)), "Obra", second, "", { characterIds: characterIdsOf(second), bible: {} });
+  assert.equal(third.characters.find((c) => c.id === lucia.id).status, "missing");
+  assert.deepEqual(third.modules.BIBLIA.sheets, { [lucia.id]: sheet });
+});
+
+test("fichas de personaje: un personaje creado en SET recibe su ficha por id y el almacén las conserva", async () => {
+  const { bibleFromProject, emptySheet } = await import("./studioExport.js");
+  const { createProjectStore, memoryBackend } = await import("../../../core/shared-data/projectStore.js");
+  const { saveScreenplayToStore } = await import("./embedded.js");
+  const store = createProjectStore(memoryBackend());
+  const created = await store.createProject({ title: "La cena" });
+  const withSet = importModuleData(await store.getProject(created.id), "SET", {
+    characters: [{ ref: "p", name: "Toni" }],
+    sequences: [{ ref: "q", number: "1" }],
+    locations: [{ ref: "l", name: "Salón" }],
+    scenes: [{ ref: "s", sequenceRef: "q", letter: "A", locationRef: "l", intExt: "INT.", timeOfDay: "NOCHE" }],
+  }).project;
+  await store.saveProject(withSet);
+  const loaded = await store.getProject(created.id);
+  const blocks = [...blocksFromProject(loaded), { id: "c", type: "character", text: "TONI" }, { id: "d", type: "dialogue", text: "Hola." }];
+  const toniId = loaded.characters[0].id;
+  const sheet = { ...emptySheet(), personality: "Callado" };
+  const saved = await saveScreenplayToStore(store, created.id, { blocks, title: "La cena", author: "", base: { project: loaded, baseWork: loaded.work }, characterIds: { toni: toniId }, bible: { toni: sheet } });
+  assert.equal(saved.characters.filter((c) => c.status !== "missing").length, 1); // sin duplicar a Toni
+  assert.deepEqual(saved.modules.BIBLIA.sheets, { [toniId]: sheet });
+  // Otra sección guarda después: BIBLIA sigue ahí.
+  const stored = await store.getProject(created.id);
+  await store.saveProject({ ...stored, modules: { ...stored.modules, ORDEN: { days: [1] } } });
+  const again = await saveScreenplayToStore(store, created.id, { blocks, title: "La cena", author: "", base: { project: saved, baseWork: saved.work }, characterIds: { toni: toniId }, bible: { toni: sheet } });
+  assert.deepEqual(again.modules.BIBLIA.sheets, { [toniId]: sheet });
+  assert.deepEqual(again.modules.ORDEN, { days: [1] });
+  assert.deepEqual(bibleFromProject(again), { toni: sheet });
+});

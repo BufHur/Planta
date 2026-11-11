@@ -354,6 +354,26 @@ export function reviewFormat(blocks) {
   return issues;
 }
 
+// Nombre de un bloque de personaje sin extensiones: «LUCÍA (V.O.)» → «LUCÍA».
+export function characterNameOf(text) {
+  return normalizeCharacterName(text);
+}
+
+// Cambia el nombre de un personaje en todos sus bloques de personaje, conservando extensiones como
+// (V.O.). No toca las menciones dentro de acciones o diálogos. Devuelve { blocks, changed }.
+export function renameCharacterInBlocks(blocks, from, to) {
+  const target = normalizeCharacterName(from);
+  const replacement = String(to ?? "").replace(/\s+/g, " ").trim().toUpperCase();
+  let changed = 0;
+  const next = blocks.map((block) => {
+    if (block.type !== "character" || normalizeCharacterName(block.text) !== target) return block;
+    changed += 1;
+    const extension = String(block.text).match(/\s*\([^)]*\)\s*$/)?.[0] ?? "";
+    return { ...block, text: `${replacement}${extension ? ` ${extension.trim()}` : ""}` };
+  });
+  return { blocks: next, changed };
+}
+
 function normalizeCharacterName(text) {
   return String(text || "")
     .replace(/\s*\((?:V\.O\.|O\.S\.|OFF|CONT'D|CONTINUED|CONT\.)\)\s*/gi, "")

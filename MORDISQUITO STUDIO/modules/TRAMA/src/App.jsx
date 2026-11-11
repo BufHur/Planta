@@ -53,6 +53,10 @@ import {
 import { mergeOwnModule } from "../../../core/shared-data/mergeModule.js";
 import { createProjectStore, projectIdFromUrl } from "../../../core/shared-data/projectStore.js";
 import { EMBEDDED, saveScreenplayToStore } from "./embedded.js";
+import { nameKey } from "../../../core/shared-data/studioProject.js";
+import { renameCharacterInBlocks } from "./screenplayRules.js";
+import { bibleFromProject, characterIdsOf, emptySheet } from "./studioExport.js";
+import CharacterSheets from "./CharacterSheets.jsx";
 import { SCREENPLAY_PAGE, layoutScreenplay } from "./screenplayFormat.js";
 import mordisquitoSlashes from "./assets/mordisquito-slashes-cutout.png";
 
@@ -126,6 +130,7 @@ function loadInitialDocument() {
   return {
     title: "LA CASA VACÍA",
     author: "",
+    bible: {},
     language: "es",
     activeId: "b-1",
     blocks: STARTER_BLOCKS,
@@ -176,6 +181,8 @@ function App() {
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef(null);
   const stageRef = useRef(null);
+  // Ids de personaje de los que se acaba de cambiar el nombre y aún no se han guardado (nombre nuevo → id).
+  const idOverridesRef = useRef({});
   const [showBlockGuides, setShowBlockGuides] = useState(true);
   const [collapsedSections, setCollapsedSections] = useState({
     scenes: false,
@@ -233,12 +240,14 @@ function App() {
     savePending.current = false;
     const base = linkRef.current ? { project: linkRef.current.project, baseWork: linkRef.current.baseWork } : null;
     const blocks = getLiveBlocks();
-    const { author } = docRef.current;
+    const { author, bible } = docRef.current;
+    const characterIds = { ...characterIdsOf(base?.project), ...idOverridesRef.current };
     // El título de la obra es de la carcasa: TRAMA envía el que leyó, sin tocarlo.
     const title = base?.project?.work?.title || docRef.current.title;
     saving.current = saving.current
-      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base }))
+      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, bible: bible ?? {} }))
       .then((saved) => {
+        idOverridesRef.current = {};
         const next = { ...(linkRef.current ?? {}), project: saved, baseWork: saved.work, fileName: "", readOnly: false, savedAt: clock() };
         linkRef.current = next;
         setLink(next);
@@ -269,7 +278,7 @@ function App() {
         ignoreChange.current = true;
         historyRef.current = { undo: [], redo: [] };
         setLink(next);
-        setDoc({ title: project.work.title || "", author: project.work.writer || "", language: "es", activeId: blocks[0].id, blocks, savedAt: null });
+        setDoc({ title: project.work.title || "", author: project.work.writer || "", bible: bibleFromProject(project), language: "es", activeId: blocks[0].id, blocks, savedAt: null });
         setEmbedded({ status: "ready", id, message: "" });
       })
       .catch((error) => setEmbedded({ status: "error", id, message: error.message }));
@@ -285,7 +294,7 @@ function App() {
     savePending.current = true;
     const timer = window.setTimeout(() => saveNowRef.current?.(), 100);
     return () => window.clearTimeout(timer);
-  }, [doc.blocks, doc.title, doc.author, embedded.status]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, embedded.status]);
 
   useEffect(() => {
     const flush = () => {
@@ -347,7 +356,7 @@ function App() {
     });
     const payload = { ...doc, savedAt };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  }, [doc.blocks, doc.title, doc.author, doc.language, doc.activeId]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.language, doc.activeId]);
 
   // La hoja se encoge para caber cuando la ventana es estrecha (nunca por debajo del 55 %).
   useLayoutEffect(() => {
@@ -852,10 +861,46 @@ function App() {
     return doc.blocks.length <= 2 || window.confirm("Se cerrará el guion abierto. Si no lo has guardado, guárdalo antes. ¿Seguir?");
   }
 
-  function replaceDocument(title, blocks, author = "") {
+  function replaceDocument(title, blocks, author = "", bible = {}) {
+    idOverridesRef.current = {};
     const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
     historyRef.current = { undo: [], redo: [] };
-    setDoc({ title, author, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
+    setDoc({ title, author, bible, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
+  }
+
+  // Editar un campo de una ficha (por nombre de personaje). No llena el historial de deshacer.
+  function updateSheet(key, field, value) {
+    patchDocument(
+      (current) => ({
+        ...current,
+        bible: { ...(current.bible ?? {}), [key]: { ...emptySheet(), ...(current.bible?.[key] ?? {}), [field]: value } },
+      }),
+      { history: false },
+    );
+  }
+
+  // Cambia el nombre de un personaje en todo el guion. Conserva su id del proyecto (y con él su ficha).
+  function renameCharacter(from, to) {
+    const name = String(to ?? "").replace(/\s+/g, " ").trim().toUpperCase();
+    if (!name) return { ok: false, message: "El nombre no puede quedar vacío." };
+    const fromKey = nameKey(from);
+    const toKey = nameKey(name);
+    if (name === from) return { ok: true };
+    if (toKey !== fromKey && characters.some((character) => nameKey(character.name) === toKey)) {
+      return { ok: false, message: "Ya hay un personaje con ese nombre." };
+    }
+    const knownId = { ...characterIdsOf(link?.project), ...idOverridesRef.current }[fromKey];
+    if (knownId) idOverridesRef.current[toKey] = knownId;
+    patchDocument((current) => {
+      const { blocks } = renameCharacterInBlocks(current.blocks, from, name);
+      const bible = { ...(current.bible ?? {}) };
+      if (toKey !== fromKey && bible[fromKey]) {
+        bible[toKey] = bible[fromKey];
+        delete bible[fromKey];
+      }
+      return { ...current, blocks, bible };
+    });
+    return { ok: true };
   }
 
   function exportAs(format) {
@@ -902,7 +947,7 @@ function App() {
         return;
       }
       const { project, readOnly } = readProjectFile(text);
-      replaceDocument(project.work.title || file.name.replace(/.[^.]+$/, ""), blocksFromProject(project), project.work.writer || "");
+      replaceDocument(project.work.title || file.name.replace(/.[^.]+$/, ""), blocksFromProject(project), project.work.writer || "", bibleFromProject(project));
       fileHandleRef.current = /.mordi$/i.test(file.name) ? handle : null;
       setLink({ project, fileName: file.name, readOnly, baseWork: project.work, savedAt: null });
       setFileMessage(readOnly ? "Este proyecto es de una versión más nueva: se abre solo para leer." : "");
@@ -917,7 +962,10 @@ function App() {
       return;
     }
     try {
-      let project = buildStudioProjectFromTrama(getLiveBlocks(), doc.title, link?.project ?? undefined, doc.author);
+      let project = buildStudioProjectFromTrama(getLiveBlocks(), doc.title, link?.project ?? undefined, doc.author, {
+        characterIds: { ...characterIdsOf(link?.project), ...idOverridesRef.current },
+        bible: doc.bible ?? {},
+      });
       let handle = asCopy ? null : fileHandleRef.current;
       if (handle) {
         if ((await handle.requestPermission?.({ mode: "readwrite" })) === "denied") throw new Error("Sin permiso para guardar en el archivo.");
@@ -944,6 +992,7 @@ function App() {
         URL.revokeObjectURL(url);
       }
       const savedAt = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+      idOverridesRef.current = {};
       setLink({ project, fileName, readOnly: false, baseWork: project.work, savedAt });
       setFileMessage("");
     } catch (error) {
@@ -965,6 +1014,7 @@ function App() {
     setDoc({
       title: "GUION SIN TÍTULO",
       author: "",
+      bible: {},
       language: doc.language,
       activeId: first.id,
       blocks: [first, createBlock("action", "")],
@@ -1250,6 +1300,9 @@ function App() {
             <button className={view === "escaleta" ? "tool-tab active" : "tool-tab"} onClick={() => setView("escaleta")}>
               Escaleta
             </button>
+            <button className={view === "personajes" ? "tool-tab active" : "tool-tab"} onClick={() => setView("personajes")}>
+              Personajes
+            </button>
           </div>
 
           {view === "escaleta" && (
@@ -1288,6 +1341,21 @@ function App() {
                 );
               })}
             </ol>
+          )}
+
+          {view === "personajes" && (
+            <CharacterSheets
+              characters={characters}
+              scenes={scenes}
+              numbering={numbering}
+              bible={doc.bible ?? {}}
+              onUpdate={updateSheet}
+              onRename={renameCharacter}
+              onOpenScene={(sceneId) => {
+                setView("guion");
+                focusScene(sceneId);
+              }}
+            />
           )}
 
           <div className="screenplay-pages" aria-label="Paginas A4 del guion" hidden={view !== "guion"}>
@@ -1778,6 +1846,7 @@ function createDocSnapshot(doc) {
   return {
     title: doc.title,
     author: doc.author ?? "",
+    bible: doc.bible ?? {},
     language: doc.language,
     activeId: doc.activeId,
     blocks: doc.blocks.map((block) => ({ ...block })),
@@ -1785,7 +1854,7 @@ function createDocSnapshot(doc) {
 }
 
 function hasMeaningfulDocumentChange(current, next) {
-  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "")) return true;
+  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible) return true;
   if (current.blocks.length !== next.blocks.length) return true;
   return current.blocks.some((block, index) => {
     const nextBlock = next.blocks[index];

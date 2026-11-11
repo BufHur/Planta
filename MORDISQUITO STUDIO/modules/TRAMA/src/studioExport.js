@@ -19,7 +19,37 @@ import {
 // su día de ficción (`storyDay`) y el id de la escena del proyecto (`sceneId`) cuando el guion
 // se escribe sobre un proyecto que empezó en otra app. Sin secuencia, cada escena abre la
 // siguiente con la letra A.
-export function tramaStudioData(blocks, title, author = "") {
+// Campos de la ficha de personaje (modules.BIBLIA). El nombre sale del propio personaje.
+export const SHEET_FIELDS = ["age", "physical", "personality", "goal", "relations", "notes", "image"];
+
+export function emptySheet() {
+  return Object.fromEntries(SHEET_FIELDS.map((field) => [field, ""]));
+}
+
+export function isEmptySheet(sheet) {
+  return !sheet || SHEET_FIELDS.every((field) => !String(sheet[field] ?? "").trim());
+}
+
+// Ids de personaje del proyecto por nombre (sin tildes ni mayúsculas): para que un personaje que
+// ya existe en el proyecto conserve su id, también si se renombra.
+export function characterIdsOf(project) {
+  const ids = {};
+  (project?.characters ?? []).filter((character) => character.status !== "missing")
+    .forEach((character) => { ids[nameKey(character.name)] = character.id; });
+  return ids;
+}
+
+// Fichas del proyecto (modules.BIBLIA.sheets, por id) → por nombre de personaje, para editarlas.
+export function bibleFromProject(project) {
+  const sheets = project?.modules?.BIBLIA?.sheets ?? {};
+  const bible = {};
+  (project?.characters ?? []).filter((character) => character.status !== "missing").forEach((character) => {
+    if (sheets[character.id]) bible[nameKey(character.name)] = { ...emptySheet(), ...sheets[character.id] };
+  });
+  return bible;
+}
+
+export function tramaStudioData(blocks, title, author = "", { characterIds = {} } = {}) {
   const scenes = deriveScenes(blocks);
   const numbering = sceneNumbering(blocks);
   const measures = sceneMeasures(blocks);
@@ -62,7 +92,10 @@ export function tramaStudioData(blocks, title, author = "") {
     // writer: el guionista de la portada (work.writer). Vacío no borra el que ya tenga el proyecto.
     work: { title, writer: String(author ?? "").trim() },
     sequences: [...sequences.values()],
-    characters: deriveCharacters(blocks).map((character) => ({ ref: nameKey(character.name), name: character.name })),
+    characters: deriveCharacters(blocks).map((character) => {
+      const ref = nameKey(character.name);
+      return { ref, name: character.name, ...(characterIds[ref] ? { id: characterIds[ref] } : {}) };
+    }),
     locations: [...locations.values()].map((location) => ({ ...location, settingTypes: [...location.settingTypes] })),
     scenes: studioScenes,
     data: {
@@ -86,8 +119,25 @@ export function tramaStudioData(blocks, title, author = "") {
 
 // Proyecto común con el guion. Si se pasa un proyecto existente, el guion se reimporta en
 // él sin perder lo de otros módulos (plantas de SET, días de ORDEN).
-export function buildStudioProjectFromTrama(blocks, title, project = createStudioProject({ title, createdBy: "TRAMA" }), author = "") {
-  return importModuleData(project, "TRAMA", tramaStudioData(blocks, title, author)).project;
+// extras: { characterIds, bible } — los ids de personaje ya conocidos y las fichas (por nombre).
+// Las fichas se guardan en modules.BIBLIA.sheets por id de personaje: renombrar un personaje no las
+// rompe, y las de personajes que ya no salen en el guion se conservan.
+export function buildStudioProjectFromTrama(blocks, title, project = createStudioProject({ title, createdBy: "TRAMA" }), author = "", extras = {}) {
+  const result = importModuleData(project, "TRAMA", tramaStudioData(blocks, title, author, extras));
+  let next = result.project;
+  if (extras.bible) {
+    const sheets = { ...(next.modules.BIBLIA?.sheets ?? {}) };
+    Object.entries(extras.bible).forEach(([key, sheet]) => {
+      const id = result.refs.characters?.[key];
+      if (!id) return;
+      if (isEmptySheet(sheet)) delete sheets[id];
+      else sheets[id] = sheet;
+    });
+    if (Object.keys(sheets).length || next.modules.BIBLIA) {
+      next = { ...next, modules: { ...next.modules, BIBLIA: { ...(next.modules.BIBLIA ?? {}), sheets } } };
+    }
+  }
+  return next;
 }
 
 // A → B → … → Z → AA → AB…

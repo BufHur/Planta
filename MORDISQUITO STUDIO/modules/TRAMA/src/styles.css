@@ -1075,3 +1075,108 @@ button {
 /* Modo incrustado: sin marca, título, nuevo, abrir ni guardar archivo (los pone la carcasa) */
 .embedded-state { display: grid; place-items: center; grid-template-rows: 1fr; }
 .app-shell.embedded { grid-template-rows: 64px 1fr 54px; }
+
+/* Pestaña Personajes: lista y ficha */
+.character-sheets {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr);
+  gap: 20px;
+  width: min(100%, 920px);
+  margin: 0 auto;
+  padding: 0 24px;
+  align-items: start;
+}
+.cast-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cast-row {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--paper-soft);
+  text-align: left;
+  align-items: center;
+}
+.cast-row:hover { border-color: var(--red); }
+.cast-row.active { border-color: var(--red); box-shadow: inset 3px 0 0 var(--red); }
+.cast-photo {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  background: var(--paper-table);
+  color: var(--muted);
+  font-family: var(--serif);
+  font-size: 18px;
+}
+.cast-photo img { width: 100%; height: 100%; object-fit: cover; }
+.cast-name { font-size: 12px; font-weight: 700; letter-spacing: 0.4px; overflow-wrap: anywhere; }
+.cast-row small { color: var(--muted); font-size: 10px; }
+.sheet { display: grid; gap: 16px; padding: 20px; border: 1px solid var(--line); background: var(--paper-soft); }
+.sheet-head { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: start; }
+.sheet-photo { display: grid; gap: 8px; justify-items: start; }
+.sheet-photo > img, .sheet-photo > span {
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 150px;
+  object-fit: cover;
+  background: var(--paper-table);
+  color: var(--muted);
+  font-family: var(--serif);
+  font-size: 54px;
+}
+.sheet-photo-actions { display: flex; gap: 6px; align-items: center; }
+.sheet-name, .sheet-field { display: grid; gap: 5px; }
+.sheet-name span, .sheet-field span, .sheet-scenes h3 {
+  margin: 0;
+  color: var(--piedra);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  letter-spacing: var(--rotulo-espaciado);
+  text-transform: uppercase;
+}
+.sheet-name input {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.sheet-name small { color: var(--muted); font-size: 11px; }
+.sheet-field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font: 400 13px/1.45 var(--ui);
+  resize: vertical;
+}
+.sheet-field.short textarea { max-width: 140px; }
+.sheet-name input:focus, .sheet-field textarea:focus { outline: none; border-color: var(--red); }
+.sheet-fields { display: grid; gap: 14px; }
+.sheet-problem { margin: 0; color: var(--mordisco); font-size: 12px; }
+.sheet-scenes ul { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.sheet-scenes li button {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+}
+.sheet-scenes li button:hover { border-color: var(--line); background: var(--paper); }
+.sheet-scenes li b { min-width: 34px; color: var(--mordisco); }
+@media (max-width: 1100px) {
+  .character-sheets { grid-template-columns: 1fr; }
+  .sheet-head { grid-template-columns: 1fr; }
+}
