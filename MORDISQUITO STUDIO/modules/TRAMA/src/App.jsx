@@ -59,6 +59,7 @@ import { nameKey } from "../../../core/shared-data/studioProject.js";
 import { renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
 import { adoptProjectScenes, bibleFromProject, characterIdsOf, emptySheet } from "./studioExport.js";
 import CharacterSheets from "./CharacterSheets.jsx";
+import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
 import { MORE_TEXT, SCREENPLAY_PAGE, fragmentText, layoutScreenplay } from "./screenplayFormat.js";
 import mordisquitoSlashes from "./assets/mordisquito-slashes-cutout.png";
 
@@ -1071,6 +1072,7 @@ function App() {
       const { project, readOnly } = readProjectFile(text);
       replaceDocument(project.work.title || file.name.replace(/.[^.]+$/, ""), blocksFromProject(project), project.work.writer || "", bibleFromProject(project));
       fileHandleRef.current = /.mordi$/i.test(file.name) ? handle : null;
+      if (fileHandleRef.current) rememberHandle(project.id, fileHandleRef.current);
       setLink({ project, fileName: file.name, readOnly, baseWork: project.work, savedAt: null });
       setFileMessage(readOnly ? "Este proyecto es de una versión más nueva: se abre solo para leer." : "");
     } catch (error) {
@@ -1098,8 +1100,20 @@ function App() {
         // Regla al escribir en un archivo (docs/ARCHIVO-DE-PROYECTO.md): siempre leer antes de escribir.
         // Mismo proyecto → solo cambia lo de TRAMA (la copia del navegador puede ser vieja);
         // otro proyecto → preguntar; archivo nuevo o vacío → la copia tal cual.
-        if ((await handle.requestPermission?.({ mode: "readwrite" })) === "denied") throw new Error("Sin permiso para guardar en el archivo.");
-        const target = inspectTarget(await (await handle.getFile()).text(), project.id);
+        if (!(await canWrite(handle))) throw new Error("Sin permiso para guardar en el archivo.");
+        let diskText;
+        try {
+          diskText = await (await handle.getFile()).text();
+        } catch (error) {
+          if (error?.name === "NotFoundError") {
+            // El archivo recordado ya no existe (movido o borrado): se olvida y se pide uno nuevo.
+            forgetHandle(project.id);
+            fileHandleRef.current = null;
+            throw new Error("El archivo ya no está donde estaba. Usa «Guardar como…» para elegir dónde guardarlo.");
+          }
+          throw error;
+        }
+        const target = inspectTarget(diskText, project.id);
         if (target.readOnly) throw new Error("El archivo se guardó con una versión más nueva de MORDISQUITO STUDIO: guarda una copia con otro nombre.");
         if (target.otherProject) {
           const question = target.notAProject
@@ -1117,6 +1131,7 @@ function App() {
         await writable.write(text);
         await writable.close();
         fileHandleRef.current = handle;
+        rememberHandle(project.id, handle);
         fileName = handle.name;
       } else {
         const url = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8" }));
@@ -1203,6 +1218,23 @@ function App() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [warnOnClose]);
+
+  // Tras recargar la pestaña la app ya no tiene el archivo: se recupera el enlace recordado para ese
+  // proyecto (Chrome y Edge). El permiso se pide al guardar, con un clic.
+  useEffect(() => {
+    const id = link?.project?.id;
+    if (EMBEDDED || !id) return undefined;
+    let cancelled = false;
+    rememberedHandle(id).then((handle) => {
+      if (!cancelled && handle && !fileHandleRef.current) {
+        fileHandleRef.current = handle;
+        setLink((current) => (current && current.project?.id === id ? { ...current, fileName: handle.name } : current));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [link?.project?.id]);
 
   // Ctrl+S guarda en el archivo; Ctrl+Mayús+S, «Guardar como…». Solo en la TRAMA suelta: dentro de la
   // carcasa guarda ella.
