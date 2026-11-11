@@ -21,8 +21,7 @@
         "--port",
         "5174",
         "--strictPort",
-        "--open",
-        "false"
+        "--no-open"
       ],
       "port": 5174,
       "url": "http://localhost:5174"
@@ -39,8 +38,7 @@
         "--port",
         "5176",
         "--strictPort",
-        "--open",
-        "false"
+        "--no-open"
       ],
       "port": 5176,
       "url": "http://localhost:5176"
@@ -57,8 +55,7 @@
         "--port",
         "5178",
         "--strictPort",
-        "--open",
-        "false"
+        "--no-open"
       ],
       "port": 5178,
       "url": "http://localhost:5178"
