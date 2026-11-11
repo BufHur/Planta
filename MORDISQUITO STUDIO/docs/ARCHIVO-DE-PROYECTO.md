@@ -57,6 +57,29 @@ copia, se envía, se guarda en un pendrive o en Drive, y se abre en otro ordenad
 - `projectFileName(proyecto)` → «La cena.mordi».
 - El contrato ya no pierde campos desconocidos al abrir y guardar.
 
+## Regla al escribir en un archivo (B7, decidida el 11-11-2026)
+
+Problema: tras recargar la pestaña (o abrir un reciente, o desde otro ordenador) la app ya no
+recuerda el archivo; al guardar, la persona elige el mismo `.mordi` y se escribía entero con la
+copia del navegador, que puede ser vieja. Lo que otras apps guardaron después se perdía.
+
+Remedio, igual en todas las apps (SET, ORDEN, TRAMA) y en la carcasa:
+
+1. **Siempre leer antes de escribir.** Antes de escribir en cualquier archivo (Guardar,
+   Guardar como, o el mismo archivo elegido otra vez), leer lo que hay con
+   `inspectTarget(textoDelDisco, project.id)` (`core/shared-data/projectFile.js`).
+2. **Mismo proyecto** (`otherProject: false`): no escribir la copia entera. Fusionar con
+   `mergeOwnModule(target.project, copia, APP, { baseWork })` y escribir eso. Así solo cambia lo
+   de la app, aunque la copia sea vieja. Si `readOnly`, no escribir.
+3. **Otro proyecto** (`otherProject: true`): preguntar «Este archivo es otro proyecto
+   («título»). ¿Sustituirlo?» y, si dice que no, cancelar.
+4. **Archivo nuevo o vacío** (`exists: false`): escribir la copia tal cual.
+5. **Recordar el archivo** tras recargar (Chrome y Edge): guardar el enlace al archivo
+   (`FileSystemFileHandle`) en IndexedDB junto al id del proyecto y, al guardar, pedir permiso
+   con `requestPermission({ mode: "readwrite" })`. Es comodidad: la seguridad la dan 1-3.
+6. Donde no se puede leer el archivo (Safari, Firefox: solo descarga), la descarga lleva el
+   nombre del proyecto y nunca sobrescribe nada: no hace falta más.
+
 ## Qué tendría que hacer cada app (cuando Juan lo apruebe)
 
 - **SET**: guardar y abrir `.mordi` con estas funciones, con sus plantas en
