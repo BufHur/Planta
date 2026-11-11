@@ -86,6 +86,11 @@ y no salta a otros modulos salvo que se le pida expresamente.
   recomendar subir: el objetivo es gastar lo justo sin perder calidad.
 - Si a mitad de tarea se atasca o la tarea crece, lo dice y propone subir de modelo.
 - La recomendación es solo un aviso: el cambio de modelo lo hace Juan en el selector.
+- El chat central **no puede cambiar el modelo de otro chat**: solo Juan, en el selector de
+  cada chat. Por eso, antes de pasar una tarea a un chat de app, el central dice **a qué chat**
+  se refiere y **qué modelo recomienda para esa tarea**, y **espera a que Juan confirme el
+  cambio** (o diga «mándala igual») antes de enviarla. Nunca se manda la tarea y se recomienda
+  el modelo después.
 
 ## Pruebas en el navegador
 
