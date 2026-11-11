@@ -53,3 +53,18 @@ export function projectFileName(project) {
   const title = String(project?.work?.title ?? "").trim().replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ");
   return `${title || "Proyecto"}${PROJECT_EXTENSION}`;
 }
+
+// Antes de escribir en un archivo que ya existe (B7 de la auditoría del 11-11): qué hay en él.
+// - otherProject: es otro proyecto → preguntar antes de sustituirlo.
+// - project: el del disco, para fusionar con mergeOwnModule (apps) en vez de escribir la copia
+//   entera, que puede ser vieja (tras recargar la pestaña, o desde otro ordenador).
+// Un archivo vacío o que no es un proyecto se trata como nuevo.
+export function inspectTarget(diskText, projectId) {
+  if (!String(diskText ?? "").trim()) return { exists: false, otherProject: false, project: null, readOnly: false };
+  try {
+    const { project, readOnly } = readProjectFile(diskText);
+    return { exists: true, otherProject: project.id !== projectId, project, readOnly };
+  } catch {
+    return { exists: true, otherProject: true, project: null, readOnly: false, notAProject: true };
+  }
+}

@@ -56,3 +56,14 @@ test("nombre de archivo a partir del título", () => {
   assert.equal(projectFileName(sample()), "La cena.mordi");
   assert.equal(projectFileName(createStudioProject({ title: 'A/B: "C"' })), "AB C.mordi");
 });
+
+test("antes de escribir: mismo proyecto, otro proyecto o archivo nuevo", async () => {
+  const { inspectTarget } = await import("./projectFile.js");
+  const project = sample();
+  const text = writeProjectFile(project);
+  assert.equal(inspectTarget("", project.id).exists, false);
+  assert.equal(inspectTarget(text, project.id).otherProject, false);
+  assert.equal(inspectTarget(text, project.id).project.id, project.id);
+  assert.equal(inspectTarget(text, "prj_otro").otherProject, true);
+  assert.equal(inspectTarget("no es json", project.id).notAProject, true);
+});
