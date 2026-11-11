@@ -86,3 +86,9 @@ y no salta a otros modulos salvo que se le pida expresamente.
   recomendar subir: el objetivo es gastar lo justo sin perder calidad.
 - Si a mitad de tarea se atasca o la tarea crece, lo dice y propone subir de modelo.
 - La recomendación es solo un aviso: el cambio de modelo lo hace Juan en el selector.
+
+## Pruebas en el navegador
+
+- Nunca probar en la pestaña ni en el puerto donde Juan tiene abierta una app: puede tener
+  trabajo sin guardar. Cada chat abre su propio servidor y su propia pestaña, y no abre
+  ejemplos ni proyectos encima de lo que haya. Si duda de qué pestaña es de Juan, no la toca.
