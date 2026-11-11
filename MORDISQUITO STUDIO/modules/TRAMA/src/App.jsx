@@ -1645,7 +1645,7 @@ function App() {
                       before={before}
                       fragment={{ from, to, more, contCue }}
                       sceneCode={block.type === "scene-heading" ? numbering.get(block.id)?.code : null}
-                      label={labels[block.type]}
+                      label={block.dual && block.type === "character" ? `${labels[block.type]} ⇄ doble` : labels[block.type]}
                       active={block.id === doc.activeId}
                       suggestion={suggest?.blockId === block.id ? suggest : null}
                       onPickSuggestion={(item) => acceptSuggestion(block.id, item)}

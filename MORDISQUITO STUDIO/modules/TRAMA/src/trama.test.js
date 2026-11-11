@@ -845,3 +845,43 @@ test("X9: tipos al pegar: INT sin punto, SILENCIO, «1. INT. CASA», y el portap
   assert.equal(htmlToPlainText("<img src='x.png'>"), "");
   assert.equal(htmlToPlainText(""), "");
 });
+
+test("X13: el diálogo doble (^ en Fountain, DualDialogue en .fdx) se conserva al importar, guardar y exportar", async () => {
+  const { blocksToFountain } = await import("./exporters/fountainExporter.js");
+  const { blocksToFdx } = await import("./exporters/fdxExporter.js");
+  const blocks = [
+    { id: "h", type: "scene-heading", text: "INT. SALÓN - NOCHE" },
+    { id: "c1", type: "character", text: "LUCÍA" },
+    { id: "d1", type: "dialogue", text: "Te quiero." },
+    { id: "c2", type: "character", text: "TONI", dual: true },
+    { id: "p2", type: "parenthetical", text: "(a la vez)" },
+    { id: "d2", type: "dialogue", text: "Y yo a ti." },
+    { id: "c3", type: "character", text: "MARTA" },
+    { id: "d3", type: "dialogue", text: "Qué bonito." },
+  ];
+  const shape = (list) => list.map((b) => [b.type, b.text, Boolean(b.dual)]);
+  // Fountain: «TONI ^»
+  const fountain = blocksToFountain(blocks, "Obra");
+  assert.match(fountain, /^TONI \^$/m);
+  assert.deepEqual(shape(parseFountain(fountain).blocks), shape(blocks));
+  // Fountain de otra herramienta (con ^ y sin nota de TRAMA)
+  const external = parseFountain("INT. A - DÍA\n\nLUCÍA\nHola.\n\nTONI ^\nAdiós.\n");
+  assert.deepEqual(shape(external.blocks), [["scene-heading", "INT. A - DÍA", false], ["character", "LUCÍA", false], ["dialogue", "Hola.", false], ["character", "TONI", true], ["dialogue", "Adiós.", false]]);
+  // .fdx: los dos grupos dentro de <DualDialogue>
+  const fdx = blocksToFdx(blocks, "Obra");
+  assert.match(fdx, /<DualDialogue>[\s\S]*LUCÍA[\s\S]*TONI[\s\S]*<\/DualDialogue>/);
+  assert.ok(!/<DualDialogue>[\s\S]*MARTA[\s\S]*<\/DualDialogue>/.test(fdx));
+  assert.deepEqual(shape(parseFdx(fdx).blocks), shape(blocks));
+  // .fdx de Final Draft: el párrafo sin tipo que envuelve el diálogo doble no se pierde ni deja texto suelto.
+  const fromFd = parseFdx(`<FinalDraft><Content>
+<Paragraph Type="Scene Heading"><Text>INT. A - DÍA</Text></Paragraph>
+<Paragraph><DualDialogue>
+<Paragraph Type="Character"><Text>LUCÍA</Text></Paragraph><Paragraph Type="Dialogue"><Text>Hola.</Text></Paragraph>
+<Paragraph Type="Character"><Text>TONI</Text></Paragraph><Paragraph Type="Dialogue"><Text>Adiós.</Text></Paragraph>
+</DualDialogue></Paragraph>
+<Paragraph Type="Action"><Text>Se van.</Text></Paragraph></Content></FinalDraft>`);
+  assert.deepEqual(shape(fromFd.blocks), [["scene-heading", "INT. A - DÍA", false], ["character", "LUCÍA", false], ["dialogue", "Hola.", false], ["character", "TONI", true], ["dialogue", "Adiós.", false], ["action", "Se van.", false]]);
+  // Al guardar en el proyecto y volver a abrirlo, la marca sigue.
+  const project = buildStudioProjectFromTrama(blocks, "Obra");
+  assert.deepEqual(shape(blocksFromProject(project)).filter((row) => row[0] === "character"), [["character", "LUCÍA", false], ["character", "TONI", true], ["character", "MARTA", false]]);
+});

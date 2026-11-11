@@ -14,7 +14,7 @@ const FDX_TYPES = {
 
 export function blocksToFdx(blocks, title, author = "") {
   const codes = sceneNumbering(blocks);
-  const paragraphs = blocks
+  const items = blocks
     .filter((block) => String(block.text ?? "").trim())
     .map((block) => {
       const type = FDX_TYPES[block.type] ?? "Action";
@@ -27,8 +27,29 @@ export function blocksToFdx(blocks, title, author = "") {
         if (block.joinPrevious) parts.push("sigue");
       }
       const properties = parts.length ? `\n      <SceneProperties Title="${escapeXml(`TRAMA: ${parts.join("; ")}`)}"/>` : "";
-      return `    <Paragraph Type="${type}"${number}>${properties}\n      <Text>${escapeXml(String(block.text).trim())}</Text>\n    </Paragraph>`;
+      return { block, xml: `    <Paragraph Type="${type}"${number}>${properties}\n      <Text>${escapeXml(String(block.text).trim())}</Text>\n    </Paragraph>` };
     });
+
+  // Cada personaje con lo que le sigue forma un grupo; el grupo del personaje marcado como doble se junta con
+  // el anterior dentro de <DualDialogue>, como lo guarda Final Draft.
+  const groups = [];
+  items.forEach((item) => {
+    const last = groups.at(-1);
+    if (last?.speech && ["dialogue", "parenthetical"].includes(item.block.type)) last.items.push(item);
+    else groups.push({ speech: item.block.type === "character", dual: item.block.type === "character" && Boolean(item.block.dual), items: [item] });
+  });
+  const merged = [];
+  groups.forEach((group) => {
+    const previous = merged.at(-1);
+    if (group.dual && previous?.speech && !previous.paired) {
+      previous.items.push(...group.items);
+      previous.paired = true;
+    } else merged.push({ ...group, paired: false });
+  });
+  const paragraphs = merged.map((group) => {
+    const xml = group.items.map((item) => item.xml).join("\n");
+    return group.paired ? `    <Paragraph>\n      <DualDialogue>\n${xml}\n      </DualDialogue>\n    </Paragraph>` : xml;
+  });
 
   const titlePage = [
     `      <Paragraph Type="Title"><Text>${escapeXml(String(title ?? "").trim())}</Text></Paragraph>`,

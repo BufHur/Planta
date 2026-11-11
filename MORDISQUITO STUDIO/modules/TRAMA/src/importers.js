@@ -47,7 +47,13 @@ function sceneFields(code, meta) {
 export function parseFdx(xml) {
   const text = String(xml ?? "");
   if (!/<FinalDraft[\s>]/i.test(text)) throw new Error("El archivo no parece un guion de Final Draft (.fdx).");
-  const content = text.match(/<Content>([\s\S]*?)<\/Content>/i)?.[1] ?? text;
+  const raw = text.match(/<Content>([\s\S]*?)<\/Content>/i)?.[1] ?? text;
+  // Diálogo doble: los dos grupos van dentro de <DualDialogue>, que envuelve a un párrafo sin tipo. Se abre el
+  // envoltorio y se marca el personaje del segundo grupo.
+  const content = raw.replace(/<Paragraph\b[^>]*>\s*<DualDialogue\b[^>]*>([\s\S]*?)<\/DualDialogue>\s*<\/Paragraph>/gi, (all, inner) => {
+    let characters = 0;
+    return inner.replace(/<Paragraph\b([^>]*\bType="Character"[^>]*)>/gi, (open, attrs) => (++characters === 2 ? `<Paragraph ${attrs} Dual="Yes">` : open));
+  });
   const blocks = [];
   for (const match of content.matchAll(/<Paragraph\b([^>]*)>([\s\S]*?)<\/Paragraph>/gi)) {
     const type = FDX_TYPES[(match[1].match(/\bType="([^"]*)"/i)?.[1] ?? "").toLowerCase()];
@@ -55,6 +61,7 @@ export function parseFdx(xml) {
     const value = [...match[2].matchAll(/<Text\b[^>]*>([\s\S]*?)<\/Text>/gi)].map((part) => decodeXml(part[1])).join("");
     if (!value.trim()) continue;
     const block = createBlock(type, normalizeTextForType(type, value));
+    if (type === "character" && /\bDual="Yes"/i.test(match[1])) block.dual = true;
     if (type === "scene-heading") {
       const code = match[1].match(/\bNumber="([^"]*)"/i)?.[1] ?? "";
       const title = match[2].match(/<SceneProperties\b[^>]*\bTitle="([^"]*)"/i)?.[1];
@@ -141,9 +148,12 @@ export function parseFountain(source) {
       continue;
     }
     const forcedCharacter = line.startsWith("@");
-    const name = line.replace(/^@/, "").replace(/\s*\^$/, "");
+    // «^» al final del nombre: diálogo doble (habla a la vez que el personaje anterior).
+    const dual = /\^\s*(?:⟦[^⟧]*⟧)?\s*$/.test(line);
+    const name = line.replace(/^@/, "").replace(/\s*\^\s*(?=⟦|$)/, "");
     if (before && next && (forcedCharacter || (name === name.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(name)))) {
       add("character", name);
+      if (dual && blocks.at(-1)?.type === "character") blocks.at(-1).dual = true;
       index += 1;
       while (index < lines.length && lines[index].trim()) {
         const speech = lines[index].trim();

@@ -47,7 +47,7 @@ export function blocksToFountain(blocks, title, author = "") {
         // Un personaje sin diálogo detrás no sería personaje en Fountain: se marca para recuperarlo.
         const following = blocks.slice(blockIndex + 1).find((item) => String(item.text ?? "").trim());
         const alone = !following || !["dialogue", "parenthetical"].includes(following.type);
-        out.push(`${alone || !/[A-ZÁÉÍÓÚÑÜ]/.test(name) || SPECIAL_START.test(name) ? "@" : ""}${name}${alone ? tramaNote(["personaje"]) : ""}`);
+        out.push(`${alone || !/[A-ZÁÉÍÓÚÑÜ]/.test(name) || SPECIAL_START.test(name) ? "@" : ""}${name}${block.dual ? " ^" : ""}${alone ? tramaNote(["personaje"]) : ""}`);
         break;
       }
       case "parenthetical":

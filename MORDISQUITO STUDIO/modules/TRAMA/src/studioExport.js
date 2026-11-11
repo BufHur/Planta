@@ -106,8 +106,9 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
     scenes: [...studioScenes.filter((scene) => scene.id), ...studioScenes.filter((scene) => !scene.id)],
     data: {
       screenplay: {
-        blocks: blocks.map(({ id, type, text, sequence, letter, storyDay, joinPrevious, sequenceTitle }) => ({
+        blocks: blocks.map(({ id, type, text, sequence, letter, storyDay, joinPrevious, sequenceTitle, dual }) => ({
           id, type, text,
+          ...(type === "character" && dual ? { dual: true } : {}),
           ...(type === "scene-heading"
             ? {
                 sequence: sequence ?? "",
