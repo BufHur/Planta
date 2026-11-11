@@ -4,6 +4,8 @@
 
 import { createProjectStore, PROJECT_PARAM, usedModules } from "../core/shared-data/projectStore.js";
 import { PROJECT_FILE_TYPES, inspectTarget, projectFileName, readProjectFile, writeProjectFile } from "../core/shared-data/projectFile.js";
+import { applyFileSave, contentSignature, planFileSave } from "../core/shared-data/fileMerge.js";
+import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
 
 // Secciones del proyecto. `url` es null mientras la app no funcione dentro de la carcasa.
 // Las tres secciones funcionan en modo incrustado: abren el proyecto del almacén y guardan solas
@@ -16,10 +18,13 @@ const EMBEDDED_PARAM = "incrustada";
 
 const store = createProjectStore();
 const $ = (id) => document.getElementById(id);
-const handles = new Map(); // id de proyecto → archivo abierto (Chrome y Edge), para guardar encima
+// id de proyecto → { handle, base, savedAt }: el archivo enlazado (Chrome y Edge, también tras
+// recargar), el proyecto tal como se leyó o escribió en él por última vez (para saber qué cambió
+// y qué cambió fuera) y la hora del último guardado.
+const files = new Map();
 let current = null;
 let section = null;
-const savedAt = new Map(); // id de proyecto → updatedAt del almacén la última vez que se guardó o abrió el archivo
+const SECTION_NAME = { TRAMA: "Guion", SET: "Planta", ORDEN: "Plan de rodaje" };
 
 const titleOf = (project) => project.work.title || "Sin título";
 const dateOf = (project) => new Date(project.updatedAt).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
@@ -60,7 +65,8 @@ async function showProject(id, sectionId = null) {
   $("home").hidden = true;
   $("workspace").hidden = false;
   $("title").value = current.work.title;
-  setStatus(handles.has(id) ? handles.get(id).name : "En este navegador");
+  refreshStatus();
+  if (!files.get(id)?.handle) restoreLink(id);
   // Por defecto, la última sección con datos; si no hay ninguna, el guion.
   const used = usedModules(current);
   openSection(sectionId ?? SECTIONS.find((item) => item.url && used.includes(item.id))?.id ?? "TRAMA");
@@ -104,21 +110,75 @@ async function openSection(id) {
   history.replaceState(null, "", `?${PROJECT_PARAM}=${encodeURIComponent(current.id)}&seccion=${section.id}`);
 }
 
+// Mensajes puntuales (errores, avisos): se ven unos segundos y luego vuelve el estado normal.
+let statusOverride = "";
+let statusTimer = 0;
 function setStatus(text) {
+  statusOverride = text;
   $("status").textContent = text;
+  $("status").classList.add("dirty");
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => {
+    statusOverride = "";
+    refreshStatus();
+  }, 8000);
+}
+
+// ¿Tiene el proyecto cambios que no están en el archivo? (X5) Se compara el contenido, no la hora.
+const isEmpty = (project) => !project.scenes.length && !Object.keys(project.modules ?? {}).length && !project.work.title;
+function isDirty(project) {
+  const entry = files.get(project.id);
+  if (!entry?.base) return !isEmpty(project);
+  return contentSignature(project) !== contentSignature(entry.base);
+}
+
+function refreshStatus() {
+  if (!current) return;
+  const entry = files.get(current.id);
+  const dirty = isDirty(current);
+  const name = entry?.handle?.name;
+  let text;
+  if (name) text = `${name} · ${dirty ? "cambios sin guardar" : entry.savedAt ? `guardado ${hourOf(entry.savedAt)}` : "sin cambios"}`;
+  else if (entry?.base) text = dirty ? "Cambios sin descargar" : `Descargado ${hourOf(entry.savedAt ?? Date.now())}`;
+  else text = "Solo en este navegador · sin archivo";
+  $("status").textContent = text;
+  $("status").classList.toggle("dirty", dirty && Boolean(entry?.base));
+}
+
+// Tras recargar: recupera el archivo enlazado y lo lee para saber qué había en él.
+async function restoreLink(id) {
+  const handle = await rememberedHandle(id);
+  if (!handle) return;
+  try {
+    if (handle.queryPermission && (await handle.queryPermission({ mode: "read" })) !== "granted") {
+      files.set(id, { handle, base: null, savedAt: null });
+    } else {
+      const { project } = readProjectFile(await (await handle.getFile()).text());
+      files.set(id, { handle, base: project.id === id ? project : null, savedAt: null });
+    }
+  } catch (error) {
+    if (error?.name === "NotFoundError") await forgetHandle(id);
+    return;
+  }
+  if (current?.id === id) refreshStatus();
 }
 
 async function importProject(text, handle = null) {
   const { project, readOnly } = readProjectFile(text);
-  // N3: si este navegador ya tiene ese proyecto con cambios posteriores al archivo, preguntar.
+  const link = handle && !readOnly ? handle : null;
+  // N3: si este navegador ya tiene ese proyecto con cambios más recientes que el archivo, preguntar.
+  // Si el contenido es el mismo, no hay nada que preguntar (el almacén pone la hora al guardar).
   const local = await store.getProject(project.id);
-  if (local && String(local.updatedAt) > String(project.updatedAt)
+  if (local && contentSignature(local) !== contentSignature(project) && String(local.updatedAt) > String(project.updatedAt)
     && !confirm(`En este navegador hay una versión de «${titleOf(local)}» más reciente que la del archivo (${dateOf(local)}). Si sigues, se sustituye por la del archivo. ¿Seguir?`)) {
+    // Se queda con la del navegador, y el archivo queda enlazado: su base es lo que hay en él.
+    files.set(local.id, { handle: link, base: project, savedAt: null });
+    if (link) rememberHandle(local.id, link);
     return showProject(local.id);
   }
   const saved = await store.saveProject(project);
-  savedAt.set(saved.id, saved.updatedAt);
-  if (handle && !readOnly) handles.set(saved.id, handle);
+  files.set(saved.id, { handle: link, base: project, savedAt: null });
+  if (link) rememberHandle(saved.id, link);
   await showProject(saved.id);
   if (readOnly) setStatus("Proyecto de una versión más nueva: se guardará como copia");
 }
@@ -165,54 +225,107 @@ $("back").onclick = async () => {
 
 // Guardar: en el archivo del proyecto (si no lo hay, pregunta dónde). Guardar como: siempre
 // pregunta dónde y el proyecto pasa a guardarse en ese archivo nuevo.
+// Antes de escribir se lee el archivo (B7) y se junta con el del navegador (X3): lo que otra
+// app o otro ordenador cambió en el archivo no se pierde.
 async function saveFile({ asCopy = false } = {}) {
   try {
     await flushSection();
     // Lo que vale es el almacén: ahí guarda cada sección lo suyo.
-    const project = await store.getProject(current.id);
-    const text = writeProjectFile(project, { app: "STUDIO" });
-    let handle = asCopy ? null : handles.get(project.id);
+    const local = await store.getProject(current.id);
+    const entry = files.get(local.id);
+    let handle = asCopy ? null : entry?.handle ?? null;
+    if (handle && !(await canWrite(handle))) handle = null;
     if (!handle && window.showSaveFilePicker) {
-      handle = await window.showSaveFilePicker({ suggestedName: projectFileName(project), types: PROJECT_FILE_TYPES });
+      handle = await window.showSaveFilePicker({ suggestedName: projectFileName(local), types: PROJECT_FILE_TYPES });
     }
+    let toWrite = local;
+    let reload = false;
     if (handle) {
-      // B7: leer antes de escribir. Otro proyecto, o el mismo con cambios hechos fuera después
-      // de abrirlo aquí: preguntar antes de sustituirlo.
-      const target = inspectTarget(await (await handle.getFile()).text(), project.id);
+      let diskText = "";
+      try {
+        diskText = await (await handle.getFile()).text();
+      } catch (error) {
+        if (error?.name !== "NotFoundError") throw error;
+        // El archivo se movió o se borró: se olvida el enlace y se explica (X10).
+        await forgetHandle(local.id);
+        files.set(local.id, { ...entry, handle: null });
+        refreshStatus();
+        setStatus("El archivo ya no está donde estaba. Usa «Guardar como…».");
+        return;
+      }
+      const target = inspectTarget(diskText, local.id);
+      if (target.readOnly) { // X12
+        setStatus("Ese archivo es de una versión más nueva: guarda una copia con «Guardar como…».");
+        return;
+      }
       if (target.exists && target.otherProject
-        && !confirm(`Ese archivo es otro proyecto${target.project ? ` («${titleOf(target.project)}»)` : ""}. ¿Sustituirlo por «${titleOf(project)}»?`)) return;
-      if (target.project && !target.otherProject && String(target.project.updatedAt) > String(savedAt.get(project.id) ?? "")
-        && !confirm("El archivo tiene cambios hechos fuera de la aplicación después de abrirlo aquí. Si sigues, se sustituyen por los de la aplicación. ¿Seguir?")) return;
+        && !confirm(`Ese archivo es otro proyecto${target.project ? ` («${titleOf(target.project)}»)` : ""}. ¿Sustituirlo por «${titleOf(local)}»?`)) return;
+      if (target.project && !target.otherProject) {
+        const base = entry?.handle && entry.handle.name === handle.name ? entry.base : null;
+        const plan = planFileSave(base, target.project, local);
+        const takeLocal = [...plan.takeLocal];
+        if (plan.conflicts.length) {
+          const names = plan.conflicts.map((id) => SECTION_NAME[id]).join(", ");
+          if (confirm(`El archivo tiene cambios hechos fuera de esta ventana en: ${names}. ¿Conservar los del archivo?
+
+Aceptar: se conservan los del archivo.
+Cancelar: te pregunto si prefieres sustituirlos.`)) {
+            plan.takeDisk.push(...plan.conflicts);
+          } else if (confirm(`¿Sustituir los cambios del archivo en ${names} por los de este proyecto? Se perderán los del archivo.`)) {
+            takeLocal.push(...plan.conflicts);
+          } else return;
+        }
+        toWrite = applyFileSave(base, target.project, local, { takeLocal });
+        reload = plan.takeDisk.length > 0;
+      }
+      if (!(await canWrite(handle))) throw Object.assign(new Error("permiso"), { name: "NotAllowedError" });
       const writable = await handle.createWritable();
-      await writable.write(text);
+      await writable.write(writeProjectFile(toWrite, { app: "STUDIO" }));
       await writable.close();
-      handles.set(project.id, handle);
-      savedAt.set(project.id, project.updatedAt);
-      setStatus(`${handle.name} · guardado ${hourOf(Date.now())}`);
-      return;
+      rememberHandle(local.id, handle);
+    } else {
+      const link = element("a", { href: URL.createObjectURL(new Blob([writeProjectFile(local, { app: "STUDIO" })], { type: "application/json" })), download: projectFileName(local) });
+      link.click();
+      URL.revokeObjectURL(link.href);
     }
-    const link = element("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: projectFileName(project) });
-    link.click();
-    URL.revokeObjectURL(link.href);
-    savedAt.set(project.id, project.updatedAt);
-    setStatus(`${link.download} · descargado ${hourOf(Date.now())}`);
+    files.set(local.id, { handle, base: toWrite, savedAt: Date.now() });
+    if (reload) {
+      // Se traen al navegador los cambios del archivo y la sección abierta los vuelve a leer.
+      current = await store.saveProject(toWrite);
+      await openSection(section.id);
+    }
+    refreshStatus();
   } catch (error) {
-    if (error?.name !== "AbortError") setStatus(error.message);
+    if (error?.name === "AbortError") return;
+    setStatus(error?.name === "NotAllowedError" ? "No hay permiso para escribir en el archivo. Usa «Guardar como…»." : "No se ha podido guardar el archivo.");
   }
 }
 
 $("save-file").onclick = () => saveFile();
 $("save-as").onclick = () => saveFile({ asCopy: true });
-window.addEventListener("keydown", (event) => {
+
+// Ctrl+S y Ctrl+Mayús+S también con el foco dentro de una sección (X8): se engancha a cada marco
+// al cargarse, en captura, para que el navegador no abra «Guardar página como».
+function shortcut(event) {
   if (!current || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
   event.preventDefault();
+  event.stopPropagation();
   saveFile({ asCopy: event.shiftKey });
+}
+window.addEventListener("keydown", shortcut);
+$("stage").addEventListener("load", () => {
+  try {
+    $("stage").contentWindow.addEventListener("keydown", shortcut, true);
+  } catch {
+    // Marco de otro origen: no se puede enganchar.
+  }
 });
 
 $("delete").onclick = async () => {
   if (!confirm(`¿Borrar «${titleOf(current)}» de este navegador? No se puede deshacer. Si no lo has guardado en un archivo, guárdalo antes.`)) return;
   await store.deleteProject(current.id);
-  handles.delete(current.id);
+  files.delete(current.id);
+  forgetHandle(current.id);
   await showHome();
 };
 
@@ -223,12 +336,12 @@ else showHome();
 
 // Aviso al cerrar si el proyecto abierto tiene cambios que no están en un archivo.
 window.addEventListener("beforeunload", (event) => {
-  if (!current) return;
-  const last = savedAt.get(current.id);
-  if (!last || String(current.updatedAt) > String(last)) event.preventDefault();
+  if (current && isDirty(current)) event.preventDefault();
 });
-// Las secciones guardan en el almacén por su cuenta: la carcasa refresca su copia para que el
-// aviso anterior sepa si hay cambios.
+
+// Las secciones guardan en el almacén por su cuenta: la carcasa refresca su copia y el rótulo.
 setInterval(async () => {
-  if (current) current = (await store.getProject(current.id)) ?? current;
-}, 3000);
+  if (!current) return;
+  current = (await store.getProject(current.id)) ?? current;
+  if (!statusOverride) refreshStatus();
+}, 1500);
