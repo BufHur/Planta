@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStudioProject, importModuleData, sceneCode } from "../../../core/shared-data/studioProject.js";
-import { detectBlockType, parseSceneHeading, reviewFormat, suggestionsFor, tabType, typeForEmptyEnter } from "./screenplayRules.js";
+import { deriveCharacters, detectBlockType, parseSceneHeading, reviewFormat, suggestionsFor, tabType, typeForEmptyEnter } from "./screenplayRules.js";
 import { COLUMNS, fragmentText, layoutScreenplay, spaceBefore, wrapLines, wrapLinesDetailed } from "./screenplayFormat.js";
 import { importScreenplay, parseFdx, parseFountain } from "./importers.js";
 import { blocksFromProject, buildStudioProjectFromTrama, formatEighths, nextLetter, sceneMeasures, sceneNumbering } from "./studioExport.js";
@@ -884,4 +884,44 @@ test("X13: el diálogo doble (^ en Fountain, DualDialogue en .fdx) se conserva a
   // Al guardar en el proyecto y volver a abrirlo, la marca sigue.
   const project = buildStudioProjectFromTrama(blocks, "Obra");
   assert.deepEqual(shape(blocksFromProject(project)).filter((row) => row[0] === "character"), [["character", "LUCÍA", false], ["character", "TONI", true], ["character", "MARTA", false]]);
+});
+
+test("X14: los personajes que salen en la acción sin hablar cuentan en la escena", async () => {
+  const { deriveScenes } = await import("./screenplayRules.js");
+  const blocks = [
+    { id: "h1", type: "scene-heading", text: "INT. SALÓN - NOCHE" },
+    { id: "a1", type: "action", text: "Cenan en silencio." },
+    { id: "c1", type: "character", text: "LUCÍA" },
+    { id: "d1", type: "dialogue", text: "Hola." },
+    { id: "c2", type: "character", text: "TONI" },
+    { id: "d2", type: "dialogue", text: "Qué tal." },
+    { id: "c3", type: "character", text: "MARTA RUIZ" },
+    { id: "d3", type: "dialogue", text: "Buenas." },
+    { id: "h2", type: "scene-heading", text: "EXT. CALLE - DÍA" },
+    { id: "a2", type: "action", text: "Toni camina bajo la lluvia. Pasa junto a Lucia sin saludar. Marta mira desde lejos." },
+    { id: "h3", type: "scene-heading", text: "INT. COCHE - DÍA" },
+    { id: "a3", type: "action", text: "Un coche vacío. Los tonificantes del salpicadero." },
+  ];
+  const scenes = deriveScenes(blocks);
+  assert.deepEqual(scenes[0].characters, ["LUCÍA", "TONI", "MARTA RUIZ"]); // las que hablan, en su orden
+  // Sin hablar en la 2.ª: Toni (por su nombre), Lucía (sin tilde) y Marta (por su nombre de pila).
+  assert.deepEqual([...scenes[1].characters].sort(), ["LUCÍA", "MARTA RUIZ", "TONI"]);
+  // Palabras enteras: «tonificantes» no es Toni.
+  assert.deepEqual(scenes[2].characters, []);
+  // Llegan al proyecto: la escena 2 tiene sus tres personajes.
+  const project = buildStudioProjectFromTrama(blocks, "Obra");
+  const names = new Map(project.characters.map((c) => [c.id, c.name]));
+  const second = project.scenes.find((scene) => scene.heading === "EXT. CALLE - DÍA");
+  assert.deepEqual(second.characterIds.map((id) => names.get(id)).sort(), ["LUCÍA", "MARTA RUIZ", "TONI"]);
+  // Los personajes (y su cuenta de apariciones con diálogo) no cambian.
+  assert.deepEqual(deriveCharacters(blocks).map((c) => [c.name, c.count]), [["LUCÍA", 1], ["MARTA RUIZ", 1], ["TONI", 1]]);
+  // Dos personajes con el mismo nombre de pila no se confunden por el nombre de pila.
+  const twins = deriveScenes([
+    { id: "h", type: "scene-heading", text: "INT. A - DÍA" },
+    { id: "c1", type: "character", text: "ANA PÉREZ" }, { id: "d1", type: "dialogue", text: "Hola." },
+    { id: "c2", type: "character", text: "ANA RUIZ" }, { id: "d2", type: "dialogue", text: "Hola." },
+    { id: "h2", type: "scene-heading", text: "INT. B - DÍA" },
+    { id: "a", type: "action", text: "Ana entra. Ana Ruiz sonríe." },
+  ]);
+  assert.deepEqual(twins[1].characters, ["ANA RUIZ"]);
 });

@@ -222,6 +222,7 @@ export function deriveScenes(blocks) {
         time: parsed.time,
         valid: parsed.valid,
         characters: new Set(),
+        actionText: "",
         blockCount: 1,
       };
       scenes.push(currentScene);
@@ -233,12 +234,37 @@ export function deriveScenes(blocks) {
     if (block.type === "character" && normalizeCharacterName(block.text)) {
       currentScene.characters.add(normalizeCharacterName(block.text));
     }
+    if (block.type === "action") currentScene.actionText += ` ${block.text}`;
   });
 
-  return scenes.map((scene) => ({
-    ...scene,
-    characters: Array.from(scene.characters),
-  }));
+  // Un personaje que sale en la acción sin hablar también está en la escena (M11, X14): se reconoce por
+  // su nombre o su nombre de pila entre los personajes del guion, sin importar tildes ni mayúsculas.
+  const matchers = characterMatchers(blocks);
+  return scenes.map(({ actionText, ...scene }) => {
+    const present = new Set(scene.characters);
+    matchers.forEach(({ name, pattern }) => {
+      if (!present.has(name) && pattern.test(actionText)) present.add(name);
+    });
+    return { ...scene, characters: Array.from(present) };
+  });
+}
+
+const stripAccents = (value) => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Para cada personaje que habla en el guion, cómo buscarlo en un texto: su nombre entero y, si ninguno de los
+// otros personajes empieza igual, su primer nombre (LUCÍA MARTÍN → «Lucía»). Palabras enteras.
+function characterMatchers(blocks) {
+  const names = deriveCharacters(blocks).map((character) => character.name);
+  const firstWords = names.map((name) => stripAccents(name).split(/\s+/)[0]);
+  return names.map((name, index) => {
+    const full = stripAccents(name);
+    const first = firstWords[index];
+    const unique = first.length >= 3 && firstWords.filter((word) => word === first).length === 1;
+    const alternatives = [escapeRegExp(full), ...(unique && first !== full ? [escapeRegExp(first)] : [])];
+    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join("|")})(?![\\p{L}\\p{N}])`, "u");
+    return { name, test: (text) => pattern.test(stripAccents(text)), pattern: { test: (text) => pattern.test(stripAccents(text)) } };
+  });
 }
 
 export function deriveCharacters(blocks) {
