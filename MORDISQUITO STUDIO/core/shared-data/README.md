@@ -44,7 +44,7 @@ SET, ORDEN…) es una puerta a ese proyecto:
                  phone, email, agent, measurements, dates }],
   modules: {
     TRAMA:  { screenplay },          // guion
-    BIBLIA: { … },                   // fichas de personaje
+    BIBLIA: { sheets: { <id de personaje>: { age, physical, personality, goal, relations, notes, image } } }, // fichas (TRAMA)
     SET:    { … },                   // escenarios dibujados y plantas por escena
     ORDEN:  { … },                   // días y orden de rodaje
   },
