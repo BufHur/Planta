@@ -757,3 +757,65 @@ test("N6: renombrar un personaje conserva su id, guarda el nombre anterior como 
   assert.equal(back.characters.find((c) => c.id === id).name, "LUCIA");
   assert.ok(!back.characters.find((c) => c.id === id).aliases.some((alias) => alias === "LUCIA"));
 });
+
+test("X1 y X2: pegar o Enter al principio de un encabezado dejan el encabezado intacto, con su id", async () => {
+  const { replaceBlockRange } = await import("./screenplayRules.js");
+  const heading = { id: "bar", type: "scene-heading", text: "INT. BAR - NOCHE", sceneId: "scn_bar", sequence: "2", letter: "A", storyDay: "3" };
+  const blocks = [
+    { id: "x", type: "action", text: "Final de la escena anterior." },
+    heading,
+    { id: "a", type: "action", text: "Toni espera." },
+  ];
+  const range = { firstId: "bar", lastId: "bar", startOffset: 0, endOffset: 0 };
+
+  // X1: pegar una escena de Word con el cursor al principio del encabezado.
+  const pasted = replaceBlockRange(blocks, range, "INT. CALLE - DÍA\r\nLlueve.\r\nNo puedo más.");
+  assert.deepEqual(pasted.blocks.map((b) => [b.type, b.text]), [
+    ["action", "Final de la escena anterior."],
+    ["scene-heading", "INT. CALLE - DÍA"],
+    ["action", "Llueve."],
+    ["action", "No puedo más."],
+    ["scene-heading", "INT. BAR - NOCHE"],
+    ["action", "Toni espera."],
+  ]);
+  const bar = pasted.blocks.find((b) => b.id === "bar");
+  assert.deepEqual(bar, heading); // el mismo bloque, con su id, su sceneId, su secuencia, su letra y su día de ficción
+  assert.ok(!pasted.blocks.slice(0, 4).some((b) => b.id === "bar" || b.text.includes("BAR")));
+  assert.equal(pasted.blocks.at(-2), bar);
+  assert.equal(new Set(pasted.blocks.map((b) => b.id)).size, pasted.blocks.length);
+  assert.equal(pasted.caret.id, pasted.blocks[3].id);
+
+  // X2: Enter con el cursor al principio del encabezado: línea vacía nueva ARRIBA (acción) y el encabezado no se mueve.
+  const gap = replaceBlockRange(blocks, range, "\n", { enter: true });
+  assert.deepEqual(gap.blocks.map((b) => [b.type, b.text]), [
+    ["action", "Final de la escena anterior."],
+    ["action", ""],
+    ["scene-heading", "INT. BAR - NOCHE"],
+    ["action", "Toni espera."],
+  ]);
+  assert.equal(gap.blocks[2], heading);
+  assert.deepEqual(gap.caret, { id: "bar", offset: 0 });
+
+  // En una acción, Enter al principio también abre la línea arriba y el texto se queda en su bloque.
+  const action = replaceBlockRange(blocks, { firstId: "a", lastId: "a", startOffset: 0, endOffset: 0 }, "\n", { enter: true });
+  assert.deepEqual(action.blocks.slice(-2).map((b) => [b.id === "a", b.type, b.text]), [[false, "action", ""], [true, "action", "Toni espera."]]);
+
+  // En medio o al final del encabezado, Enter sigue partiendo el bloque como siempre.
+  const middle = replaceBlockRange(blocks, { firstId: "bar", lastId: "bar", startOffset: 8, endOffset: 8 }, "\n", { enter: true });
+  assert.deepEqual(middle.blocks.slice(1, 3).map((b) => [b.id === "bar", b.text]), [[true, "INT. BAR"], [false, " - NOCHE"]]);
+
+  // Y con el id del proyecto: el guion con el encabezado intacto mantiene la escena (planta y tira) tras guardar.
+  const { project: fromSet } = importModuleData(createStudioProject({ title: "Obra" }), "SET", {
+    sequences: [{ ref: "q", number: "1" }],
+    locations: [{ ref: "l", name: "Bar" }],
+    scenes: [{ ref: "s", sequenceRef: "q", letter: "A", locationRef: "l", intExt: "INT.", timeOfDay: "NOCHE" }],
+  });
+  const loaded = blocksFromProject(fromSet);
+  const barBlock = loaded.find((b) => b.type === "scene-heading");
+  const withPaste = replaceBlockRange(loaded, { firstId: barBlock.id, lastId: barBlock.id, startOffset: 0, endOffset: 0 }, "INT. CALLE - DÍA\nLlueve.");
+  const saved = buildStudioProjectFromTrama(withPaste.blocks, "Obra", fromSet);
+  const barScene = saved.scenes.find((s) => s.status !== "missing" && s.heading === "INT. BAR - NOCHE");
+  assert.equal(barScene.id, fromSet.scenes[0].id);
+  const withGap = replaceBlockRange(loaded, { firstId: barBlock.id, lastId: barBlock.id, startOffset: 0, endOffset: 0 }, "\n", { enter: true });
+  assert.equal(buildStudioProjectFromTrama(withGap.blocks, "Obra", fromSet).scenes.find((s) => s.status !== "missing" && s.heading === "INT. BAR - NOCHE").id, fromSet.scenes[0].id);
+});

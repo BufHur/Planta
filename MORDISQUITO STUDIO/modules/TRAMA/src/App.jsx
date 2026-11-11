@@ -774,6 +774,12 @@ function App() {
         return;
       }
       const [beforeText, afterText] = splitTextAt(rawText, caretOffset);
+      if (!beforeText.trim() && afterText.trim()) {
+        // Enter al principio de un bloque con texto (sobre todo un encabezado): se abre una línea vacía
+        // ARRIBA y el bloque conserva su identidad, su planta y su tira (X2).
+        replaceRange(currentRange(event.currentTarget), "\n", { enter: true });
+        return;
+      }
       const currentType = afterText.trim() ? block.type : detectBlockType(block.type, beforeText);
       const nextType = afterText.trim() ? currentType : nextLogicalType(currentType);
       splitBlockAfter(block.id, nextType, beforeText, afterText, afterText.trim() ? "start" : "end", currentType);

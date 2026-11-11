@@ -468,6 +468,19 @@ export function replaceBlockRange(blocks, range, insertedText = "", { enter = fa
     };
   }
 
+  // Con el cursor al principio de un bloque que tiene texto (X1, X2), lo que entra va ENCIMA y el bloque
+  // conserva su identidad (id, número de escena, día de ficción, y con ellos su planta y su tira):
+  // pegar abre los párrafos nuevos arriba, y Enter abre una línea vacía arriba (acción si era un encabezado).
+  if (from === to && startOffset === endOffset && !before.trim() && String(first.text).trim()) {
+    if (enter) {
+      const gap = createBlock(first.type === "scene-heading" ? "action" : first.type, "");
+      return { blocks: [...head, gap, first, ...tail], caret: { id: first.id, offset: 0 } };
+    }
+    const kinds = classifyPastedParagraphs(paragraphs, blocks[from - 1]?.type ?? null);
+    const above = paragraphs.map((paragraph, index) => createBlock(kinds[index], softText(kinds[index], paragraph)));
+    return { blocks: [...head, ...above, first, ...tail], caret: { id: above.at(-1).id, offset: paragraphs.at(-1).length } };
+  }
+
   let types;
   if (enter) {
     types = [first.type, after.trim() ? first.type : nextLogicalType(first.type)];
