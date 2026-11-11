@@ -20,6 +20,9 @@ producción, a partir del guion de TRAMA o desde cero.
   archivo en Chrome/Edge (releyéndolo y cambiando solo lo de ORDEN); si no, «Guardar archivo»
   pregunta dónde o descarga `Título.mordi`. Un archivo de una versión más nueva se abre en
   solo lectura.
+  Antes de escribir siempre lee el archivo: si es el mismo proyecto fusiona (solo cambia lo de
+  ORDEN, aunque tu copia sea vieja); si es otro, pregunta; al abrir, si el navegador tiene una
+  copia más reciente, pregunta. El enlace al archivo se recuerda tras recargar (Chrome y Edge).
 
 Pantalla del design-system (como SET): marca, cabecera con las cuatro vistas y un solo botón
 principal «Exportar PDF» (exporta lo que se ve), panel izquierdo y panel derecho «Propiedades».
