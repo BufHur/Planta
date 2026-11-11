@@ -66,7 +66,7 @@ Todos los datos compartidos llevan además:
 | --- | --- | --- |
 | Secuencias, escenas, personajes, localizaciones (y episodios) | TRAMA | Los leen; si aún no existen pueden crearlos como provisionales |
 | Planos (`shots`) y guion técnico | SET | Los leen; ORDEN suma los tiempos como sugerencia |
-| Fichas de personaje | BIBLIA, en `modules.BIBLIA` | Las leen |
+| Fichas de personaje | TRAMA (pestaña de fichas), en `modules.BIBLIA` (`MODULE_SECTIONS`) | Las leen |
 | Escenarios dibujados y plantas | SET, en `modules.SET` | Las leen |
 | Días y orden de rodaje, partes de escena (1/2, 2/2) | ORDEN, en `modules.ORDEN` | Los leen |
 | Reparto y equipo técnico (`people`) | ORDEN (hasta que exista la app de producción) | Los leen |

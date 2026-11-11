@@ -22,6 +22,13 @@ const IMPORT_ORDER = ["episodes", "sequences", "characters", "locations", "scene
 // llega el dueño, reconoce el provisional y se queda con él sin cambiar su id.
 // Las fichas de personaje (BIBLIA), las plantas (SET) y los días de rodaje (ORDEN) viven en
 // el apartado de cada módulo, dentro de `modules`.
+// Apartados de `modules` que escribe cada app, además del suyo. Las fichas de personaje
+// (BIBLIA) son una pestaña de TRAMA.
+export const MODULE_SECTIONS = {
+  TRAMA: ["TRAMA", "BIBLIA"],
+};
+export const sectionsOf = (module) => MODULE_SECTIONS[module] ?? [module];
+
 export const OWNERSHIP = {
   episodes: "TRAMA",
   sequences: "TRAMA",

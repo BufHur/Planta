@@ -4,7 +4,7 @@
 // de su copia solo se lleva lo que es suyo según el contrato. Lo demás, y lo que no entiende,
 // se queda como está en el disco. Nació en ORDEN (`mergeOwn`) y vale para todas las apps.
 
-import { COLLECTIONS, FIELD_OWNERSHIP, FILLABLE, OWNERSHIP, canEdit } from "./studioProject.js";
+import { COLLECTIONS, FIELD_OWNERSHIP, FILLABLE, OWNERSHIP, canEdit, sectionsOf } from "./studioProject.js";
 
 const empty = (value) => value === null || value === undefined || String(value).trim() === "";
 const filling = (kind, entity, key, module) => FILLABLE[kind]?.includes(key) && !canEdit(kind, entity, module);
@@ -40,7 +40,7 @@ function withFilledBy(entity, filledBy) {
 
 // Une la copia de la app con el proyecto del disco:
 // 1. work: solo los campos que la app cambió respecto a `baseWork` (lo que leyó al abrir).
-// 2. modules: el apartado de la app, de su copia; el resto, del disco.
+// 2. modules: los apartados de la app (el suyo y los de MODULE_SECTIONS), de su copia; el resto, del disco.
 // 3. Colecciones de las que es dueña: su copia, más lo que otras apps crearon entretanto.
 // 4. Sus provisionales: de su copia, salvo que el dueño ya los haya adoptado en el disco.
 // 5. Datos ajenos: del disco, con los campos que el contrato le deja escribir.
@@ -52,7 +52,10 @@ export function mergeOwnModule(stored, local, module, { baseWork = null } = {}) 
   const merged = {
     ...stored,
     work: { ...stored.work, ...changedWork },
-    modules: { ...stored.modules, ...(local.modules?.[module] !== undefined ? { [module]: local.modules[module] } : {}) },
+    modules: {
+      ...stored.modules,
+      ...Object.fromEntries(sectionsOf(module).filter((key) => local.modules?.[key] !== undefined).map((key) => [key, local.modules[key]])),
+    },
   };
   COLLECTIONS.forEach((kind) => {
     const localList = local[kind] ?? [];

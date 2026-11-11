@@ -71,3 +71,11 @@ test("una app no reescribe el provisional de otra, solo los campos que le tocan"
   assert.equal(merged.scenes[0].summary, "de SET");
   assert.equal(merged.scenes[0].pageEighths, 4);
 });
+
+test("TRAMA guarda también las fichas de personaje (BIBLIA); otras apps no", () => {
+  const disk = { ...base(), modules: { SET: { plans: [1] }, BIBLIA: { old: true } } };
+  const local = { ...disk, modules: { TRAMA: { screenplay: {} }, BIBLIA: { cards: [1] }, SET: { plans: [] } } };
+  const merged = mergeOwnModule(disk, local, "TRAMA");
+  assert.deepEqual(merged.modules, { SET: { plans: [1] }, BIBLIA: { cards: [1] }, TRAMA: { screenplay: {} } });
+  assert.deepEqual(mergeOwnModule(disk, local, "ORDEN").modules.BIBLIA, { old: true });
+});
