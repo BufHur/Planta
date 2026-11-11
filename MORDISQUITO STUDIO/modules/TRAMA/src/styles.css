@@ -1071,3 +1071,7 @@ button {
   .sidebar .search-field, .type-grid { padding-left: 10px; padding-right: 10px; }
   .type-grid { grid-template-columns: 1fr; }
 }
+
+/* Modo incrustado: sin marca, título, nuevo, abrir ni guardar archivo (los pone la carcasa) */
+.embedded-state { display: grid; place-items: center; grid-template-rows: 1fr; }
+.app-shell.embedded { grid-template-rows: 64px 1fr 54px; }

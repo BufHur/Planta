@@ -51,6 +51,8 @@ import {
   writeProjectFile,
 } from "../../../core/shared-data/projectFile.js";
 import { mergeOwnModule } from "../../../core/shared-data/mergeModule.js";
+import { createProjectStore, projectIdFromUrl } from "../../../core/shared-data/projectStore.js";
+import { EMBEDDED, saveScreenplayToStore } from "./embedded.js";
 import { SCREENPLAY_PAGE, layoutScreenplay } from "./screenplayFormat.js";
 import mordisquitoSlashes from "./assets/mordisquito-slashes-cutout.png";
 
@@ -110,6 +112,10 @@ const COPY = {
   },
 };
 
+// Modo incrustado (docs/APLICACION-UNICA.md): el proyecto viene del almacén común de la carcasa.
+const store = EMBEDDED ? createProjectStore() : null;
+const clock = () => new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+
 function loadInitialDocument() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
@@ -154,6 +160,13 @@ function App() {
   // link: { project, fileName, readOnly, baseWork, savedAt } del archivo .mordi abierto.
   const [link, setLink] = useState(loadInitialLink);
   const [fileMessage, setFileMessage] = useState("");
+  // Incrustada: { status: "loading" | "ready" | "error", id, message }. Suelta: siempre "ready".
+  const [embedded, setEmbedded] = useState({ status: EMBEDDED ? "loading" : "ready", id: null, message: "" });
+  const linkRef = useRef(null);
+  const savePending = useRef(false);
+  const saving = useRef(Promise.resolve());
+  const saveNowRef = useRef(null);
+  const ignoreChange = useRef(false);
   const [view, setView] = useState("guion");
   const fileHandleRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -177,6 +190,7 @@ function App() {
   const historyRef = useRef({ undo: [], redo: [] });
   const docRef = useRef(doc);
   docRef.current = doc;
+  linkRef.current = link;
   const persistTimer = useRef(null);
   const caretRequest = useRef(null);
 
@@ -184,6 +198,7 @@ function App() {
   // (así el cursor no salta mientras se escribe). Se llama al teclear y al cerrar la pestaña.
   function persistLiveText() {
     window.clearTimeout(persistTimer.current);
+    if (EMBEDDED) return;
     const nodes = document.querySelectorAll(".screenplay-block[data-block-id]");
     if (!nodes.length) return;
     const values = new Map(Array.from(nodes).map((node) => [node.dataset.blockId, node.innerText.replace(/\n$/, "")]));
@@ -201,15 +216,103 @@ function App() {
 
   function schedulePersist() {
     window.clearTimeout(persistTimer.current);
+    if (EMBEDDED) {
+      // Dentro de la carcasa se guarda en el almacén casi al momento: puede cambiar de sección en cualquier instante.
+      persistTimer.current = window.setTimeout(() => {
+        savePending.current = true;
+        saveNowRef.current?.();
+      }, 100);
+      return;
+    }
     persistTimer.current = window.setTimeout(persistLiveText, 500);
   }
 
+  // Guarda en el almacén del proyecto lo de TRAMA (releyendo antes el almacén). Los guardados van en fila.
+  saveNowRef.current = () => {
+    if (!EMBEDDED || embedded.status !== "ready" || !savePending.current) return saving.current;
+    savePending.current = false;
+    const base = linkRef.current ? { project: linkRef.current.project, baseWork: linkRef.current.baseWork } : null;
+    const blocks = getLiveBlocks();
+    const { author } = docRef.current;
+    // El título de la obra es de la carcasa: TRAMA envía el que leyó, sin tocarlo.
+    const title = base?.project?.work?.title || docRef.current.title;
+    saving.current = saving.current
+      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base }))
+      .then((saved) => {
+        const next = { ...(linkRef.current ?? {}), project: saved, baseWork: saved.work, fileName: "", readOnly: false, savedAt: clock() };
+        linkRef.current = next;
+        setLink(next);
+      })
+      .catch((error) => {
+        savePending.current = true;
+        setFileMessage(`No se pudo guardar en el proyecto: ${error.message}`);
+      });
+    return saving.current;
+  };
+
+  // Carga del proyecto del almacén al entrar (?proyecto=<id>&incrustada=1).
   useEffect(() => {
-    const flush = () => persistLiveText();
+    if (!EMBEDDED) return;
+    const id = projectIdFromUrl();
+    if (!id) {
+      setEmbedded({ status: "error", id: null, message: "Falta el proyecto en la dirección." });
+      return;
+    }
+    store
+      .getProject(id)
+      .then((project) => {
+        if (!project) throw new Error("No se encuentra el proyecto. Vuelve a Proyectos y ábrelo otra vez.");
+        const loaded = blocksFromProject(project);
+        const blocks = loaded.length ? loaded : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
+        const next = { project, baseWork: project.work, fileName: "", readOnly: false, savedAt: null };
+        linkRef.current = next;
+        ignoreChange.current = true;
+        historyRef.current = { undo: [], redo: [] };
+        setLink(next);
+        setDoc({ title: project.work.title || "", author: project.work.writer || "", language: "es", activeId: blocks[0].id, blocks, savedAt: null });
+        setEmbedded({ status: "ready", id, message: "" });
+      })
+      .catch((error) => setEmbedded({ status: "error", id, message: error.message }));
+  }, []);
+
+  // Cada cambio del guion se guarda en el almacén a la décima de segundo.
+  useEffect(() => {
+    if (!EMBEDDED || embedded.status !== "ready") return undefined;
+    if (ignoreChange.current) {
+      ignoreChange.current = false;
+      return undefined;
+    }
+    savePending.current = true;
+    const timer = window.setTimeout(() => saveNowRef.current?.(), 100);
+    return () => window.clearTimeout(timer);
+  }, [doc.blocks, doc.title, doc.author, embedded.status]);
+
+  useEffect(() => {
+    const flush = () => {
+      if (!EMBEDDED) return persistLiveText();
+      savePending.current = true;
+      return saveNowRef.current?.();
+    };
+    // La carcasa pide «guarda ahora» antes de cambiar de sección o de guardar el archivo y espera
+    // la respuesta: { type: "mordisquito:guardar" } → { type: "mordisquito:guardado" }.
+    const onMessage = (event) => {
+      if (!EMBEDDED || event.source !== window.parent || event.origin !== window.location.origin || event.data?.type !== "mordisquito:guardar") return;
+      savePending.current = true;
+      Promise.resolve(saveNowRef.current?.()).then(() =>
+        window.parent.postMessage(
+          { type: "mordisquito:guardado", app: "TRAMA", id: event.data.id ?? null },
+          window.location.origin === "null" ? "*" : window.location.origin,
+        ),
+      );
+    };
+    window.addEventListener("message", onMessage);
+    if (EMBEDDED) window.addEventListener("blur", flush);
     window.addEventListener("pagehide", flush);
     window.addEventListener("beforeunload", flush);
     document.addEventListener("visibilitychange", flush);
     return () => {
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("blur", flush);
       window.removeEventListener("pagehide", flush);
       window.removeEventListener("beforeunload", flush);
       document.removeEventListener("visibilitychange", flush);
@@ -237,6 +340,7 @@ function App() {
   const activeSceneIndex = scenes.findIndex((scene) => scene.id === activeScene?.id);
 
   useEffect(() => {
+    if (EMBEDDED) return;
     const savedAt = new Date().toLocaleTimeString("es-ES", {
       hour: "2-digit",
       minute: "2-digit",
@@ -257,7 +361,7 @@ function App() {
     const observer = new ResizeObserver(fit);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, []);
+  }, [embedded.status]);
 
   // El menú Exportar se cierra al pulsar fuera o con Esc.
   useEffect(() => {
@@ -285,6 +389,7 @@ function App() {
   }, [panelWidths]);
 
   useEffect(() => {
+    if (EMBEDDED) return;
     try {
       if (link) localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(link));
       else localStorage.removeItem(PROJECT_STORAGE_KEY);
@@ -871,10 +976,20 @@ function App() {
     scene.title.toLowerCase().includes(query.toLowerCase()),
   );
 
+  if (embedded.status !== "ready") {
+    return (
+      <main className="app-shell embedded-state">
+        <p className="empty-note" role="status">
+          {embedded.status === "loading" ? "Cargando el proyecto…" : embedded.message}
+        </p>
+      </main>
+    );
+  }
+
   return (
-    <main className="app-shell">
+    <main className={EMBEDDED ? "app-shell embedded" : "app-shell"}>
       <header className="topbar">
-        <div className="brand-cluster">
+        {EMBEDDED ? <div /> : <div className="brand-cluster">
           <div className="brand-lockup">
             <div className="brand-row">
               <div className="brand-word">TRAMA</div>
@@ -888,19 +1003,21 @@ function App() {
             <div className="brand-role">{copy.appRole}</div>
             <div className="brand-byline">{copy.byline}</div>
           </div>
-        </div>
+        </div>}
 
         <div className="document-status">
           <div className="title-row">
-            <label className="title-field">
-              <span>{copy.titleLabel}</span>
-              <input
-                value={doc.title}
-                onChange={(event) =>
-                  patchDocument((current) => ({ ...current, title: event.target.value }))
-                }
-              />
-            </label>
+            {!EMBEDDED && (
+              <label className="title-field">
+                <span>{copy.titleLabel}</span>
+                <input
+                  value={doc.title}
+                  onChange={(event) =>
+                    patchDocument((current) => ({ ...current, title: event.target.value }))
+                  }
+                />
+              </label>
+            )}
             <label className="title-field author-field" title="Guionista: sale en la portada del PDF y se guarda en el proyecto">
               <span>{copy.authorLabel}</span>
               <input
@@ -912,9 +1029,11 @@ function App() {
               />
             </label>
           </div>
-          <div className="save-line" title={link ? "Archivo de proyecto" : "Solo en este navegador"}>
+          <div className="save-line" title={EMBEDDED ? "Se guarda solo en el proyecto" : link ? "Archivo de proyecto" : "Solo en este navegador"}>
             <Save size={13} />
-            {link
+            {EMBEDDED
+              ? `Proyecto · ${link?.savedAt ? `guardado ${link.savedAt}` : "al día"}`
+              : link
               ? `${link.fileName}${link.readOnly ? " · solo lectura" : link.savedAt ? ` · guardado ${link.savedAt}` : " · sin guardar"}`
               : `En este navegador · ${doc.savedAt || "--:--"}`}
           </div>
@@ -926,12 +1045,16 @@ function App() {
         </div>
 
         <div className="top-actions">
-          <button className="icon-button" title="Nuevo" onClick={createNewDocument}>
-            <Plus size={18} />
-          </button>
-          <button className="icon-button" title="Abrir proyecto (.mordi) o importar guion (.fdx, .fountain)" onClick={openFile}>
-            <FolderOpen size={18} />
-          </button>
+          {!EMBEDDED && (
+            <button className="icon-button" title="Nuevo" onClick={createNewDocument}>
+              <Plus size={18} />
+            </button>
+          )}
+          {!EMBEDDED && (
+            <button className="icon-button" title="Abrir proyecto (.mordi) o importar guion (.fdx, .fountain)" onClick={openFile}>
+              <FolderOpen size={18} />
+            </button>
+          )}
           <input
             ref={fileInputRef}
             className="visually-hidden"
@@ -943,10 +1066,12 @@ function App() {
               if (file) loadFile(file);
             }}
           />
-          <button className="quiet-button" title="Abrir un guion de ejemplo" onClick={openExample}>
-            <BookOpen size={16} />
-            <span className="btn-label">Ejemplo</span>
-          </button>
+          {!EMBEDDED && (
+            <button className="quiet-button" title="Abrir un guion de ejemplo" onClick={openExample}>
+              <BookOpen size={16} />
+              <span className="btn-label">Ejemplo</span>
+            </button>
+          )}
           <button
             className={showBlockGuides ? "quiet-button active" : "quiet-button"}
             title="Mostrar u ocultar etiquetas de bloque"
@@ -981,14 +1106,16 @@ function App() {
               </div>
             )}
           </div>
-          <button
-            className="quiet-button"
-            title="Guardar el proyecto (.mordi): lo abren SET y ORDEN"
-            onClick={() => saveFile()}
-          >
-            <Database size={16} />
-            <span className="btn-label">{copy.exportStudio}</span>
-          </button>
+          {!EMBEDDED && (
+            <button
+              className="quiet-button"
+              title="Guardar el proyecto (.mordi): lo abren SET y ORDEN"
+              onClick={() => saveFile()}
+            >
+              <Database size={16} />
+              <span className="btn-label">{copy.exportStudio}</span>
+            </button>
+          )}
           <button
             className="primary-button"
             onClick={() =>

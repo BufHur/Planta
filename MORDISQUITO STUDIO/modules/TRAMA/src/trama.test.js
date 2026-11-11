@@ -370,3 +370,42 @@ test("exportar a Fountain fuerza lo que se confundiría con otra cosa", async ()
   assert.equal(back.blocks[0].text, "FLASHBACK EN EL PATIO");
   assert.equal(back.blocks[1].type, "action");
 });
+
+test("modo incrustado: guarda en el almacén solo lo de TRAMA y respeta lo que otras secciones escribieron", async () => {
+  const { createProjectStore, memoryBackend } = await import("../../../core/shared-data/projectStore.js");
+  const { saveScreenplayToStore } = await import("./embedded.js");
+  const store = createProjectStore(memoryBackend());
+  const created = await store.createProject({ title: "La cena" });
+  // SET llega primero con una escena y su planta.
+  const withSet = importModuleData(await store.getProject(created.id), "SET", {
+    sequences: [{ ref: "q", number: "1", title: "La cena" }],
+    locations: [{ ref: "l", name: "Salón" }],
+    scenes: [{ ref: "s", sequenceRef: "q", letter: "A", locationRef: "l", intExt: "INT.", timeOfDay: "NOCHE" }],
+    data: { plans: [1] },
+  }).project;
+  await store.saveProject(withSet);
+
+  // TRAMA entra: parte de las escenas de SET y las adopta sin duplicarlas.
+  const loaded = await store.getProject(created.id);
+  const blocks = blocksFromProject(loaded);
+  const base = { project: loaded, baseWork: loaded.work };
+  blocks.push({ id: "n", type: "scene-heading", text: "EXT. CALLE - NOCHE" });
+  blocks.push({ id: "m", type: "action", text: "Llueve." });
+  const first = await saveScreenplayToStore(store, created.id, { blocks, title: "La cena", author: "Ana Prueba", base });
+  assert.equal(first.work.writer, "Ana Prueba");
+  assert.equal(first.scenes.filter((scene) => scene.status === "active").length, 2);
+  assert.deepEqual(first.modules.SET, { plans: [1] });
+
+  // Mientras tanto, ORDEN escribe su apartado y la carcasa cambia el título de la obra.
+  const stored = await store.getProject(created.id);
+  await store.saveProject({ ...stored, work: { ...stored.work, title: "La cena (v2)" }, modules: { ...stored.modules, ORDEN: { days: [1, 2] } } });
+
+  // TRAMA vuelve a guardar con su copia vieja: no pisa ni el título ni ORDEN.
+  blocks.push({ id: "o", type: "action", text: "Más lluvia." });
+  const second = await saveScreenplayToStore(store, created.id, { blocks, title: "La cena", author: "Ana Prueba", base: { project: first, baseWork: first.work } });
+  assert.equal(second.work.title, "La cena (v2)");
+  assert.deepEqual(second.modules.ORDEN, { days: [1, 2] });
+  assert.deepEqual(second.modules.SET, { plans: [1] });
+  assert.equal(second.modules.TRAMA.screenplay.blocks.at(-1).text, "Más lluvia.");
+  await assert.rejects(() => saveScreenplayToStore(store, "no-existe", { blocks, title: "X", base }), /No existe/);
+});
