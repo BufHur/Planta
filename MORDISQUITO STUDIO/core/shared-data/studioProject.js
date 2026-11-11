@@ -94,7 +94,7 @@ export function createStudioProject({ title = "", createdBy = null } = {}) {
     createdAt: stamp,
     updatedAt: stamp,
     createdBy,
-    work: { title: text(title), production: "", direction: "", logo: "" }, // logo: imagen (data URL) de la productora
+    work: { title: text(title), writer: "", production: "", direction: "", logo: "" }, // writer: guionista; logo: imagen (data URL) de la productora
     episodes: [],
     sequences: [],
     scenes: [],

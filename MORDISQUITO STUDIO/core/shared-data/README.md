@@ -29,7 +29,7 @@ SET, ORDEN…) es una puerta a ese proyecto:
   schema: "mordisquito-studio-project",
   schemaVersion: 2,
   id: "prj_…", createdAt, updatedAt, createdBy,
-  work: { title, production, direction, logo },                  // logo: imagen de la productora
+  work: { title, writer, production, direction, logo },          // writer: guionista; logo: imagen de la productora
   episodes:   [{ id, number, title, order }],                     // opcional (series)
   sequences:  [{ id, episodeId, number: "3", title: "El robo", order }],
   scenes:     [{ id, sequenceId, letter: "B", heading, locationId, intExt, timeOfDay,
