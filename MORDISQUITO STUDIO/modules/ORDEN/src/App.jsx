@@ -260,8 +260,8 @@ function Planner({ project, source, file, onFile, onChange }) {
     // La carcasa puede pedir «guarda ahora» antes de cambiar de sección o de guardar el archivo,
     // y esperar la respuesta: { type: "mordisquito:guardar" } → { type: "mordisquito:guardado" }.
     const onMessage = (event) => {
-      if (event.source !== window.parent || event.data?.type !== "mordisquito:guardar") return;
-      saveNow.current().then(() => window.parent.postMessage({ type: "mordisquito:guardado", app: MODULE, id: event.data.id ?? null }, "*"));
+      if (event.source !== window.parent || event.origin !== window.location.origin || event.data?.type !== "mordisquito:guardar") return;
+      saveNow.current().then(() => window.parent.postMessage({ type: "mordisquito:guardado", app: MODULE, id: event.data.id ?? null }, window.location.origin === "null" ? "*" : window.location.origin));
     };
     window.addEventListener("pagehide", flush);
     window.addEventListener("blur", flush);
