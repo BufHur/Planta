@@ -19,8 +19,10 @@ import {
   STARTER_BLOCKS,
   TYPE_LABELS,
   createBlock,
-  cycleType,
   deriveCharacters,
+  detectBlockType,
+  tabType,
+  typeForEmptyEnter,
   deriveLocations,
   deriveScenes,
   nextLogicalType,
@@ -388,14 +390,16 @@ function App() {
     });
   }
 
-  function splitBlockAfter(id, type, currentText, newText, placement = "start") {
+  function splitBlockAfter(id, type, currentText, newText, placement = "start", currentType) {
     patchDocument((current) => {
       const index = current.blocks.findIndex((block) => block.id === id);
       if (index === -1) return current;
       const newBlock = createBlock(type, normalizeTextForType(type, newText));
-      const blocks = current.blocks.map((block) =>
-        block.id === id ? { ...block, text: normalizeTextForType(block.type, currentText) } : block,
-      );
+      const blocks = current.blocks.map((block) => {
+        if (block.id !== id) return block;
+        const keptType = currentType ?? block.type;
+        return { ...block, type: keptType, text: normalizeTextForType(keptType, currentText) };
+      });
       blocks.splice(index + 1, 0, newBlock);
       pendingCaretPlacement.current = placement;
       return { ...current, blocks, activeId: newBlock.id };
@@ -493,15 +497,21 @@ function App() {
 
     if (event.key === "Enter") {
       event.preventDefault();
+      if (!rawText.trim()) {
+        const type = typeForEmptyEnter(block.type);
+        updateBlock(block.id, { type, text: "" });
+        return;
+      }
       const [beforeText, afterText] = splitTextAt(rawText, caretOffset);
-      const nextType = afterText.trim() ? block.type : nextLogicalType(block.type);
-      splitBlockAfter(block.id, nextType, beforeText, afterText, afterText.trim() ? "start" : "end");
+      const currentType = afterText.trim() ? block.type : detectBlockType(block.type, beforeText);
+      const nextType = afterText.trim() ? currentType : nextLogicalType(currentType);
+      splitBlockAfter(block.id, nextType, beforeText, afterText, afterText.trim() ? "start" : "end", currentType);
       return;
     }
 
     if (event.key === "Tab") {
       event.preventDefault();
-      const type = cycleType(block.type);
+      const type = tabType(block.type, event.shiftKey);
       updateBlock(block.id, {
         type,
         text: normalizeTextForType(type, node.innerText),
@@ -1116,7 +1126,7 @@ function App() {
           </div>
 
           <div className="help-note">
-            <strong>Enter</strong> crea el siguiente bloque lógico. <strong>Tab</strong>{" "}
+            <strong>Enter</strong> crea el siguiente bloque lógico. <strong>Tab</strong> y <strong>Mayús+Tab</strong>{" "}
             cambia el tipo del bloque activo.
           </div>
         </aside>

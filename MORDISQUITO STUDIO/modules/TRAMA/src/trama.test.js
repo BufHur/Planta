@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStudioProject, importModuleData, sceneCode } from "../../../core/shared-data/studioProject.js";
-import { parseSceneHeading, reviewFormat } from "./screenplayRules.js";
+import { detectBlockType, parseSceneHeading, reviewFormat, tabType, typeForEmptyEnter } from "./screenplayRules.js";
 import { importScreenplay, parseFdx, parseFountain } from "./importers.js";
 import { blocksFromProject, buildStudioProjectFromTrama, formatEighths, sceneNumbering } from "./studioExport.js";
 
@@ -118,4 +118,27 @@ test("los avisos de revisión numeran escenas, no bloques", () => {
     { id: "d", type: "scene-heading", text: "COCINA" },
   ];
   assert.match(reviewFormat(blocks)[0].text, /^Escena 2:/);
+});
+
+test("Tab y Mayús+Tab: ciclo corto, de ida y de vuelta", () => {
+  assert.equal(tabType("action"), "character");
+  assert.equal(tabType("character"), "scene-heading");
+  assert.equal(tabType("action", true), "shot");
+  // Con Mayús+Tab se vuelve por donde se vino, desde cualquier tipo.
+  for (const type of ["action", "character", "scene-heading", "transition", "shot"]) {
+    assert.equal(tabType(tabType(type), true), type);
+  }
+  assert.equal(tabType("dialogue"), "parenthetical");
+  assert.equal(tabType("parenthetical"), "dialogue");
+});
+
+test("lo que se escribe se reconoce: INT./EXT. en una acción es un encabezado; Enter vacío cambia el tipo", () => {
+  assert.equal(detectBlockType("action", "int. cocina - día"), "scene-heading");
+  assert.equal(detectBlockType("action", "EXT./INT. patio - tarde"), "scene-heading");
+  assert.equal(detectBlockType("action", "I/E. bar - día"), "scene-heading");
+  assert.equal(detectBlockType("action", "Interiores vacíos."), "action");
+  assert.equal(detectBlockType("action", "Ext lo dijo en voz baja"), "action");
+  assert.equal(detectBlockType("dialogue", "int. cocina"), "dialogue");
+  assert.equal(typeForEmptyEnter("action"), "scene-heading");
+  assert.equal(typeForEmptyEnter("dialogue"), "action");
 });

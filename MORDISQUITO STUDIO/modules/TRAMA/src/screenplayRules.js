@@ -89,6 +89,39 @@ export function cycleType(type) {
   return BLOCK_TYPES[(index + 1) % BLOCK_TYPES.length];
 }
 
+// Tab y Mayús+Tab: un ciclo corto con lo que más se usa al escribir. Diálogo y acotación
+// se alternan entre sí, porque casi siempre llegan solos con Enter.
+const TAB_NEXT = {
+  action: "character",
+  character: "scene-heading",
+  "scene-heading": "transition",
+  transition: "shot",
+  shot: "action",
+  dialogue: "parenthetical",
+  parenthetical: "dialogue",
+};
+const TAB_PREVIOUS = Object.fromEntries(Object.entries(TAB_NEXT).map(([from, to]) => [to, from]));
+TAB_PREVIOUS.dialogue = "parenthetical";
+TAB_PREVIOUS.parenthetical = "dialogue";
+
+export function tabType(type, backwards = false) {
+  return (backwards ? TAB_PREVIOUS : TAB_NEXT)[type] || "action";
+}
+
+// Lo que escribes puede ser otra cosa que el tipo del bloque: «int. cocina - día» en una acción
+// es un encabezado. Solo se reconoce lo inequívoco (INT./EXT. con punto o barra).
+export function detectBlockType(type, text) {
+  if (type === "action" && /^\s*(?:(?:INT|EXT)\.?\s*\/\s*(?:INT|EXT)|[IE]\s*\/\s*[IE]|INT|EXT)\.\s*\S/i.test(text)) {
+    return "scene-heading";
+  }
+  return type;
+}
+
+// Enter en un bloque vacío no añade otro: cambia el tipo (acción → encabezado, el resto → acción).
+export function typeForEmptyEnter(type) {
+  return type === "action" ? "scene-heading" : "action";
+}
+
 export function normalizeTextForType(type, text) {
   const value = text.replace(/\s+/g, " ").trim();
   if (["scene-heading", "character", "transition", "shot"].includes(type)) {
