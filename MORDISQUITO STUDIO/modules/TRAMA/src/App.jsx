@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -21,6 +21,7 @@ import {
   createBlock,
   deriveCharacters,
   detectBlockType,
+  suggestionsFor,
   tabType,
   typeForEmptyEnter,
   deriveLocations,
@@ -150,6 +151,8 @@ function App() {
   const fileHandleRef = useRef(null);
   const fileInputRef = useRef(null);
   const [query, setQuery] = useState("");
+  // Sugerencias de autocompletar: { blockId, items, index, chosen } o null.
+  const [suggest, setSuggest] = useState(null);
   const [showBlockGuides, setShowBlockGuides] = useState(true);
   const [collapsedSections, setCollapsedSections] = useState({
     scenes: false,
@@ -165,6 +168,7 @@ function App() {
   const docRef = useRef(doc);
   docRef.current = doc;
   const persistTimer = useRef(null);
+  const caretRequest = useRef(null);
 
   // Copia de seguridad del texto tal como está en pantalla, sin pasar por el estado de React
   // (así el cursor no salta mientras se escribe). Se llama al teclear y al cerrar la pestaña.
@@ -447,6 +451,38 @@ function App() {
     });
   }
 
+  // Autocompletar: al escribir un personaje o un encabezado, ofrece lo que el guion ya tiene.
+  function refreshSuggestions(editorNode) {
+    const node = getSelectedBlockNode(editorNode);
+    const block = node && docRef.current.blocks.find((item) => item.id === node.dataset.blockId);
+    if (!block || !["character", "scene-heading"].includes(block.type) || !isCaretAtEnd(node)) {
+      setSuggest(null);
+      return;
+    }
+    const known = { characters: deriveCharacters(docRef.current.blocks), locations: deriveLocations(docRef.current.blocks) };
+    const items = suggestionsFor(block.type, node.innerText.replace(/\n$/, ""), known);
+    setSuggest(items.length ? { blockId: block.id, items, index: 0, chosen: false } : null);
+  }
+
+  function acceptSuggestion(blockId, item) {
+    if (!item) return;
+    setSuggest(null);
+    // El cursor se coloca en cuanto React pinta el texto nuevo (useLayoutEffect de abajo),
+    // para que lo que se teclee a continuación no caiga al principio del bloque.
+    caretRequest.current = { id: blockId };
+    updateBlock(blockId, { text: item.text });
+  }
+
+  useLayoutEffect(() => {
+    const request = caretRequest.current;
+    if (!request) return;
+    const node = blockRefs.current.get(request.id);
+    if (!node) return;
+    caretRequest.current = null;
+    focusEditableNode(node, "end");
+    refreshSuggestions(node.closest(".page-editor"));
+  }, [doc.blocks]);
+
   function handleKeyDown(event) {
     const isUndo = (event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z";
     const isRedo =
@@ -484,6 +520,26 @@ function App() {
     const index = doc.blocks.findIndex((item) => item.id === block.id);
     const rawText = node.innerText.replace(/\n$/, "");
     const caretOffset = getCaretOffset(node);
+
+    if (suggest && suggest.blockId === block.id) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        setSuggest({ ...suggest, index: (suggest.index + step + suggest.items.length) % suggest.items.length, chosen: true });
+        return;
+      }
+      if ((event.key === "Tab" && !event.shiftKey) || (event.key === "Enter" && suggest.chosen)) {
+        event.preventDefault();
+        acceptSuggestion(block.id, suggest.items[suggest.index]);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSuggest(null);
+        return;
+      }
+      if (["Enter", "Tab"].includes(event.key)) setSuggest(null);
+    }
 
     if (event.shiftKey && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
       return;
@@ -1000,8 +1056,14 @@ function App() {
                   contentEditable
                   suppressContentEditableWarning
                   spellCheck
-                  onInput={schedulePersist}
-                  onBlur={(event) => syncEditorBlocks(event.currentTarget, true)}
+                  onInput={(event) => {
+                    schedulePersist();
+                    refreshSuggestions(event.currentTarget);
+                  }}
+                  onBlur={(event) => {
+                    setSuggest(null);
+                    syncEditorBlocks(event.currentTarget, true);
+                  }}
                   onKeyDown={handleKeyDown}
                   onKeyUp={(event) => updateActiveBlockFromSelection(event.currentTarget)}
                   onClick={handleEditorClick}
@@ -1014,6 +1076,8 @@ function App() {
                       label={labels[block.type]}
                       active={block.id === doc.activeId}
                       sceneBreak={pageBlockIndex > 0 && block.type === "scene-heading"}
+                      suggestion={suggest?.blockId === block.id ? suggest : null}
+                      onPickSuggestion={(item) => acceptSuggestion(block.id, item)}
                       setRef={(node) => {
                         if (node) blockRefs.current.set(block.id, node);
                         else blockRefs.current.delete(block.id);
@@ -1207,6 +1271,8 @@ function ScreenplayBlock({
   label,
   active,
   sceneBreak,
+  suggestion,
+  onPickSuggestion,
   setRef,
 }) {
   return (
@@ -1221,6 +1287,26 @@ function ScreenplayBlock({
       >
         {block.text}
       </div>
+      {suggestion && (
+        <div className="suggest" contentEditable={false} role="listbox" onMouseDown={(event) => event.preventDefault()}>
+          {suggestion.items.map((item, index) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected={index === suggestion.index}
+              key={item.text}
+              className={index === suggestion.index ? "suggest-item active" : "suggest-item"}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                onPickSuggestion(item);
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+          <span className="suggest-hint">Tab completa · ↑↓ elige · Esc cierra</span>
+        </div>
+      )}
     </div>
   );
 }

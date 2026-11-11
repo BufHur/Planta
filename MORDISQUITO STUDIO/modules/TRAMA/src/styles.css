@@ -893,3 +893,45 @@ button {
 .outline-summary { font: 400 15px/1.45 var(--fuente-titulos); }
 .outline-summary.empty { color: var(--piedra); font-style: italic; }
 .outline-body small { color: var(--piedra); font-size: 11.5px; }
+
+/* Autocompletar de personajes, localizaciones y momento del día */
+.suggest {
+  position: absolute;
+  top: 100%;
+  left: var(--block-offset);
+  z-index: 6;
+  min-width: 190px;
+  margin-top: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: var(--paper-soft);
+  box-shadow: 0 6px 18px rgba(17, 17, 17, 0.12);
+  font-family: "Manrope", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.suggest-item {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 12px "Manrope", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.suggest-item.active,
+.suggest-item:hover {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.suggest-hint {
+  display: block;
+  padding: 4px 8px 2px;
+  color: var(--muted);
+  font-size: 10px;
+}

@@ -117,6 +117,49 @@ export function detectBlockType(type, text) {
   return type;
 }
 
+const SETTINGS = ["INT.", "EXT.", "INT./EXT."];
+const TIMES_OF_DAY = ["DÍA", "NOCHE", "AMANECER", "ATARDECER", "TARDE", "MEDIODÍA", "MADRUGADA", "MÁS TARDE"];
+const MAX_SUGGESTIONS = 6;
+
+// Sugerencias mientras se escribe. `text` es lo escrito en el bloque; `known` trae los
+// personajes ({ name, count }) y localizaciones ({ name }) que ya tiene el guion.
+// Cada sugerencia: { label, text } con `text` = el contenido completo del bloque al aceptarla.
+export function suggestionsFor(type, text, known = {}) {
+  const typed = String(text ?? "").replace(/^\s+/, "").toUpperCase();
+  const startsWith = (candidate, prefix) => candidate.startsWith(prefix) && candidate !== prefix;
+
+  if (type === "character") {
+    if (typed.includes("(")) return [];
+    return [...(known.characters ?? [])]
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+      .filter((item) => startsWith(item.name, typed.trimEnd()))
+      .slice(0, MAX_SUGGESTIONS)
+      .map((item) => ({ label: item.name, text: item.name }));
+  }
+
+  if (type === "scene-heading") {
+    const match = typed.match(/^((?:INT|EXT)\.?\s*\/\s*(?:INT|EXT)\.?|[IE]\/[IE]\.?|INT\.?|EXT\.?)\s+(.*)$/);
+    if (!match) {
+      if (typed.includes(" ")) return [];
+      return SETTINGS.filter((setting) => startsWith(setting, typed))
+        .map((setting) => ({ label: setting, text: `${setting} ` }));
+    }
+    const [, setting, rest] = match;
+    const dash = rest.search(/\s-\s/);
+    if (dash !== -1) {
+      const timePart = rest.slice(dash).replace(/^\s-\s/, "");
+      return TIMES_OF_DAY.filter((time) => startsWith(time, timePart))
+        .map((time) => ({ label: time, text: `${typed.slice(0, typed.length - timePart.length)}${time}` }));
+    }
+    return [...(known.locations ?? [])]
+      .filter((item) => startsWith(item.name, rest.trimEnd()))
+      .slice(0, MAX_SUGGESTIONS)
+      .map((item) => ({ label: item.name, text: `${setting} ${item.name} - ` }));
+  }
+
+  return [];
+}
+
 // Enter en un bloque vacío no añade otro: cambia el tipo (acción → encabezado, el resto → acción).
 export function typeForEmptyEnter(type) {
   return type === "action" ? "scene-heading" : "action";

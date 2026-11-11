@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStudioProject, importModuleData, sceneCode } from "../../../core/shared-data/studioProject.js";
-import { detectBlockType, parseSceneHeading, reviewFormat, tabType, typeForEmptyEnter } from "./screenplayRules.js";
+import { detectBlockType, parseSceneHeading, reviewFormat, suggestionsFor, tabType, typeForEmptyEnter } from "./screenplayRules.js";
 import { importScreenplay, parseFdx, parseFountain } from "./importers.js";
 import { blocksFromProject, buildStudioProjectFromTrama, formatEighths, sceneNumbering } from "./studioExport.js";
 
@@ -141,4 +141,25 @@ test("lo que se escribe se reconoce: INT./EXT. en una acción es un encabezado; 
   assert.equal(detectBlockType("dialogue", "int. cocina"), "dialogue");
   assert.equal(typeForEmptyEnter("action"), "scene-heading");
   assert.equal(typeForEmptyEnter("dialogue"), "action");
+});
+
+test("autocompletar: personajes por frecuencia, interior/exterior, localizaciones y momento del día", () => {
+  const known = {
+    characters: [{ name: "LUCÍA", count: 5 }, { name: "LUIS", count: 2 }, { name: "MARCOS", count: 9 }],
+    locations: [{ name: "COCINA" }, { name: "COCHE DE MARCOS" }, { name: "PORTAL" }],
+  };
+  const labels = (type, text) => suggestionsFor(type, text, known).map((item) => item.label);
+  assert.deepEqual(labels("character", ""), ["MARCOS", "LUCÍA", "LUIS"]);
+  assert.deepEqual(labels("character", "lu"), ["LUCÍA", "LUIS"]);
+  assert.deepEqual(labels("character", "LUCÍA"), []);
+  assert.deepEqual(labels("character", "LUCÍA (V"), []);
+  assert.deepEqual(labels("scene-heading", ""), ["INT.", "EXT.", "INT./EXT."]);
+  assert.deepEqual(labels("scene-heading", "i"), ["INT.", "INT./EXT."]);
+  assert.deepEqual(labels("scene-heading", "x"), []);
+  assert.deepEqual(labels("scene-heading", "IN"), ["INT.", "INT./EXT."]);
+  assert.deepEqual(labels("scene-heading", "int. co"), ["COCINA", "COCHE DE MARCOS"]);
+  assert.equal(suggestionsFor("scene-heading", "INT./EXT. coc", known)[0].text, "INT./EXT. COCINA - ");
+  assert.deepEqual(labels("scene-heading", "INT. COCINA - n"), ["NOCHE"]);
+  assert.equal(suggestionsFor("scene-heading", "INT. COCINA - n", known)[0].text, "INT. COCINA - NOCHE");
+  assert.deepEqual(labels("action", "lu"), []);
 });
