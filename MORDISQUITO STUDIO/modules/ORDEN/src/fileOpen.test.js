@@ -8,7 +8,10 @@ test("B8: se pregunta solo si la copia del navegador es del mismo proyecto y má
   assert.equal(browserCopyIsNewer({ ...file, updatedAt: "2026-11-09T10:00:00.000Z" }, file), false);
   assert.equal(browserCopyIsNewer({ ...file }, file), false);
   assert.equal(browserCopyIsNewer({ ...file, id: "prj_2", updatedAt: "2026-11-12T10:00:00.000Z" }, file), false);
-  const local = { ...file, updatedAt: "2026-11-11T18:30:00.000Z" };
+  // X4: la misma copia con solo la hora más reciente (el almacén la pone al guardar) no es una versión nueva.
+  assert.equal(browserCopyIsNewer({ ...file, updatedAt: "2026-11-11T18:30:00.000Z" }, file), false);
+  assert.equal(browserCopyIsNewer({ ...file, updatedAt: "2026-11-11T18:30:00.000Z", savedWith: { app: "SET" } }, file), false);
+  const local = { ...file, updatedAt: "2026-11-11T18:30:00.000Z", modules: { ORDEN: { version: 3, days: [{ id: "d" }] } } };
   assert.equal(browserCopyIsNewer(local, file), true);
   assert.match(newerCopyQuestion(local), /«La cena» más reciente que la del archivo/);
 });

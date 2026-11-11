@@ -1,3 +1,5 @@
+import { contentSignature } from "../../../core/shared-data/fileMerge.js";
+
 // Abrir y guardar el archivo de proyecto (.mordi) sin perder trabajo: decisiones que no dependen
 // de la pantalla, para poder probarlas (auditoría 11-11, B7 y B8; docs/ARCHIVO-DE-PROYECTO.md).
 
@@ -9,10 +11,14 @@ const dateOf = (project) => {
 };
 const titleOf = (project) => project?.work?.title || "Sin título";
 
-// B8: al abrir un archivo, ¿tiene este navegador una copia del mismo proyecto con cambios
-// posteriores a los del archivo? Entonces hay que preguntar antes de sustituirla.
+// B8 y X4: al abrir un archivo, ¿tiene este navegador una copia del mismo proyecto con cambios
+// posteriores a los del archivo? Entonces hay que preguntar antes de sustituirla. Se compara el
+// contenido y no solo la hora: el almacén pone la hora al guardar, así que reabrir el mismo
+// archivo sin cambios no es una versión más reciente.
 export function browserCopyIsNewer(local, fromFile) {
-  return Boolean(local && fromFile && local.id === fromFile.id && String(local.updatedAt ?? "") > String(fromFile.updatedAt ?? ""));
+  return Boolean(local && fromFile && local.id === fromFile.id
+    && String(local.updatedAt ?? "") > String(fromFile.updatedAt ?? "")
+    && contentSignature(local) !== contentSignature(fromFile));
 }
 
 export const newerCopyQuestion = (local) =>
