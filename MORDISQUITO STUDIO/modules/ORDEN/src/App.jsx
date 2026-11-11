@@ -224,8 +224,10 @@ function Planner({ project, source, file, onFile, onChange }) {
   useEffect(() => {
     const onKey = (event) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
       const key = event.key.toLowerCase();
+      // Ctrl+S guarda y Ctrl+Mayús+S guarda como, también dentro de un campo (no en modo incrustado).
+      if (key === "s" && !EMBEDDED) { event.preventDefault(); saveFile(event.shiftKey); return; }
+      if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
       if (key === "z" && !event.shiftKey) { event.preventDefault(); undo(); }
       else if (key === "y" || (key === "z" && event.shiftKey)) { event.preventDefault(); redo(); }
     };
@@ -309,14 +311,17 @@ function Planner({ project, source, file, onFile, onChange }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsavedFile]);
 
-  async function saveFile() {
+  // `asNew` = «Guardar como…»: siempre pregunta dónde (o descarga una copia) y, tras guardar, el
+  // proyecto queda enlazado al archivo nuevo. Sin `asNew` escribe en el archivo enlazado.
+  async function saveFile(asNew = false) {
+    if (EMBEDDED) return;
     if (file?.readOnly) {
       setFileState("solo lectura: se guardó con una versión más nueva");
       return;
     }
     try {
       // Safari y Firefox: solo se puede descargar una copia nueva; no sobrescribe nada.
-      if (!file?.handle && !window.showSaveFilePicker) {
+      if ((asNew || !file?.handle) && !window.showSaveFilePicker) {
         const link = document.createElement("a");
         link.href = URL.createObjectURL(new Blob([writeProjectFile(project, { app: MODULE })], { type: PROJECT_MIME }));
         link.download = projectFileName(project);
@@ -328,7 +333,7 @@ function Planner({ project, source, file, onFile, onChange }) {
       // Regla al escribir en un archivo (B7, docs/ARCHIVO-DE-PROYECTO.md): leer siempre lo que
       // hay antes de escribir. Mismo proyecto → fusionar (solo cambia lo de ORDEN, aunque esta
       // copia sea vieja); otro proyecto → preguntar; archivo nuevo o vacío → la copia tal cual.
-      let handle = file?.handle ?? null;
+      let handle = asNew ? null : file?.handle ?? null;
       if (handle && !(await canWrite(handle))) {
         setFileState("sin permiso para escribir en el archivo");
         return;
@@ -348,7 +353,8 @@ function Planner({ project, source, file, onFile, onChange }) {
       baseWork.current.file = project.work;
       rememberHandle(project.id, handle);
       if (handle !== file?.handle) onFile({ handle, name: handle.name, readOnly: false });
-      setFileState(`archivo guardado ${clock()}`);
+      if (asNew) setFileState(`guardado como ${handle.name} ${clock()}`);
+      if (!asNew) setFileState(`archivo guardado ${clock()}`);
       if (source !== "store") setSaved(clock());
     } catch (reason) {
       if (reason?.name === "AbortError") return;
@@ -398,8 +404,12 @@ function Planner({ project, source, file, onFile, onChange }) {
           {view === "plan" && <button className="ms-boton" onClick={addNewScene} title="Si hay una jornada seleccionada, la escena entra en ella">+ Escena</button>}
           {view === "plan" && <button className="ms-boton" onClick={addDay}>+ Jornada</button>}
           {!EMBEDDED && (
-            <button className="ms-boton" onClick={saveFile} disabled={file?.readOnly}
-              title={file?.handle ? `Guarda en ${file.name} (solo cambia lo de ORDEN)` : `Guarda el proyecto en un archivo ${PROJECT_EXTENSION}`}>{file?.handle ? "Guardar" : "Guardar archivo"}</button>
+            <>
+              <button className="ms-boton" onClick={() => saveFile()} disabled={file?.readOnly}
+                title={file?.handle ? `Guarda en ${file.name} (solo cambia lo de ORDEN) · Ctrl+S` : `Guarda el proyecto en un archivo ${PROJECT_EXTENSION} · Ctrl+S`}>{file?.handle ? "Guardar" : "Guardar archivo"}</button>
+              <button className="ms-boton" onClick={() => saveFile(true)} disabled={file?.readOnly}
+                title="Guarda una copia en otro archivo (pregunta dónde) y sigue trabajando en él · Ctrl+Mayús+S">Guardar como…</button>
+            </>
           )}
           {exportPdf && <button className="ms-boton-principal" onClick={exportPdf}>Exportar PDF</button>}
         </div>

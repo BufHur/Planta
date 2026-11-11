@@ -23,6 +23,9 @@ producción, a partir del guion de TRAMA o desde cero.
   Antes de escribir siempre lee el archivo: si es el mismo proyecto fusiona (solo cambia lo de
   ORDEN, aunque tu copia sea vieja); si es otro, pregunta; al abrir, si el navegador tiene una
   copia más reciente, pregunta. El enlace al archivo se recuerda tras recargar (Chrome y Edge).
+  «Guardar como…» (Ctrl+Mayús+S) siempre pregunta dónde (o descarga una copia), aplica la misma
+  regla y deja el proyecto enlazado al archivo nuevo; Ctrl+S guarda. En modo incrustado no
+  aparecen: los pone la carcasa.
 
 Pantalla del design-system (como SET): marca, cabecera con las cuatro vistas y un solo botón
 principal «Exportar PDF» (exporta lo que se ve), panel izquierdo y panel derecho «Propiedades».
