@@ -1,5 +1,5 @@
 import { jsPDF } from "jspdf";
-import { SCREENPLAY_PAGE, blockTextLines, layoutScreenplay } from "../screenplayFormat.js";
+import { MORE_TEXT, SCREENPLAY_PAGE, blockTextLines, layoutScreenplay } from "../screenplayFormat.js";
 import { sceneNumbering } from "../studioExport.js";
 
 const PAGE = {
@@ -44,11 +44,16 @@ export function downloadPdf(blocks, title, options = {}) {
     addPageNumber(doc, pageIndex + 1);
 
     let line = 0;
-    page.entries.forEach(({ block, before }) => {
+    page.entries.forEach(({ block, before, from, to, more, contCue }) => {
       line += before;
       const format = FORMAT[block.type] || FORMAT.action;
       const text = format.uppercase ? block.text.toUpperCase() : block.text;
-      const lines = blockTextLines({ ...block, text });
+      // Un diálogo partido repite arriba el personaje con (CONT.) y pone (MÁS) debajo del tramo.
+      if (contCue) {
+        doc.text(contCue, FORMAT.character.x, PAGE.top + line * SCREENPLAY_PAGE.lineMm);
+        line += 1;
+      }
+      const lines = blockTextLines({ ...block, text }).slice(from, to);
       lines.forEach((value, lineIndex) => {
         // Si un bloque enorme no cabe en la página, sigue en otra hoja en vez de salirse.
         if (line >= SCREENPLAY_PAGE.maxLines + 3) {
@@ -59,13 +64,17 @@ export function downloadPdf(blocks, title, options = {}) {
         const y = PAGE.top + line * SCREENPLAY_PAGE.lineMm;
         if (format.align === "right") doc.text(value, format.x + format.width, y, { align: "right" });
         else doc.text(value, format.x, y);
-        if (block.type === "scene-heading" && lineIndex === 0 && codes.has(block.id)) {
+        if (block.type === "scene-heading" && from === 0 && lineIndex === 0 && codes.has(block.id)) {
           const code = codes.get(block.id).code;
           doc.text(code, SCENE_NUMBER_X.left, y);
           doc.text(code, SCENE_NUMBER_X.right, y);
         }
         line += 1;
       });
+      if (more) {
+        doc.text(MORE_TEXT, FORMAT.character.x, PAGE.top + line * SCREENPLAY_PAGE.lineMm);
+        line += 1;
+      }
     });
   });
   doc.save(`${title || "guion"}.pdf`);

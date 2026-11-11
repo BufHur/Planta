@@ -57,7 +57,7 @@ import { nameKey } from "../../../core/shared-data/studioProject.js";
 import { renameCharacterInBlocks } from "./screenplayRules.js";
 import { bibleFromProject, characterIdsOf, emptySheet } from "./studioExport.js";
 import CharacterSheets from "./CharacterSheets.jsx";
-import { SCREENPLAY_PAGE, layoutScreenplay } from "./screenplayFormat.js";
+import { MORE_TEXT, SCREENPLAY_PAGE, fragmentText, layoutScreenplay } from "./screenplayFormat.js";
 import mordisquitoSlashes from "./assets/mordisquito-slashes-cutout.png";
 
 const STORAGE_KEY = "trama.screenplay.v1";
@@ -206,9 +206,8 @@ function App() {
   function persistLiveText() {
     window.clearTimeout(persistTimer.current);
     if (EMBEDDED) return;
-    const nodes = document.querySelectorAll(".screenplay-block[data-block-id]");
-    if (!nodes.length) return;
-    const values = new Map(Array.from(nodes).map((node) => [node.dataset.blockId, node.innerText.replace(/\n$/, "")]));
+    const values = liveTexts();
+    if (!values.size) return;
     const current = docRef.current;
     const blocks = current.blocks.map((block) => (values.has(block.id) ? { ...block, text: values.get(block.id) } : block));
     try {
@@ -438,9 +437,8 @@ function App() {
       skipProgrammaticFocus.current = false;
       return;
     }
-    const node = blockRefs.current.get(doc.activeId);
-    if (!node) return;
-    focusEditableNode(node, pendingCaretPlacement.current);
+    if (!fragmentNodes(doc.activeId).length) return;
+    focusBlockAt(doc.activeId, pendingCaretPlacement.current);
     pendingCaretPlacement.current = "end";
   }, [doc.activeId]);
 
@@ -511,12 +509,7 @@ function App() {
   }
 
   function syncEditorBlocks(editorNode, normalize = false) {
-    const values = new Map(
-      Array.from(editorNode.querySelectorAll(".screenplay-block[data-block-id]")).map((node) => [
-        node.dataset.blockId,
-        normalize ? node.innerText.replace(/\n$/, "") : node.innerText.replace(/\n$/, ""),
-      ]),
-    );
+    const values = liveTexts();
     patchDocument((current) => ({
       ...current,
       blocks: current.blocks.map((item) => {
@@ -531,12 +524,7 @@ function App() {
   }
 
   function getLiveBlocks() {
-    const values = new Map(
-      Array.from(document.querySelectorAll(".screenplay-block[data-block-id]")).map((node) => [
-        node.dataset.blockId,
-        node.innerText.replace(/\n$/, ""),
-      ]),
-    );
+    const values = liveTexts();
     return doc.blocks.map((item) =>
       values.has(item.id)
         ? { ...item, text: normalizeTextForType(item.type, values.get(item.id)) }
@@ -616,12 +604,12 @@ function App() {
   function refreshSuggestions(editorNode) {
     const node = getSelectedBlockNode(editorNode);
     const block = node && docRef.current.blocks.find((item) => item.id === node.dataset.blockId);
-    if (!block || !["character", "scene-heading"].includes(block.type) || !isCaretAtEnd(node)) {
+    if (!block || !["character", "scene-heading"].includes(block.type) || blockCaretOffset(node) < liveBlockText(block.id).length) {
       setSuggest(null);
       return;
     }
     const known = { characters: deriveCharacters(docRef.current.blocks), locations: deriveLocations(docRef.current.blocks) };
-    const items = suggestionsFor(block.type, node.innerText.replace(/\n$/, ""), known);
+    const items = suggestionsFor(block.type, liveBlockText(block.id), known);
     setSuggest(items.length ? { blockId: block.id, items, index: 0, chosen: false } : null);
   }
 
@@ -637,11 +625,11 @@ function App() {
   useLayoutEffect(() => {
     const request = caretRequest.current;
     if (!request) return;
-    const node = blockRefs.current.get(request.id);
-    if (!node) return;
+    const nodes = fragmentNodes(request.id);
+    if (!nodes.length) return;
     caretRequest.current = null;
-    focusEditableNode(node, "end");
-    refreshSuggestions(node.closest(".page-editor"));
+    focusBlockAt(request.id, request.placement ?? "end");
+    refreshSuggestions(document.activeElement?.closest?.(".page-editor") ?? nodes[0].closest(".page-editor"));
   }, [doc.blocks]);
 
   function handleKeyDown(event) {
@@ -653,9 +641,9 @@ function App() {
     if (isUndo) {
       // Si hay texto tecleado que aún no está en el historial, se recoge primero y se deshace después.
       const editorNode = event.currentTarget;
-      const typed = Array.from(editorNode.querySelectorAll(".screenplay-block[data-block-id]")).some((node) => {
-        const saved = doc.blocks.find((item) => item.id === node.dataset.blockId);
-        return saved && saved.text !== node.innerText.replace(/\n$/, "");
+      const typed = Array.from(liveTexts()).some(([id, text]) => {
+        const saved = doc.blocks.find((item) => item.id === id);
+        return saved && saved.text !== text;
       });
       if (typed) {
         event.preventDefault();
@@ -679,8 +667,8 @@ function App() {
     const block = doc.blocks.find((item) => item.id === node.dataset.blockId);
     if (!block) return;
     const index = doc.blocks.findIndex((item) => item.id === block.id);
-    const rawText = node.innerText.replace(/\n$/, "");
-    const caretOffset = getCaretOffset(node);
+    const rawText = liveBlockText(block.id);
+    const caretOffset = blockCaretOffset(node);
 
     if (suggest && suggest.blockId === block.id) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -731,12 +719,29 @@ function App() {
       const type = tabType(block.type, event.shiftKey);
       updateBlock(block.id, {
         type,
-        text: normalizeTextForType(type, node.innerText),
+        text: normalizeTextForType(type, rawText),
       });
       return;
     }
 
-    if (event.key === "Backspace" && isCaretAtStart(node)) {
+    // Retroceso al principio del tramo que sigue en otra hoja: el bloque continúa, así que borra el
+    // carácter anterior (el navegador no cruza de una hoja a otra).
+    if (event.key === "Backspace" && caretOffset > 0 && getCaretOffset(node) === 0) {
+      event.preventDefault();
+      caretRequest.current = { id: block.id, placement: caretOffset - 1 };
+      updateBlock(block.id, { text: rawText.slice(0, caretOffset - 1) + rawText.slice(caretOffset) });
+      return;
+    }
+
+    // Suprimir al final de un tramo que continúa en la hoja siguiente.
+    if (event.key === "Delete" && caretOffset < rawText.length && getCaretOffset(node) >= nodeText(node).length) {
+      event.preventDefault();
+      caretRequest.current = { id: block.id, placement: caretOffset };
+      updateBlock(block.id, { text: rawText.slice(0, caretOffset) + rawText.slice(caretOffset + 1) });
+      return;
+    }
+
+    if (event.key === "Backspace" && caretOffset === 0) {
       if (index <= 0) return;
       event.preventDefault();
       const previousBlock = doc.blocks[index - 1];
@@ -754,7 +759,7 @@ function App() {
       return;
     }
 
-    if (event.key === "Delete" && isCaretAtEnd(node)) {
+    if (event.key === "Delete" && caretOffset >= rawText.length) {
       if (index >= doc.blocks.length - 1) return;
       event.preventDefault();
       const nextBlock = doc.blocks[index + 1];
@@ -792,8 +797,8 @@ function App() {
     const lastNode = startIndex <= endIndex ? endBlockNode : startBlockNode;
     const firstOffset = startIndex <= endIndex ? startOffset : endOffset;
     const lastOffset = startIndex <= endIndex ? endOffset : startOffset;
-    const before = firstNode.innerText.slice(0, firstOffset);
-    const after = lastNode.innerText.slice(lastOffset);
+    const before = liveBlockText(firstNode.dataset.blockId).slice(0, firstOffset);
+    const after = liveBlockText(lastNode.dataset.blockId).slice(lastOffset);
     const focusId = doc.blocks[firstIndex].id;
 
     patchDocument((current) => {
@@ -1382,11 +1387,12 @@ function App() {
                   onClick={handleEditorClick}
                   onMouseUp={(event) => updateActiveBlockFromSelection(event.currentTarget)}
                 >
-                  {page.entries.map(({ block, before }) => (
+                  {page.entries.map(({ block, before, from, to, more, contCue }) => (
                     <ScreenplayBlock
                       key={block.id}
                       block={block}
                       before={before}
+                      fragment={{ from, to, more, contCue }}
                       sceneCode={block.type === "scene-heading" ? numbering.get(block.id)?.code : null}
                       label={labels[block.type]}
                       active={block.id === doc.activeId}
@@ -1615,54 +1621,125 @@ function ScreenplayBlock({
   label,
   active,
   before,
+  fragment,
   sceneCode,
   suggestion,
   onPickSuggestion,
   setRef,
 }) {
+  const from = fragment?.from ?? 0;
+  const text = fragment ? fragmentText(block, fragment.from, fragment.to) : block.text;
   return (
-    <div
-      className={`block-shell ${block.type} ${active ? "active" : ""}`}
-      style={{ marginTop: `${before * SCREENPLAY_PAGE.lineHeightPx}px` }}
-    >
-      <span className="block-label" contentEditable={false}>
-        {label}
-      </span>
-      {sceneCode && (
-        <>
-          <span className="script-scene-number left" contentEditable={false} aria-hidden="true">{sceneCode}</span>
-          <span className="script-scene-number right" contentEditable={false} aria-hidden="true">{sceneCode}</span>
-        </>
-      )}
-      <div
-        ref={setRef}
-        className="screenplay-block"
-        data-block-id={block.id}
-      >
-        {block.text}
-      </div>
-      {suggestion && (
-        <div className="suggest" contentEditable={false} role="listbox" onMouseDown={(event) => event.preventDefault()}>
-          {suggestion.items.map((item, index) => (
-            <button
-              type="button"
-              role="option"
-              aria-selected={index === suggestion.index}
-              key={item.text}
-              className={index === suggestion.index ? "suggest-item active" : "suggest-item"}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                onPickSuggestion(item);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-          <span className="suggest-hint">Tab completa · ↑↓ elige · Esc cierra</span>
+    <>
+      {fragment?.contCue && (
+        <div className="ghost-line" contentEditable={false} aria-hidden="true">
+          {fragment.contCue}
         </div>
       )}
-    </div>
+      <div
+        className={`block-shell ${block.type} ${active ? "active" : ""}`}
+        style={{ marginTop: `${before * SCREENPLAY_PAGE.lineHeightPx}px` }}
+      >
+        {from === 0 && (
+          <span className="block-label" contentEditable={false}>
+            {label}
+          </span>
+        )}
+        {sceneCode && (
+          <>
+            <span className="script-scene-number left" contentEditable={false} aria-hidden="true">{sceneCode}</span>
+            <span className="script-scene-number right" contentEditable={false} aria-hidden="true">{sceneCode}</span>
+          </>
+        )}
+        <div
+          ref={setRef}
+          className="screenplay-block"
+          data-block-id={block.id}
+          data-part={from}
+        >
+          {text}
+        </div>
+        {suggestion && (
+          <div className="suggest" contentEditable={false} role="listbox" onMouseDown={(event) => event.preventDefault()}>
+            {suggestion.items.map((item, index) => (
+              <button
+                type="button"
+                role="option"
+                aria-selected={index === suggestion.index}
+                key={item.text}
+                className={index === suggestion.index ? "suggest-item active" : "suggest-item"}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  onPickSuggestion(item);
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+            <span className="suggest-hint">Tab completa · ↑↓ elige · Esc cierra</span>
+          </div>
+        )}
+      </div>
+      {fragment?.more && (
+        <div className="ghost-line" contentEditable={false} aria-hidden="true">
+          {MORE_TEXT}
+        </div>
+      )}
+    </>
   );
+}
+
+// Un bloque que cae entre dos hojas se pinta en dos tramos (dos nodos con el mismo data-block-id).
+// Estas funciones leen y colocan el cursor sobre el bloque entero.
+function fragmentNodes(id) {
+  return Array.from(document.querySelectorAll(`.screenplay-block[data-block-id="${String(id).replace(/"/g, '\\"')}"]`));
+}
+
+function nodeText(node) {
+  return node.innerText.replace(/\n$/, "");
+}
+
+// Texto de todos los bloques tal como está en pantalla (los tramos de un bloque, unidos en orden).
+function liveTexts() {
+  const values = new Map();
+  document.querySelectorAll(".screenplay-block[data-block-id]").forEach((node) => {
+    values.set(node.dataset.blockId, (values.get(node.dataset.blockId) ?? "") + nodeText(node));
+  });
+  return values;
+}
+
+function liveBlockText(id) {
+  return fragmentNodes(id).map(nodeText).join("");
+}
+
+// Caracteres que hay antes de este tramo, dentro de su bloque.
+function fragmentBase(node) {
+  const nodes = fragmentNodes(node.dataset.blockId);
+  const index = nodes.indexOf(node);
+  return nodes.slice(0, Math.max(0, index)).reduce((total, item) => total + nodeText(item).length, 0);
+}
+
+function blockCaretOffset(node) {
+  return fragmentBase(node) + getCaretOffset(node);
+}
+
+// Coloca el cursor en un bloque: al principio, al final o en un desplazamiento del texto entero.
+function focusBlockAt(id, placement) {
+  const nodes = fragmentNodes(id);
+  if (!nodes.length) return;
+  if (typeof placement !== "number") {
+    focusEditableNode(placement === "start" ? nodes[0] : nodes.at(-1), placement);
+    return;
+  }
+  let remaining = placement;
+  for (let index = 0; index < nodes.length; index += 1) {
+    const length = nodeText(nodes[index]).length;
+    if (remaining <= length || index === nodes.length - 1) {
+      focusEditableNode(nodes[index], remaining);
+      return;
+    }
+    remaining -= length;
+  }
 }
 
 function focusEditableNode(node, placement) {
@@ -1737,7 +1814,7 @@ function getTextOffsetForPoint(blockNode, container, offset) {
   const range = document.createRange();
   range.selectNodeContents(blockNode);
   range.setEnd(container, offset);
-  return range.toString().length;
+  return fragmentBase(blockNode) + range.toString().length;
 }
 
 function isSelectionAnchorBeforeFocus(selection) {

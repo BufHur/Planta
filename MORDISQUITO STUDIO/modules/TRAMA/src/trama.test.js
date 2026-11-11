@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStudioProject, importModuleData, sceneCode } from "../../../core/shared-data/studioProject.js";
 import { detectBlockType, parseSceneHeading, reviewFormat, suggestionsFor, tabType, typeForEmptyEnter } from "./screenplayRules.js";
-import { COLUMNS, layoutScreenplay, spaceBefore, wrapLines } from "./screenplayFormat.js";
+import { COLUMNS, fragmentText, layoutScreenplay, spaceBefore, wrapLines, wrapLinesDetailed } from "./screenplayFormat.js";
 import { importScreenplay, parseFdx, parseFountain } from "./importers.js";
 import { blocksFromProject, buildStudioProjectFromTrama, formatEighths, nextLetter, sceneMeasures, sceneNumbering } from "./studioExport.js";
 
@@ -471,4 +471,102 @@ test("fichas de personaje: un personaje creado en SET recibe su ficha por id y e
   assert.deepEqual(again.modules.BIBLIA.sheets, { [toniId]: sheet });
   assert.deepEqual(again.modules.ORDEN, { days: [1] });
   assert.deepEqual(bibleFromProject(again), { toni: sheet });
+});
+
+test("partir bloques: los tramos de una línea suman el texto exacto", () => {
+  const samples = ["", "uno", "uno dos tres cuatro cinco seis", "a  b   c", "x".repeat(150), "línea uno\n\nlínea tres con varias palabras más", " espacio inicial y final "];
+  for (const text of samples) {
+    for (const width of [5, 12, 33, 57]) {
+      const ranges = wrapLinesDetailed(text, width);
+      assert.deepEqual(ranges.map((r) => r.text), wrapLines(text, width));
+      const joined = ranges.map((r, i) => text.slice(r.start, ranges[i + 1]?.start ?? text.length)).join("");
+      assert.equal(joined, text, `${JSON.stringify(text)} a ${width}`);
+    }
+  }
+  const block = { type: "dialogue", text: "uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince" };
+  const total = wrapLines(block.text, 33).length;
+  for (let cut = 1; cut < total; cut += 1) {
+    assert.equal(fragmentText(block, 0, cut) + fragmentText(block, cut, total), block.text);
+  }
+});
+
+test("partir bloques: el diálogo se corta con (MÁS) y (CONT.), mínimo 2 líneas a cada lado", () => {
+  const filler = (n) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, type: "action", text: "relleno" })); // 1 línea + 1 hueco = 2 filas
+  const speech = "palabra ".repeat(60).trim(); // 60 palabras de 7 letras: ~10 líneas de 33
+  const blocks = [...filler(22), { id: "c", type: "character", text: "LUCÍA" }, { id: "d", type: "dialogue", text: speech }];
+  const pages = layoutScreenplay(blocks);
+  assert.equal(pages.length, 2);
+  const [firstDialogue] = pages[0].entries.filter((e) => e.block.id === "d");
+  const secondDialogue = pages[1].entries.find((e) => e.block.id === "d");
+  const total = wrapLines(speech, 33).length;
+  assert.ok(firstDialogue.more && !firstDialogue.contCue);
+  assert.equal(secondDialogue.contCue, "LUCÍA (CONT.)");
+  assert.ok(firstDialogue.lines >= 2 && secondDialogue.lines >= 2);
+  assert.equal(firstDialogue.lines + secondDialogue.lines, total);
+  assert.equal(secondDialogue.from, firstDialogue.to);
+  assert.ok(pages[0].usedLines <= 55 && pages[1].usedLines <= 55);
+  // El personaje se queda con el principio de su diálogo.
+  assert.ok(pages[0].entries.some((e) => e.block.id === "c"));
+  assert.equal(fragmentText(secondDialogue.block, 0, secondDialogue.from) + fragmentText(secondDialogue.block, secondDialogue.from), speech);
+
+  // Un diálogo corto (menos de 4 líneas) no se parte: pasa entero.
+  const short = [...filler(26), { id: "c", type: "character", text: "LUCÍA" }, { id: "d", type: "dialogue", text: "palabra ".repeat(12).trim() }];
+  const shortPages = layoutScreenplay(short);
+  assert.ok(shortPages[1].entries.some((e) => e.block.id === "c") && shortPages[1].entries.every((e) => !e.more && !e.contCue));
+});
+
+test("partir bloques: una acción larga se parte sin marcas y el encabezado no se queda solo", () => {
+  const filler = Array.from({ length: 24 }, (_, i) => ({ id: `f${i}`, type: "action", text: "relleno" }));
+  const long = "palabra ".repeat(80).trim();
+  const pages = layoutScreenplay([...filler, { id: "h", type: "scene-heading", text: "INT. A - DÍA" }, { id: "a", type: "action", text: long }]);
+  const parts = pages.flatMap((p, i) => p.entries.filter((e) => e.block.id === "a").map((e) => ({ ...e, page: i })));
+  assert.ok(parts.length >= 2 && parts.every((part) => !part.more && !part.contCue));
+  assert.equal(pages[parts[0].page].entries.some((e) => e.block.id === "h"), true); // el encabezado va con el primer tramo
+  assert.ok(parts[0].lines >= 2 && parts.at(-1).lines >= 2);
+});
+
+test("partir bloques: invariantes en guiones al azar (todas las líneas, sin pasarse de página)", () => {
+  let seed = 7;
+  const rand = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  for (let run = 0; run < 40; run += 1) {
+    const blocks = [];
+    const count = 5 + rand(40);
+    for (let i = 0; i < count; i += 1) {
+      const kind = rand(5);
+      const words = "palabra ".repeat(1 + rand(70)).trim();
+      if (kind === 0) blocks.push({ id: `h${i}`, type: "scene-heading", text: "INT. SITIO - DÍA" });
+      else if (kind === 1) blocks.push({ id: `a${i}`, type: "action", text: words });
+      else if (kind === 2) blocks.push({ id: `t${i}`, type: "transition", text: "CORTE A:" });
+      else {
+        blocks.push({ id: `c${i}`, type: "character", text: "ANA" });
+        if (rand(3) === 0) blocks.push({ id: `p${i}`, type: "parenthetical", text: "(bajo)" });
+        blocks.push({ id: `d${i}`, type: "dialogue", text: words });
+      }
+    }
+    const pages = layoutScreenplay(blocks);
+    const seen = new Map();
+    pages.forEach((page) => {
+      assert.ok(page.usedLines <= 55, `página con ${page.usedLines} filas`);
+      assert.equal(page.entries[0].before, 0);
+      assert.equal(page.usedLines, page.entries.reduce((s, e) => s + e.rows, 0));
+      page.entries.forEach((entry) => {
+        const list = seen.get(entry.block.id) ?? [];
+        list.push(entry);
+        seen.set(entry.block.id, list);
+      });
+    });
+    blocks.forEach((block) => {
+      const parts = seen.get(block.id);
+      assert.ok(parts, `falta ${block.id}`);
+      let from = 0;
+      parts.forEach((part, index) => {
+        assert.equal(part.from, from);
+        from = part.to;
+        if (parts.length > 1) assert.ok(part.lines >= 2, "tramo de menos de 2 líneas");
+        assert.equal(Boolean(part.more), index < parts.length - 1 && block.type === "dialogue");
+      });
+      assert.equal(from, wrapLines(block.text, { "scene-heading": 57, action: 57, character: 27, dialogue: 33, parenthetical: 22, transition: 12 }[block.type]).length);
+      assert.equal(parts.map((p) => fragmentText(block, p.from, p.to)).join(""), block.text);
+    });
+  }
 });

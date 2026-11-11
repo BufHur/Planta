@@ -209,9 +209,16 @@ export function sceneNumbering(blocks) {
 
 // Extensión de cada escena en octavos de página (10 = 1 2/8) y páginas que ocupa («3-4»).
 export function sceneMeasures(blocks) {
+  // Dónde cae cada bloque: primera y última página (un bloque partido ocupa dos) y líneas que ocupa.
   const slot = new Map();
   layoutScreenplay(blocks).forEach((page, index) =>
-    page.entries.forEach((entry) => slot.set(entry.block.id, { page: index + 1, lines: entry.before + entry.lines })));
+    page.entries.forEach((entry) => {
+      const known = slot.get(entry.block.id);
+      if (known) {
+        known.last = index + 1;
+        known.rows += entry.rows;
+      } else slot.set(entry.block.id, { first: index + 1, last: index + 1, rows: entry.rows });
+    }));
   const result = new Map();
   let current = null;
   const close = () => {
@@ -224,11 +231,11 @@ export function sceneMeasures(blocks) {
     const place = slot.get(block.id);
     if (block.type === "scene-heading") {
       close();
-      current = { id: block.id, lines: 0, first: place?.page ?? 1, last: place?.page ?? 1 };
+      current = { id: block.id, lines: 0, first: place?.first ?? 1, last: place?.last ?? 1 };
     }
     if (!current) return;
-    current.lines += place?.lines ?? 0;
-    current.last = place?.page ?? current.last;
+    current.lines += place?.rows ?? 0;
+    current.last = Math.max(current.last, place?.last ?? current.last);
   });
   close();
   return result;
