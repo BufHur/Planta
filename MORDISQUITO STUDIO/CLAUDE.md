@@ -68,3 +68,21 @@ y no salta a otros modulos salvo que se le pida expresamente.
 - Solo Juan decide: precios, nombres, qué se publica, subir a internet (push) y borrar cosas.
 - El rumbo vive en los documentos (este archivo, el mapa, el contrato y el design-system),
   no en un modelo concreto: cualquier modelo que lleve el chat central parte de ellos.
+
+## Modelo recomendado
+
+- Base diaria en los chats de app: Sonnet (esfuerzo medio). Chat central y AUDITORÍA: Opus.
+- **Cada vez que Juan pida algo**, antes de empezar, el chat dice en una línea qué modelo
+  le basta para hacerlo bien, aunque sea más barato que el actual. Si el actual es el
+  adecuado, lo dice también («Con Sonnet basta»). Guía:
+  - **Haiku**: tareas mecánicas y claras — corregir textos, renombrar, actualizar el
+    mapa o un README, buscar algo, cambios pequeños en un solo archivo ya conocido.
+  - **Sonnet**: el trabajo normal de programar — pantallas, fallos acotados, PDF,
+    cambios dentro de una sola app.
+  - **Opus**: cambios en el contrato, en `core/`, en `design-system/` o en varias apps;
+    diseño de una app nueva; un fallo que no se resuelve en dos intentos.
+  - **Fable**: solo si Juan lo pide (auditoría antes de publicar, decisión muy importante).
+- Recomendar bajar de modelo cuando la tarea lo permita es tan importante como
+  recomendar subir: el objetivo es gastar lo justo sin perder calidad.
+- Si a mitad de tarea se atasca o la tarea crece, lo dice y propone subir de modelo.
+- La recomendación es solo un aviso: el cambio de modelo lo hace Juan en el selector.

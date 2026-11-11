@@ -1,28 +1,32 @@
-import { createProjectStore, PROJECT_PARAM, usedModules } from "../core/shared-data/projectStore.js";
-import { normalizeStudioProject } from "../core/shared-data/studioProject.js";
+// Carcasa de MORDISQUITO STUDIO: una sola aplicación con secciones (ver docs/APLICACION-UNICA.md).
+// La carcasa es dueña del archivo .mordi; cada sección es una app incrustada que trabaja sobre
+// el proyecto del almacén común y guarda sola lo suyo.
 
-// Las puertas de la suite. `url` es null mientras la app no exista.
-const APPS = [
-  { id: "TRAMA", name: "TRAMA", what: "Guion", url: "../modules/TRAMA/dist/app.html" },
-  { id: "SET", name: "SET", what: "Plantas de cámara", url: "../modules/SET/dist/app.html" },
-  { id: "ORDEN", name: "ORDEN", what: "Plan de rodaje", url: "../modules/ORDEN/dist/app.html" },
-  { id: "CORTE", name: "CORTE", what: "Desglose", url: null },
-  { id: "RACCORD", name: "RACCORD", what: "Continuidad", url: null },
-  { id: "MOTOR", name: "MOTOR", what: "Plan de producción", url: null },
-  { id: "FONDO", name: "FONDO", what: "Presupuesto", url: null },
-  { id: "ENCUADRE", name: "ENCUADRE", what: "Composición y paletas", url: null },
+import { createProjectStore, PROJECT_PARAM, usedModules } from "../core/shared-data/projectStore.js";
+import { PROJECT_FILE_TYPES, projectFileName, readProjectFile, writeProjectFile } from "../core/shared-data/projectFile.js";
+
+// Secciones del proyecto. `url` es null mientras la app no exista.
+const SECTIONS = [
+  { id: "TRAMA", name: "Guion", url: "../modules/TRAMA/dist/app.html" },
+  { id: "SET", name: "Planta", url: "../modules/SET/dist/app.html" },
+  { id: "ORDEN", name: "Plan de rodaje", url: "../modules/ORDEN/dist/app.html" },
 ];
+const EMBEDDED_PARAM = "incrustada";
 
 const store = createProjectStore();
 const $ = (id) => document.getElementById(id);
+const handles = new Map(); // id de proyecto → archivo abierto (Chrome y Edge), para guardar encima
 let current = null;
+let section = null;
 
 const titleOf = (project) => project.work.title || "Sin título";
 const dateOf = (project) => new Date(project.updatedAt).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
+const hourOf = (date) => new Date(date).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
 const countOf = (project) => {
   const scenes = project.scenes.filter((scene) => scene.status !== "missing").length;
   return `${scenes} ${scenes === 1 ? "escena" : "escenas"} · ${project.locations.length} ${project.locations.length === 1 ? "localización" : "localizaciones"}`;
 };
+const sectionNames = (project) => usedModules(project).map((id) => SECTIONS.find((item) => item.id === id)?.name).filter(Boolean);
 
 function element(tag, props = {}, children = []) {
   const node = Object.assign(document.createElement(tag), props);
@@ -30,40 +34,60 @@ function element(tag, props = {}, children = []) {
   return node;
 }
 
-async function showProjects() {
+async function showHome() {
   current = null;
-  $("project-view").hidden = true;
-  $("projects-view").hidden = false;
+  section = null;
+  $("stage").src = "about:blank";
+  $("workspace").hidden = true;
+  $("home").hidden = false;
+  history.replaceState(null, "", location.pathname);
   const projects = await store.listProjects();
   $("empty").hidden = projects.length > 0;
-  $("projects").replaceChildren(...projects.map((project) => {
-    const apps = usedModules(project);
-    return element("li", {}, [element("button", { className: "card", onclick: () => showProject(project.id) }, [
+  $("projects").replaceChildren(...projects.map((project) => element("li", {}, [
+    element("button", { className: "card", onclick: () => showProject(project.id) }, [
       element("strong", { textContent: titleOf(project) }),
-      element("span", { className: "muted", textContent: `${countOf(project)} · ${dateOf(project)}` }),
-      element("span", { className: "tags", textContent: apps.join(" · ") }),
-    ])]);
-  }));
+      element("span", { textContent: `${countOf(project)} · ${dateOf(project)}` }),
+      element("span", { className: "tags", textContent: sectionNames(project).join(" · ").toUpperCase() }),
+    ]),
+  ])));
 }
 
-async function showProject(id) {
+async function showProject(id, sectionId = null) {
   current = await store.getProject(id);
-  if (!current) return showProjects();
-  $("projects-view").hidden = true;
-  $("project-view").hidden = false;
+  if (!current) return showHome();
+  $("home").hidden = true;
+  $("workspace").hidden = false;
   $("title").value = current.work.title;
-  $("summary").textContent = countOf(current);
-  $("doors").replaceChildren(...APPS.map((app) => {
-    const door = app.url
-      ? element("a", { className: "door", href: `${app.url}?${PROJECT_PARAM}=${encodeURIComponent(current.id)}` })
-      : element("div", { className: "door soon" });
-    door.append(
-      element("strong", { textContent: app.name }),
-      element("span", { textContent: app.what }),
-      element("span", { className: "muted", textContent: app.url ? (current.modules[app.id] ? "Con datos" : "Abrir") : "Próximamente" }),
-    );
-    return element("li", {}, [door]);
-  }));
+  setStatus(handles.has(id) ? handles.get(id).name : "En este navegador");
+  // Por defecto, la última sección con datos; si no hay ninguna, el guion.
+  const used = usedModules(current);
+  openSection(sectionId ?? SECTIONS.find((item) => item.url && used.includes(item.id))?.id ?? "TRAMA");
+}
+
+function openSection(id) {
+  section = SECTIONS.find((item) => item.id === id && item.url) ?? SECTIONS.find((item) => item.url);
+  $("sections").replaceChildren(...SECTIONS.map((item) => element("button", {
+    textContent: item.name,
+    className: item.id === section.id ? "activa" : "",
+    disabled: !item.url,
+    title: item.url ? "" : "Próximamente",
+    onclick: () => openSection(item.id),
+  })));
+  // Al cambiar de sección la app anterior se cierra (y vuelca lo pendiente) y la nueva lee el almacén.
+  $("stage").src = `${section.url}?${PROJECT_PARAM}=${encodeURIComponent(current.id)}&${EMBEDDED_PARAM}=1`;
+  history.replaceState(null, "", `?${PROJECT_PARAM}=${encodeURIComponent(current.id)}&seccion=${section.id}`);
+}
+
+function setStatus(text) {
+  $("status").textContent = text;
+}
+
+async function importProject(text, handle = null) {
+  const { project, readOnly } = readProjectFile(text);
+  const saved = await store.saveProject(project);
+  if (handle && !readOnly) handles.set(saved.id, handle);
+  await showProject(saved.id);
+  if (readOnly) setStatus("Proyecto de una versión más nueva: se guardará como copia");
 }
 
 $("new-project").onclick = async () => {
@@ -72,23 +96,15 @@ $("new-project").onclick = async () => {
   $("title").focus();
 };
 
-$("title").onchange = async () => {
-  current = await store.saveProject({ ...current, work: { ...current.work, title: $("title").value.trim() } });
-};
-
-$("back").onclick = showProjects;
-
-$("export").onclick = () => {
-  const blob = new Blob([JSON.stringify(current, null, 2)], { type: "application/json" });
-  const link = element("a", { href: URL.createObjectURL(blob), download: `${titleOf(current)}.mordisquito.json` });
-  link.click();
-  URL.revokeObjectURL(link.href);
-};
-
-$("delete").onclick = async () => {
-  if (!confirm(`¿Borrar «${titleOf(current)}»? No se puede deshacer. Exporta antes un archivo si quieres guardarlo.`)) return;
-  await store.deleteProject(current.id);
-  await showProjects();
+$("open-file").onclick = async () => {
+  $("home-message").textContent = "";
+  if (!window.showOpenFilePicker) return $("import-file").click();
+  try {
+    const [handle] = await window.showOpenFilePicker({ types: PROJECT_FILE_TYPES, multiple: false });
+    await importProject(await (await handle.getFile()).text(), /\.mordi$/i.test(handle.name) ? handle : null);
+  } catch (error) {
+    if (error?.name !== "AbortError") $("home-message").textContent = error.message;
+  }
 };
 
 $("import-file").onchange = async (event) => {
@@ -96,11 +112,54 @@ $("import-file").onchange = async (event) => {
   event.target.value = "";
   if (!file) return;
   try {
-    const project = await store.saveProject(normalizeStudioProject(JSON.parse(await file.text())));
-    await showProject(project.id);
-  } catch {
-    alert("Ese archivo no parece un proyecto de MORDISQUITO STUDIO.");
+    await importProject(await file.text());
+  } catch (error) {
+    $("home-message").textContent = error.message;
   }
 };
 
-showProjects();
+$("title").onchange = async () => {
+  // Se relee el almacén: la sección abierta puede haber guardado desde que se cargó la carcasa.
+  const stored = await store.getProject(current.id);
+  current = await store.saveProject({ ...stored, work: { ...stored.work, title: $("title").value.trim() } });
+};
+
+$("back").onclick = showHome;
+
+$("save-file").onclick = async () => {
+  try {
+    // Lo que vale es el almacén: ahí guarda cada sección lo suyo.
+    const project = await store.getProject(current.id);
+    const text = writeProjectFile(project, { app: "STUDIO" });
+    let handle = handles.get(project.id);
+    if (!handle && window.showSaveFilePicker) {
+      handle = await window.showSaveFilePicker({ suggestedName: projectFileName(project), types: PROJECT_FILE_TYPES });
+    }
+    if (handle) {
+      const writable = await handle.createWritable();
+      await writable.write(text);
+      await writable.close();
+      handles.set(project.id, handle);
+      setStatus(`${handle.name} · guardado ${hourOf(Date.now())}`);
+      return;
+    }
+    const link = element("a", { href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: projectFileName(project) });
+    link.click();
+    URL.revokeObjectURL(link.href);
+    setStatus(`${link.download} · descargado ${hourOf(Date.now())}`);
+  } catch (error) {
+    if (error?.name !== "AbortError") setStatus(error.message);
+  }
+};
+
+$("delete").onclick = async () => {
+  if (!confirm(`¿Borrar «${titleOf(current)}» de este navegador? No se puede deshacer. Si no lo has guardado en un archivo, guárdalo antes.`)) return;
+  await store.deleteProject(current.id);
+  handles.delete(current.id);
+  await showHome();
+};
+
+// Al recargar se vuelve al mismo proyecto y sección.
+const params = new URLSearchParams(location.search);
+if (params.get(PROJECT_PARAM)) showProject(params.get(PROJECT_PARAM), params.get("seccion"));
+else showHome();

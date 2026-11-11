@@ -4,35 +4,45 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MORDISQUITO STUDIO</title>
+  <link rel="stylesheet" href="../design-system/tokens.css">
+  <link rel="stylesheet" href="../design-system/components.css">
   <link rel="stylesheet" href="launcher.css">
 </head>
 <body>
-  <header class="top">
-    <h1>MORDISQUITO STUDIO</h1>
-    <div class="actions">
-      <button id="new-project" class="primary">Nuevo proyecto</button>
-      <label class="ghost">Abrir archivo<input id="import-file" type="file" accept=".json,application/json" hidden></label>
-    </div>
-  </header>
-
-  <main>
-    <section id="projects-view">
-      <h2>Tus proyectos</h2>
-      <p id="empty" class="muted" hidden>Aún no hay proyectos. Crea uno o abre un archivo exportado desde TRAMA o SET.</p>
-      <ul id="projects" class="cards"></ul>
-    </section>
-
-    <section id="project-view" hidden>
-      <button id="back" class="link">← Proyectos</button>
-      <h2><input id="title" class="title-input" placeholder="Sin título" aria-label="Título del proyecto"></h2>
-      <p id="summary" class="muted"></p>
-      <ul id="doors" class="doors"></ul>
-      <div class="actions">
-        <button id="export" class="ghost">Exportar archivo</button>
-        <button id="delete" class="danger">Borrar proyecto</button>
+  <!-- Inicio: los proyectos -->
+  <div id="home">
+    <header class="ms-cabecera">
+      <div class="ms-marca">
+        <div class="ms-marca-nombre">MORDISQUITO STUDIO <img class="ms-marca-mordisco" src="../design-system/icons/mordisquito-slashes-red.png" alt=""></div>
+        <div class="ms-marca-sub"><span>Preproducción audiovisual</span><small>por El Mordisquito Films</small></div>
       </div>
-    </section>
-  </main>
+      <div class="ms-contexto"></div>
+      <div class="ms-acciones">
+        <button id="open-file" class="ms-boton">Abrir archivo</button>
+        <button id="new-project" class="ms-boton-principal">Nuevo proyecto</button>
+        <input id="import-file" type="file" accept=".mordi,.mordisquito,.json" hidden>
+      </div>
+    </header>
+    <main class="home-main">
+      <h2 class="ms-rotulo">Tus proyectos</h2>
+      <p id="empty" class="ms-ayuda" hidden>Aún no hay proyectos. Crea uno o abre un archivo .mordi.</p>
+      <ul id="projects" class="cards"></ul>
+      <p id="home-message" class="message" role="status"></p>
+    </main>
+  </div>
+
+  <!-- Dentro de un proyecto: barra y sección activa -->
+  <div id="workspace" hidden>
+    <header class="bar">
+      <button id="back" class="ms-boton" title="Volver a los proyectos">← Proyectos</button>
+      <input id="title" class="bar-title" placeholder="Sin título" aria-label="Título de la obra">
+      <nav id="sections" class="ms-pestanas bar-sections" aria-label="Secciones"></nav>
+      <span id="status" class="ms-estado-guardado"></span>
+      <button id="delete" class="ms-boton" title="Borrar este proyecto del navegador">Borrar</button>
+      <button id="save-file" class="ms-boton-principal">Guardar archivo</button>
+    </header>
+    <iframe id="stage" class="stage" title="Sección del proyecto"></iframe>
+  </div>
 
   <script type="module" src="launcher.js"></script>
 </body>
