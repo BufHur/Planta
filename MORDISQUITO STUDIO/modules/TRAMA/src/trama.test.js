@@ -621,3 +621,42 @@ test("pegar y escribir sobre una selección: tipos adivinados y rangos de varios
   const enter = replaceBlockRange(blocks, { firstId: "a1", lastId: "a2", startOffset: 3, endOffset: 7 }, "\n", { enter: true });
   assert.deepEqual(enter.blocks.map((x) => [x.type, x.text]).slice(1, 3), [["action", "Uno"], ["action", "cinco seis."]]);
 });
+
+test("B5: insertar una escena en medio del guion no cambia el id de las demás", () => {
+  const scene = (id, place, extra = {}) => [
+    { id, type: "scene-heading", text: `INT. ${place} - DÍA`, ...extra },
+    { id: `${id}-a`, type: "action", text: `Pasa algo en ${place}.` },
+  ];
+  const ids = (project) => Object.fromEntries(project.scenes.filter((s) => s.status !== "missing").map((s) => [s.heading, s.id]));
+
+  // Escenas escritas en TRAMA: se reconocen por su referencia (el id del bloque), no por su número.
+  const first = buildStudioProjectFromTrama([...scene("a", "CASA"), ...scene("b", "BAR"), ...scene("c", "CALLE")], "Obra");
+  const before = ids(first);
+  const second = buildStudioProjectFromTrama([...scene("a", "CASA"), ...scene("n", "PARQUE"), ...scene("b", "BAR"), ...scene("c", "CALLE")], "Obra", first);
+  const after = ids(second);
+  for (const heading of ["INT. CASA - DÍA", "INT. BAR - DÍA", "INT. CALLE - DÍA"]) assert.equal(after[heading], before[heading], heading);
+  assert.ok(after["INT. PARQUE - DÍA"] && !Object.values(before).includes(after["INT. PARQUE - DÍA"]));
+  assert.equal(Object.keys(after).length, 4);
+  const codeOf = Object.fromEntries(second.scenes.filter((s) => s.status !== "missing").map((s) => [s.heading, sceneCode(second, s)]));
+  assert.deepEqual(codeOf, { "INT. CASA - DÍA": "1A", "INT. PARQUE - DÍA": "2A", "INT. BAR - DÍA": "3A", "INT. CALLE - DÍA": "4A" });
+  assert.equal(second.scenes.filter((s) => s.status === "missing").length, 0);
+
+  // Escenas que vienen de SET: TRAMA envía el id que ya conoce, y una escena nueva en medio no lo toma.
+  const { project: fromSet } = importModuleData(createStudioProject({ title: "Obra" }), "SET", {
+    sequences: [{ ref: "q1", number: "1" }, { ref: "q2", number: "2" }],
+    locations: [{ ref: "l1", name: "Casa" }, { ref: "l2", name: "Bar" }],
+    scenes: [
+      { ref: "s1", sequenceRef: "q1", letter: "A", locationRef: "l1", intExt: "INT.", timeOfDay: "DÍA" },
+      { ref: "s2", sequenceRef: "q2", letter: "A", locationRef: "l2", intExt: "INT.", timeOfDay: "DÍA" },
+    ],
+  });
+  const setIds = fromSet.scenes.map((s) => s.id);
+  const loaded = blocksFromProject(fromSet);
+  const inserted = [...loaded.slice(0, 2), { id: "nueva", type: "scene-heading", text: "INT. PARQUE - DÍA" }, { id: "nueva-a", type: "action", text: "Algo." }, ...loaded.slice(2)];
+  const saved = buildStudioProjectFromTrama(inserted, "Obra", fromSet);
+  const byHeading = ids(saved);
+  assert.equal(byHeading["INT. CASA - DÍA"], setIds[0]);
+  assert.equal(byHeading["INT. BAR - DÍA"], setIds[1]);
+  assert.ok(byHeading["INT. PARQUE - DÍA"] && !setIds.includes(byHeading["INT. PARQUE - DÍA"]));
+  assert.equal(saved.scenes.filter((s) => s.status !== "missing").length, 3);
+});

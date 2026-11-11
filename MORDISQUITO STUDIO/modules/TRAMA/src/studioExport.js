@@ -97,7 +97,10 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {} 
       return { ref, name: character.name, ...(characterIds[ref] ? { id: characterIds[ref] } : {}) };
     }),
     locations: [...locations.values()].map((location) => ({ ...location, settingTypes: [...location.settingTypes] })),
-    scenes: studioScenes,
+    // Las escenas que ya tienen id (las de un proyecto empezado en SET u ORDEN) van primero: así
+    // reclaman la suya antes de que una escena nueva, sin id, se quede por número con la de al lado
+    // al insertar una en medio. El orden del guion no cambia: va en el campo `order` de cada escena.
+    scenes: [...studioScenes.filter((scene) => scene.id), ...studioScenes.filter((scene) => !scene.id)],
     data: {
       screenplay: {
         blocks: blocks.map(({ id, type, text, sequence, letter, storyDay, joinPrevious, sequenceTitle }) => ({
