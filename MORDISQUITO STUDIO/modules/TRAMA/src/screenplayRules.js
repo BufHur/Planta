@@ -402,23 +402,65 @@ function containsCameraInstruction(text) {
 // --- Escribir, pegar o cortar sobre una selección (también de varios bloques) ---
 
 const HEADING_START = /^(?:(?:INT|EXT)\.?\s*\/\s*(?:INT|EXT)|[IE]\s*\/\s*[IE]|INT|EXT)\.\s*\S/i;
+// «INT CASA - DÍA» (sin punto): vale si trae lugar y momento separados por un guion.
+const HEADING_NO_DOT = /^(?:(?:INT|EXT)\.?\s*\/\s*(?:INT|EXT)|INT|EXT)\s+\S.*\s[-–—]\s+\S/i;
+// «1. INT. CASA», «12A) EXT. CALLE»: el número de escena que trae un guion pegado.
+const SCENE_NUMBER_PREFIX = /^\d+[A-Za-z]*[.)]?\s+(?=(?:INT|EXT|I\s*\/\s*E)\b)/i;
+const NOT_A_NAME = /^(silencio|oscuridad|fin|negro|fundido|corte|flashback|intermedio|continuar|pausa|noche|dia|amanecer|atardecer)\b/;
+const isHeadingText = (text) => HEADING_START.test(text) || HEADING_NO_DOT.test(text);
+
+// Lo que se pega como encabezado: sin el número de escena y con un punto tras INT/EXT si faltaba.
+function tidyPasted(type, text) {
+  if (type !== "scene-heading") return text;
+  return String(text).trim().replace(SCENE_NUMBER_PREFIX, "").replace(/^(INT|EXT)(?=\s)/i, "$1.");
+}
+
+// Texto de un portapapeles que solo trae HTML (sin versión de texto): saltos por párrafo, sin etiquetas.
+export function htmlToPlainText(html) {
+  const entities = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+  return String(html ?? "")
+    .replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, "")
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (all, code) => {
+      if (code[0] === "#") {
+        const number = code[1].toLowerCase() === "x" ? Number.parseInt(code.slice(2), 16) : Number.parseInt(code.slice(1), 10);
+        return Number.isFinite(number) ? String.fromCodePoint(number) : all;
+      }
+      return entities[code.toLowerCase()] ?? all;
+    })
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 // Adivina el tipo de cada párrafo de un texto pegado (por ejemplo desde Word): encabezados por su
 // INT./EXT., transiciones («CORTE A:»), un nombre en mayúsculas seguido de texto es un personaje, y
 // lo que sigue a un personaje es su diálogo (o su acotación entre paréntesis). Lo demás, acción.
 // `previousType` es el tipo del bloque que queda encima del pegado.
-export function classifyPastedParagraphs(paragraphs, previousType = null) {
+// `known`: nombres de personaje que el guion ya tiene (en mayúsculas): una línea así es siempre un personaje.
+export function classifyPastedParagraphs(paragraphs, previousType = null, { known = new Set() } = {}) {
   const types = [];
   let previous = previousType;
+  const normal = (value) => String(value).trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const knownKeys = new Set([...known].map(normal));
+  const counts = new Map();
+  paragraphs.forEach((raw) => counts.set(normal(raw), (counts.get(normal(raw)) ?? 0) + 1));
   paragraphs.forEach((raw, index) => {
-    const text = String(raw).trim();
+    const text = String(raw).trim().replace(SCENE_NUMBER_PREFIX, "");
+    const key = normal(text);
     const upper = text === text.toUpperCase() && /[A-ZÁÉÍÓÚÑÜ]/.test(text);
+    // Una línea corta en mayúsculas es un personaje si ya existe, si se repite o si lo sigue una acotación;
+    // no si es una palabra de acción como SILENCIO o FIN (a no ser que ya sea un personaje).
+    const nextText = String(paragraphs[index + 1] ?? "").trim();
+    const looksLikeName = !NOT_A_NAME.test(key) || knownKeys.has(key) || counts.get(normal(raw)) > 1 || /^\(.*\)$/.test(nextText);
     let type = "action";
-    if (HEADING_START.test(text)) type = "scene-heading";
+    if (isHeadingText(text)) type = "scene-heading";
     else if (previous === "character") type = /^\(.*\)$/.test(text) ? "parenthetical" : "dialogue";
     else if (previous === "parenthetical") type = "dialogue";
     else if (upper && /:$/.test(text) && text.length <= 40) type = "transition";
-    else if (upper && text.length <= 32 && !/[.!?¿¡]$/.test(text) && String(paragraphs[index + 1] ?? "").trim()) type = "character";
+    else if (upper && text.length <= 32 && !/[.!?¿¡]$/.test(text) && nextText && looksLikeName) type = "character";
     types.push(type);
     previous = type;
   });
@@ -436,7 +478,7 @@ function softText(type, text) {
 // párrafo = escribir; con varios = pegar (cada párrafo, un bloque con su tipo adivinado). Con
 // `enter`, el texto es un salto de línea: parte el bloque como la tecla Enter.
 // Devuelve { blocks, caret: { id, offset } } o null si el rango no existe. No cambia `blocks`.
-export function replaceBlockRange(blocks, range, insertedText = "", { enter = false } = {}) {
+export function replaceBlockRange(blocks, range, insertedText = "", { enter = false, known = new Set() } = {}) {
   let from = blocks.findIndex((block) => block.id === range.firstId);
   let to = blocks.findIndex((block) => block.id === range.lastId);
   if (from < 0 || to < 0) return null;
@@ -476,8 +518,8 @@ export function replaceBlockRange(blocks, range, insertedText = "", { enter = fa
       const gap = createBlock(first.type === "scene-heading" ? "action" : first.type, "");
       return { blocks: [...head, gap, first, ...tail], caret: { id: first.id, offset: 0 } };
     }
-    const kinds = classifyPastedParagraphs(paragraphs, blocks[from - 1]?.type ?? null);
-    const above = paragraphs.map((paragraph, index) => createBlock(kinds[index], softText(kinds[index], paragraph)));
+    const kinds = classifyPastedParagraphs(paragraphs, blocks[from - 1]?.type ?? null, { known });
+    const above = paragraphs.map((paragraph, index) => createBlock(kinds[index], softText(kinds[index], tidyPasted(kinds[index], paragraph))));
     return { blocks: [...head, ...above, first, ...tail], caret: { id: above.at(-1).id, offset: paragraphs.at(-1).length } };
   }
 
@@ -488,13 +530,13 @@ export function replaceBlockRange(blocks, range, insertedText = "", { enter = fa
     const startsEmpty = !before.trim();
     const context = startsEmpty ? blocks[from - 1]?.type ?? null : first.type;
     types = startsEmpty
-      ? classifyPastedParagraphs(paragraphs, context)
-      : [first.type, ...classifyPastedParagraphs(paragraphs.slice(1), first.type)];
+      ? classifyPastedParagraphs(paragraphs, context, { known })
+      : [first.type, ...classifyPastedParagraphs(paragraphs.slice(1), first.type, { known })];
   }
-  const created = [{ ...first, type: types[0], text: softText(types[0], `${before}${paragraphs[0]}`) }];
+  const created = [{ ...first, type: types[0], text: softText(types[0], `${before}${before ? paragraphs[0] : tidyPasted(types[0], paragraphs[0])}`) }];
   paragraphs.slice(1).forEach((paragraph, index) => {
     const isLast = index === paragraphs.length - 2;
-    created.push(createBlock(types[index + 1], softText(types[index + 1], `${paragraph}${isLast ? after : ""}`)));
+    created.push(createBlock(types[index + 1], softText(types[index + 1], `${tidyPasted(types[index + 1], paragraph)}${isLast ? after : ""}`)));
   });
   return {
     blocks: [...head, ...created, ...tail],

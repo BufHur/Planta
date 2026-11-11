@@ -819,3 +819,29 @@ test("X1 y X2: pegar o Enter al principio de un encabezado dejan el encabezado i
   const withGap = replaceBlockRange(loaded, { firstId: barBlock.id, lastId: barBlock.id, startOffset: 0, endOffset: 0 }, "\n", { enter: true });
   assert.equal(buildStudioProjectFromTrama(withGap.blocks, "Obra", fromSet).scenes.find((s) => s.status !== "missing" && s.heading === "INT. BAR - NOCHE").id, fromSet.scenes[0].id);
 });
+
+test("X9: tipos al pegar: INT sin punto, SILENCIO, «1. INT. CASA», y el portapapeles solo HTML", async () => {
+  const { classifyPastedParagraphs, htmlToPlainText, replaceBlockRange } = await import("./screenplayRules.js");
+  const types = (list, previous = null, known) => classifyPastedParagraphs(list, previous, { known });
+  // «INT CASA - DÍA» (sin punto) es un encabezado, y no un personaje seguido de un diálogo.
+  assert.deepEqual(types(["INT CASA - DÍA", "Llueve."]), ["scene-heading", "action"]);
+  assert.deepEqual(types(["EXT/INT COCHE - NOCHE", "Arranca."]), ["scene-heading", "action"]);
+  // Una acción corta en mayúsculas no es un personaje... a no ser que ya lo sea en el guion.
+  assert.deepEqual(types(["SILENCIO", "Nadie habla."]), ["action", "action"]);
+  assert.deepEqual(types(["FIN", "Créditos."]), ["action", "action"]);
+  assert.deepEqual(types(["SILENCIO", "Hola."], null, new Set(["Silencio"])), ["character", "dialogue"]);
+  // Un nombre que se repite, o con acotación, sí es un personaje.
+  assert.deepEqual(types(["SILENCIO", "(bajo)", "Hola."]), ["character", "parenthetical", "dialogue"]);
+  assert.deepEqual(types(["LUCÍA", "Hola.", "TONI", "Qué tal.", "LUCÍA", "Bien."]), ["character", "dialogue", "character", "dialogue", "character", "dialogue"]);
+  // «1. INT. CASA» es un encabezado (y se pega sin el número).
+  assert.deepEqual(types(["1. INT. CASA - DÍA", "Algo pasa."]), ["scene-heading", "action"]);
+  const blocks = [{ id: "e", type: "action", text: "" }];
+  const pasted = replaceBlockRange(blocks, { firstId: "e", lastId: "e", startOffset: 0, endOffset: 0 }, "12A) INT CASA - DÍA\nLlueve.\n3. EXT. CALLE - NOCHE\nSilencio.");
+  assert.deepEqual(pasted.blocks.map((b) => [b.type, b.text]), [["scene-heading", "INT. CASA - DÍA"], ["action", "Llueve."], ["scene-heading", "EXT. CALLE - NOCHE"], ["action", "Silencio."]]);
+
+  // Un portapapeles con solo HTML (Word, páginas web) se convierte en párrafos.
+  const html = "<html><head><style>p{color:red}</style></head><body><p class=MsoNormal>INT. CASA &mdash; <b>NOCHE</b></p><p>Lucía&nbsp;entra &amp; mira.</p><div>L&iacute;nea<br>dos</div></body></html>";
+  assert.equal(htmlToPlainText(html), "INT. CASA &mdash; NOCHE\nLucía entra & mira.\nL&iacute;nea\ndos");
+  assert.equal(htmlToPlainText("<img src='x.png'>"), "");
+  assert.equal(htmlToPlainText(""), "");
+});

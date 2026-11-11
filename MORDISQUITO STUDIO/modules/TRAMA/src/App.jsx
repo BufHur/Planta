@@ -56,7 +56,7 @@ import { mergeOwnModule } from "../../../core/shared-data/mergeModule.js";
 import { createProjectStore, projectIdFromUrl } from "../../../core/shared-data/projectStore.js";
 import { EMBEDDED, saveScreenplayToStore } from "./embedded.js";
 import { nameKey } from "../../../core/shared-data/studioProject.js";
-import { renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
+import { htmlToPlainText, renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
 import { adoptProjectScenes, bibleFromProject, characterIdsOf, emptySheet } from "./studioExport.js";
 import CharacterSheets from "./CharacterSheets.jsx";
 import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
@@ -860,7 +860,8 @@ function App() {
     if (!range) return;
     const live = liveTexts();
     const base = docRef.current.blocks.map((block) => (live.has(block.id) ? { ...block, text: live.get(block.id) } : block));
-    const result = replaceBlockRange(base, range, insertedText, options);
+    const known = new Set(deriveCharacters(base).map((character) => character.name));
+    const result = replaceBlockRange(base, range, insertedText, { known, ...options });
     if (!result) return;
     pendingCaretPlacement.current = result.caret.offset;
     caretRequest.current = { id: result.caret.id, placement: result.caret.offset };
@@ -908,8 +909,13 @@ function App() {
 
   function handlePaste(event) {
     event.preventDefault(); // nunca se pega el formato del origen: solo el texto
-    const text = event.clipboardData?.getData("text/plain") ?? "";
-    if (!text) return;
+    let text = event.clipboardData?.getData("text/plain") ?? "";
+    // Si el portapapeles solo trae HTML (algunos programas), se pega su texto; si no hay texto, se avisa.
+    if (!text.trim()) text = htmlToPlainText(event.clipboardData?.getData("text/html") ?? "");
+    if (!text.trim()) {
+      setFileMessage("No hay texto que pegar: lo copiado es una imagen u otro formato.");
+      return;
+    }
     replaceRange(currentRange(event.currentTarget), text);
   }
 
