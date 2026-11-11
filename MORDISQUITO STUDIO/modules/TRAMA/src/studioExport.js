@@ -19,7 +19,7 @@ import {
 // su día de ficción (`storyDay`) y el id de la escena del proyecto (`sceneId`) cuando el guion
 // se escribe sobre un proyecto que empezó en otra app. Sin secuencia, cada escena abre la
 // siguiente con la letra A.
-export function tramaStudioData(blocks, title) {
+export function tramaStudioData(blocks, title, author = "") {
   const scenes = deriveScenes(blocks);
   const numbering = sceneNumbering(blocks);
   const measures = sceneMeasures(blocks);
@@ -59,7 +59,8 @@ export function tramaStudioData(blocks, title) {
     };
   });
   return {
-    work: { title },
+    // writer: el guionista de la portada (work.writer). Vacío no borra el que ya tenga el proyecto.
+    work: { title, writer: String(author ?? "").trim() },
     sequences: [...sequences.values()],
     characters: deriveCharacters(blocks).map((character) => ({ ref: nameKey(character.name), name: character.name })),
     locations: [...locations.values()].map((location) => ({ ...location, settingTypes: [...location.settingTypes] })),
@@ -77,8 +78,8 @@ export function tramaStudioData(blocks, title) {
 
 // Proyecto común con el guion. Si se pasa un proyecto existente, el guion se reimporta en
 // él sin perder lo de otros módulos (plantas de SET, días de ORDEN).
-export function buildStudioProjectFromTrama(blocks, title, project = createStudioProject({ title, createdBy: "TRAMA" })) {
-  return importModuleData(project, "TRAMA", tramaStudioData(blocks, title)).project;
+export function buildStudioProjectFromTrama(blocks, title, project = createStudioProject({ title, createdBy: "TRAMA" }), author = "") {
+  return importModuleData(project, "TRAMA", tramaStudioData(blocks, title, author)).project;
 }
 
 // Secuencia y letra de cada escena: las que indica el encabezado o, si no, la secuencia

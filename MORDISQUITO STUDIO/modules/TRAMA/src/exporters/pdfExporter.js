@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import { SCREENPLAY_PAGE, blockTextLines, layoutScreenplay } from "../screenplayFormat.js";
+import { sceneNumbering } from "../studioExport.js";
 
 const PAGE = {
   width: 210,
@@ -19,13 +20,23 @@ const FORMAT = {
   shot: { x: 38.1, uppercase: true },
 };
 
-export function downloadPdf(blocks, title) {
+// Número de escena a los dos lados del encabezado, como en un guion de rodaje.
+const SCENE_NUMBER_X = { left: 28, right: 186 };
+
+const COVER_TEXT = {
+  es: { by: "Escrito por", version: "Versión del" },
+  en: { by: "Written by", version: "Version of" },
+};
+
+// options: { author, production, language, date } — todo opcional.
+export function downloadPdf(blocks, title, options = {}) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   doc.setFont("courier", "normal");
   doc.setFontSize(12);
 
-  addCoverPage(doc, title);
+  addCoverPage(doc, title, options);
 
+  const codes = sceneNumbering(blocks);
   layoutScreenplay(blocks).forEach((page, pageIndex) => {
     doc.addPage();
     doc.setFont("courier", "normal");
@@ -35,10 +46,10 @@ export function downloadPdf(blocks, title) {
     let line = 0;
     page.entries.forEach(({ block, before }) => {
       line += before;
-      const options = FORMAT[block.type] || FORMAT.action;
-      const text = options.uppercase ? block.text.toUpperCase() : block.text;
+      const format = FORMAT[block.type] || FORMAT.action;
+      const text = format.uppercase ? block.text.toUpperCase() : block.text;
       const lines = blockTextLines({ ...block, text });
-      lines.forEach((value) => {
+      lines.forEach((value, lineIndex) => {
         // Si un bloque enorme no cabe en la página, sigue en otra hoja en vez de salirse.
         if (line >= SCREENPLAY_PAGE.maxLines + 3) {
           doc.addPage();
@@ -46,8 +57,13 @@ export function downloadPdf(blocks, title) {
           line = 0;
         }
         const y = PAGE.top + line * SCREENPLAY_PAGE.lineMm;
-        if (options.align === "right") doc.text(value, options.x + options.width, y, { align: "right" });
-        else doc.text(value, options.x, y);
+        if (format.align === "right") doc.text(value, format.x + format.width, y, { align: "right" });
+        else doc.text(value, format.x, y);
+        if (block.type === "scene-heading" && lineIndex === 0 && codes.has(block.id)) {
+          const code = codes.get(block.id).code;
+          doc.text(code, SCENE_NUMBER_X.left, y);
+          doc.text(code, SCENE_NUMBER_X.right, y);
+        }
         line += 1;
       });
     });
@@ -55,15 +71,37 @@ export function downloadPdf(blocks, title) {
   doc.save(`${title || "guion"}.pdf`);
 }
 
-function addCoverPage(doc, title) {
+// Portada: título, «Escrito por» y autor en el centro; productora y fecha abajo.
+function addCoverPage(doc, title, { author = "", production = "", language = "es", date = new Date() } = {}) {
+  const text = COVER_TEXT[language] ?? COVER_TEXT.es;
+  const center = PAGE.width / 2;
+
   doc.setFont("courier", "bold");
-  doc.setFontSize(16);
-  doc.text((title || "GUION SIN TÍTULO").toUpperCase(), PAGE.width / 2, 132, {
-    align: "center",
+  doc.setFontSize(18);
+  const titleLines = doc.splitTextToSize((title || "GUION SIN TÍTULO").toUpperCase(), 120);
+  let y = 105;
+  titleLines.forEach((value) => {
+    doc.text(value, center, y, { align: "center" });
+    y += 8;
   });
+
   doc.setFont("courier", "normal");
   doc.setFontSize(12);
-  doc.text("por El Mordisquito Films", PAGE.width / 2, 148, { align: "center" });
+  if (String(author).trim()) {
+    y += 8;
+    doc.text(text.by, center, y, { align: "center" });
+    y += 8;
+    doc.splitTextToSize(String(author).trim(), 120).forEach((value) => {
+      doc.text(value, center, y, { align: "center" });
+      y += 5.5;
+    });
+  }
+
+  doc.setFontSize(10);
+  const when = date.toLocaleDateString(language === "en" ? "en-GB" : "es-ES", { day: "numeric", month: "long", year: "numeric" });
+  doc.text(`${text.version} ${when}`, 195.58, PAGE.height - 20, { align: "right" });
+  if (String(production).trim()) doc.text(String(production).trim(), 38.1, PAGE.height - 20);
+  doc.setFontSize(12);
 }
 
 function addPageNumber(doc, pageNumber) {

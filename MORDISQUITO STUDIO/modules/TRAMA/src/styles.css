@@ -934,3 +934,25 @@ button {
   color: var(--muted);
   font-size: 10px;
 }
+
+/* Título y autor en la misma línea de la cabecera */
+.title-row { display: flex; align-items: baseline; justify-content: center; gap: 22px; max-width: 100%; }
+.title-row .title-field input { width: 210px; }
+.title-row .author-field input { width: 170px; font-weight: 500; text-transform: none; }
+
+/* Número de escena a los dos lados del encabezado, como en el PDF */
+.script-scene-number {
+  position: absolute;
+  top: 0;
+  width: 56px;
+  color: var(--muted);
+  font-family: var(--editor);
+  font-size: 16px;
+  line-height: 16px;
+  font-weight: 700;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.script-scene-number.left { left: -70px; text-align: right; }
+.script-scene-number.right { right: -66px; text-align: left; }

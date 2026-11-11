@@ -28,8 +28,26 @@ export function parseFdx(xml) {
     if (!value.trim()) continue;
     blocks.push(createBlock(type, normalizeTextForType(type, value)));
   }
-  const title = decodeXml(text.match(/<TitlePage>[\s\S]*?<Text\b[^>]*>([\s\S]*?)<\/Text>/i)?.[1] ?? "").trim();
-  return { title, blocks };
+  const { title, author } = fdxTitlePage(text);
+  return { title, author, blocks };
+}
+
+// Portada de Final Draft: párrafos de <TitlePage>. El título y el autor se reconocen por el tipo
+// del párrafo (Title, Author) y, si no lo traen, por «Written by / Escrito por» y el texto que le sigue.
+function fdxTitlePage(xml) {
+  const page = xml.match(/<TitlePage>([\s\S]*?)<\/TitlePage>/i)?.[1] ?? "";
+  const items = [...page.matchAll(/<Paragraph\b([^>]*)>([\s\S]*?)<\/Paragraph>/gi)]
+    .map((match) => ({
+      type: match[1].match(/\bType="([^"]*)"/i)?.[1] ?? "",
+      value: [...match[2].matchAll(/<Text\b[^>]*>([\s\S]*?)<\/Text>/gi)].map((part) => decodeXml(part[1])).join("").trim(),
+    }))
+    .filter((item) => item.value);
+  const isCredit = (value) => /^(written by|escrito por|guion de|by|por|de)$/i.test(value.replace(/[:.]/g, "").trim());
+  const byType = (pattern) => items.find((item) => pattern.test(item.type));
+  const creditAt = items.findIndex((item) => isCredit(item.value));
+  const title = (byType(/^title$/i) ?? items.find((item) => !isCredit(item.value)))?.value ?? "";
+  const author = (byType(/^(author|writer)s?$/i) ?? (creditAt !== -1 ? items[creditAt + 1] : null))?.value ?? "";
+  return { title, author };
 }
 
 const SCENE_START = /^(INT|EXT|EST|INT\.?\/EXT|I\/E)[.\s]/i;
@@ -38,7 +56,7 @@ const TRANSITION = /^[A-ZÁÉÍÓÚÑ\s]+(TO|A):$/;
 export function parseFountain(source) {
   let text = String(source ?? "").replace(/\r\n?/g, "\n").replace(/^﻿/, "");
   text = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\[\[[\s\S]*?\]\]/g, "");
-  const { title, body } = splitTitlePage(text);
+  const { title, author, body } = splitTitlePage(text);
   const lines = body.split("\n");
   const blocks = [];
   const add = (type, value) => {
@@ -83,7 +101,7 @@ export function parseFountain(source) {
     }
     add("action", paragraph.join(" "));
   }
-  return { title, blocks: mergeDialogue(blocks) };
+  return { title, author, blocks: mergeDialogue(blocks) };
 }
 
 // En Fountain un diálogo de varias líneas llega partido: se une en un solo bloque.
@@ -99,9 +117,12 @@ function mergeDialogue(blocks) {
 function splitTitlePage(text) {
   const firstBreak = text.indexOf("\n\n");
   const head = firstBreak === -1 ? text : text.slice(0, firstBreak);
-  if (!/^\s*Title\s*:/im.test(head) || !/^[A-Za-z ]+:/.test(head.trim())) return { title: "", body: text };
-  const title = head.match(/^\s*Title\s*:\s*(.*(?:\n[ \t]+.*)*)/im)?.[1].replace(/\s+/g, " ").replace(/[*_]/g, "").trim() ?? "";
-  return { title, body: firstBreak === -1 ? "" : text.slice(firstBreak + 2) };
+  if (!/^\s*Title\s*:/im.test(head) || !/^[A-Za-z ]+:/.test(head.trim())) return { title: "", author: "", body: text };
+  // Un campo de la portada puede seguir en las líneas con sangría que le siguen.
+  const field = (name) => head
+    .match(new RegExp(`^\\s*(?:${name})\\s*:\\s*(.*(?:\\n[ \\t]+.*)*)`, "im"))?.[1]
+    .replace(/\s+/g, " ").replace(/[*_]/g, "").trim() ?? "";
+  return { title: field("Title"), author: field("Authors?|Writers?"), body: firstBreak === -1 ? "" : text.slice(firstBreak + 2) };
 }
 
 function decodeXml(value) {
@@ -118,5 +139,5 @@ export function importScreenplay(fileName, text) {
   const name = String(fileName ?? "").toLowerCase();
   const result = name.endsWith(".fdx") ? parseFdx(text) : parseFountain(text);
   if (!result.blocks.length) throw new Error("No se ha encontrado ningún guion en el archivo.");
-  return { ...result, title: result.title || String(fileName ?? "").replace(/\.[^.]+$/, "") };
+  return { ...result, title: result.title || String(fileName ?? "").replace(/\.[^.]+$/, ""), author: result.author ?? "" };
 }

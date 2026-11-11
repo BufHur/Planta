@@ -230,3 +230,27 @@ test("octavos: una página llena son 8/8 y el rango de páginas sale de la misma
   assert.ok(only.pageEighths >= 8 && only.pageEighths <= 12, `octavos: ${only.pageEighths}`);
   assert.match(only.pageRange, /^1(-2)?$/);
 });
+
+test("autor: Fountain (Author), Final Draft (portada) y work.writer del proyecto", () => {
+  const fountain = parseFountain("Title: La cena\nAuthor: Ana Prueba\nDraft date: 1/1/2026\n\nINT. COCINA - DÍA\n\nAlgo.\n");
+  assert.equal(fountain.title, "La cena");
+  assert.equal(fountain.author, "Ana Prueba");
+  assert.equal(parseFountain("Title: X\nAuthors: Ana y Luis\n\nINT. A - DÍA\n").author, "Ana y Luis");
+  assert.equal(parseFountain("INT. A - DÍA\n\nAlgo.\n").author, "");
+
+  const byType = parseFdx(`<FinalDraft><TitlePage><Content>
+<Paragraph Type="Title"><Text>EL TREN</Text></Paragraph>
+<Paragraph Type="Author"><Text>Luis Prueba</Text></Paragraph>
+</Content></TitlePage><Content><Paragraph Type="Scene Heading"><Text>INT. A - DÍA</Text></Paragraph></Content></FinalDraft>`);
+  assert.deepEqual([byType.title, byType.author], ["EL TREN", "Luis Prueba"]);
+  const byCredit = parseFdx(`<FinalDraft><TitlePage><Content>
+<Paragraph><Text>EL TREN</Text></Paragraph><Paragraph><Text>Written by</Text></Paragraph><Paragraph><Text>Marta Prueba</Text></Paragraph>
+</Content></TitlePage><Content><Paragraph Type="Scene Heading"><Text>INT. A - DÍA</Text></Paragraph></Content></FinalDraft>`);
+  assert.deepEqual([byCredit.title, byCredit.author], ["EL TREN", "Marta Prueba"]);
+
+  const blocks = importScreenplay("a.fountain", "INT. COCINA - NOCHE\n\nLucía espera.\n").blocks;
+  const project = buildStudioProjectFromTrama(blocks, "La cena", undefined, "Ana Prueba");
+  assert.equal(project.work.writer, "Ana Prueba");
+  // Un autor vacío no borra el que el proyecto ya tenía.
+  assert.equal(buildStudioProjectFromTrama(blocks, "La cena", project, "").work.writer, "Ana Prueba");
+});

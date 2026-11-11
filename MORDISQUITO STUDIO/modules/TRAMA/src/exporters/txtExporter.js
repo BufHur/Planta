@@ -25,10 +25,10 @@ function wrapLine(text, width) {
   return lines.length ? lines : [""];
 }
 
-export function blocksToText(blocks, title) {
+export function blocksToText(blocks, title, author = "") {
   const lines = [
     title.toUpperCase(),
-    "TRAMA · EL MORDISQUITO FILMS",
+    ...(String(author).trim() ? [`por ${String(author).trim()}`] : []),
     "",
     "",
   ];
@@ -44,8 +44,8 @@ export function blocksToText(blocks, title) {
   return lines.join("\r\n");
 }
 
-export function downloadTxt(blocks, title) {
-  const text = blocksToText(blocks, title);
+export function downloadTxt(blocks, title, author = "") {
+  const text = blocksToText(blocks, title, author);
   const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");

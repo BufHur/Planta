@@ -80,6 +80,7 @@ const COPY = {
     mode: "Modo guion",
     language: "ES",
     titleLabel: "Título",
+    authorLabel: "Autor",
   },
   en: {
     subtitle: "SCREENPLAY EDITOR · EL MORDISQUITO FILMS",
@@ -101,6 +102,7 @@ const COPY = {
     mode: "Screenplay mode",
     language: "EN",
     titleLabel: "Title",
+    authorLabel: "Author",
   },
 };
 
@@ -113,6 +115,7 @@ function loadInitialDocument() {
   }
   return {
     title: "LA CASA VACIA",
+    author: "",
     language: "es",
     activeId: "b-1",
     blocks: STARTER_BLOCKS,
@@ -231,7 +234,7 @@ function App() {
     });
     const payload = { ...doc, savedAt };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  }, [doc.blocks, doc.title, doc.language, doc.activeId]);
+  }, [doc.blocks, doc.title, doc.author, doc.language, doc.activeId]);
 
   useEffect(() => {
     localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(panelWidths));
@@ -700,10 +703,10 @@ function App() {
     return doc.blocks.length <= 2 || window.confirm("Se cerrará el guion abierto. Si no lo has guardado, guárdalo antes. ¿Seguir?");
   }
 
-  function replaceDocument(title, blocks) {
+  function replaceDocument(title, blocks, author = "") {
     const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
     historyRef.current = { undo: [], redo: [] };
-    setDoc({ title, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
+    setDoc({ title, author, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
   }
 
   async function openFile() {
@@ -724,15 +727,15 @@ function App() {
     try {
       const text = await file.text();
       if (/.(fdx|fountain)$/i.test(file.name)) {
-        const { title, blocks } = importScreenplay(file.name, text);
-        replaceDocument(title.toUpperCase(), blocks);
+        const { title, author, blocks } = importScreenplay(file.name, text);
+        replaceDocument(title.toUpperCase(), blocks, author);
         fileHandleRef.current = null;
         setLink(null);
         setFileMessage(`Guion importado de «${file.name}». Guárdalo para crear su proyecto.`);
         return;
       }
       const { project, readOnly } = readProjectFile(text);
-      replaceDocument(project.work.title || file.name.replace(/.[^.]+$/, ""), blocksFromProject(project));
+      replaceDocument(project.work.title || file.name.replace(/.[^.]+$/, ""), blocksFromProject(project), project.work.writer || "");
       fileHandleRef.current = /.mordi$/i.test(file.name) ? handle : null;
       setLink({ project, fileName: file.name, readOnly, baseWork: project.work, savedAt: null });
       setFileMessage(readOnly ? "Este proyecto es de una versión más nueva: se abre solo para leer." : "");
@@ -747,7 +750,7 @@ function App() {
       return;
     }
     try {
-      let project = buildStudioProjectFromTrama(getLiveBlocks(), doc.title, link?.project ?? undefined);
+      let project = buildStudioProjectFromTrama(getLiveBlocks(), doc.title, link?.project ?? undefined, doc.author);
       let handle = asCopy ? null : fileHandleRef.current;
       if (handle) {
         if ((await handle.requestPermission?.({ mode: "readwrite" })) === "denied") throw new Error("Sin permiso para guardar en el archivo.");
@@ -794,6 +797,7 @@ function App() {
     historyRef.current = { undo: [], redo: [] };
     setDoc({
       title: "GUION SIN TÍTULO",
+      author: "",
       language: doc.language,
       activeId: first.id,
       blocks: [first, createBlock("action", "")],
@@ -825,15 +829,27 @@ function App() {
         </div>
 
         <div className="document-status">
-          <label className="title-field">
-            <span>{copy.titleLabel}</span>
-            <input
-              value={doc.title}
-              onChange={(event) =>
-                patchDocument((current) => ({ ...current, title: event.target.value }))
-              }
-            />
-          </label>
+          <div className="title-row">
+            <label className="title-field">
+              <span>{copy.titleLabel}</span>
+              <input
+                value={doc.title}
+                onChange={(event) =>
+                  patchDocument((current) => ({ ...current, title: event.target.value }))
+                }
+              />
+            </label>
+            <label className="title-field author-field" title="Guionista: sale en la portada del PDF y se guarda en el proyecto">
+              <span>{copy.authorLabel}</span>
+              <input
+                value={doc.author ?? ""}
+                placeholder="—"
+                onChange={(event) =>
+                  patchDocument((current) => ({ ...current, author: event.target.value }))
+                }
+              />
+            </label>
+          </div>
           <div className="save-line" title={link ? "Archivo de proyecto" : "Solo en este navegador"}>
             <Save size={13} />
             {link
@@ -871,7 +887,7 @@ function App() {
           </button>
           <button
             className="quiet-button"
-            onClick={() => downloadTxt(getLiveBlocks(), doc.title)}
+            onClick={() => downloadTxt(getLiveBlocks(), doc.title, doc.author)}
           >
             <Download size={16} />
             {copy.exportTxt}
@@ -886,7 +902,13 @@ function App() {
           </button>
           <button
             className="primary-button"
-            onClick={() => downloadPdf(getLiveBlocks(), doc.title)}
+            onClick={() =>
+              downloadPdf(getLiveBlocks(), doc.title, {
+                author: doc.author,
+                production: link?.project?.work?.production,
+                language: doc.language,
+              })
+            }
           >
             <FileDown size={16} />
             {copy.exportPdf}
@@ -1074,6 +1096,7 @@ function App() {
                       key={block.id}
                       block={block}
                       before={before}
+                      sceneCode={block.type === "scene-heading" ? numbering.get(block.id)?.code : null}
                       label={labels[block.type]}
                       active={block.id === doc.activeId}
                       suggestion={suggest?.blockId === block.id ? suggest : null}
@@ -1271,6 +1294,7 @@ function ScreenplayBlock({
   label,
   active,
   before,
+  sceneCode,
   suggestion,
   onPickSuggestion,
   setRef,
@@ -1283,6 +1307,12 @@ function ScreenplayBlock({
       <span className="block-label" contentEditable={false}>
         {label}
       </span>
+      {sceneCode && (
+        <>
+          <span className="script-scene-number left" contentEditable={false} aria-hidden="true">{sceneCode}</span>
+          <span className="script-scene-number right" contentEditable={false} aria-hidden="true">{sceneCode}</span>
+        </>
+      )}
       <div
         ref={setRef}
         className="screenplay-block"
@@ -1494,6 +1524,7 @@ function joinBlockText(leftText, rightText) {
 function createDocSnapshot(doc) {
   return {
     title: doc.title,
+    author: doc.author ?? "",
     language: doc.language,
     activeId: doc.activeId,
     blocks: doc.blocks.map((block) => ({ ...block })),
@@ -1501,7 +1532,7 @@ function createDocSnapshot(doc) {
 }
 
 function hasMeaningfulDocumentChange(current, next) {
-  if (current.title !== next.title || current.language !== next.language) return true;
+  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "")) return true;
   if (current.blocks.length !== next.blocks.length) return true;
   return current.blocks.some((block, index) => {
     const nextBlock = next.blocks[index];
