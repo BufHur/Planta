@@ -54,3 +54,17 @@ y no salta a otros modulos salvo que se le pida expresamente.
   guardar un dato aparte en `modules.<APP>`, comprobar si ya tiene sitio en el
   contrato (escenas, localizaciones, reparto y equipo en `people`, datos de la obra
   en `work`).
+
+## Dirección del proyecto
+
+- El chat central («★ Central (plataforma)») dirige el proyecto: fija prioridades, reparte
+  tareas a los chats de cada app, revisa lo que entregan y mantiene al día
+  `docs/MAPA-DE-LA-SUITE.md`. Juan decide el producto; el central decide lo técnico y se lo
+  explica sin jerga.
+- Los chats de app avisan al central al terminar cada tarea (commit, qué se probó, qué queda)
+  y le piden a él cualquier cambio en `core/`, `design-system/` o en otra app.
+- El chat de AUDITORÍA solo revisa y escribe informes en `docs/auditoria/`; el central
+  convierte sus hallazgos en tareas.
+- Solo Juan decide: precios, nombres, qué se publica, subir a internet (push) y borrar cosas.
+- El rumbo vive en los documentos (este archivo, el mapa, el contrato y el design-system),
+  no en un modelo concreto: cualquier modelo que lleve el chat central parte de ellos.
