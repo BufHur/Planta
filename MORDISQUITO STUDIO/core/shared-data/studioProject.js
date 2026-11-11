@@ -236,9 +236,12 @@ export function importModuleData(project, module, incoming = {}) {
       // de un proyecto que empezó en SET): así lo adopta aunque no lo haya creado él.
       let index = raw.id ? list.findIndex((entity) => entity.id === raw.id && !seen.has(entity.id)) : -1;
       if (index < 0 && ref) index = list.findIndex((entity) => entity.origin?.module === module && entity.origin.ref === ref);
+      // Por número o nombre solo se reconocen datos de otros módulos (o sin origen): los propios
+      // ya se reconocen por su ref. Si no, al insertar una escena la nueva se quedaría con la
+      // identidad de la que tenía antes ese número, y sus plantas y tiras, en cadena.
       if (index < 0) {
         const key = matchKey(kind, resolved, next);
-        index = key ? list.findIndex((entity) => !seen.has(entity.id) && matchKey(kind, entity, next) === key) : -1;
+        index = key ? list.findIndex((entity) => !seen.has(entity.id) && entity.origin?.module !== module && matchKey(kind, entity, next) === key) : -1;
       }
       if (index < 0) {
         const entity = normalizeEntity(kind, { ...resolved, id: undefined, origin: ref ? { module, ref } : null, provisional: !owner || Boolean(raw.provisional) });

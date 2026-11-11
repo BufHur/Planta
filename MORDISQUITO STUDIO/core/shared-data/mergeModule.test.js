@@ -79,3 +79,18 @@ test("TRAMA guarda también las fichas de personaje (BIBLIA); otras apps no", ()
   assert.deepEqual(merged.modules, { SET: { plans: [1] }, BIBLIA: { cards: [1] }, TRAMA: { screenplay: {} } });
   assert.deepEqual(mergeOwnModule(disk, local, "ORDEN").modules.BIBLIA, { old: true });
 });
+
+test("B6: al guardar TRAMA no borra las direcciones ni las páginas que puso ORDEN", () => {
+  const opened = base();
+  const locId = opened.locations[0].id;
+  const sceneId = opened.scenes[0].id;
+  let disk = writeFields(opened, "locations", locId, { address: "Calle Mayor 1", kind: "natural" }, "ORDEN");
+  disk = writeFields(disk, "scenes", sceneId, { storyDay: "2" }, "ORDEN");
+  const local = { ...opened, locations: opened.locations.map((location) => ({ ...location, name: "Cocina grande" })) };
+  const merged = mergeOwnModule(disk, local, "TRAMA");
+  assert.equal(merged.locations[0].name, "Cocina grande");
+  assert.equal(merged.locations[0].address, "Calle Mayor 1");
+  assert.equal(merged.locations[0].kind, "natural");
+  assert.equal(merged.scenes[0].storyDay, "2");
+  assert.deepEqual(merged.scenes[0].filledBy, { storyDay: "ORDEN" });
+});

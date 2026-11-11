@@ -195,3 +195,20 @@ test("con id, el dueño adopta un dato que creó otra app aunque no coincidan n�
   assert.deepEqual(scene.origin, { module: "TRAMA", ref: "blk-1" });
   assert.equal(report.adopted.length, 1);
 });
+
+test("B5: insertar una escena en el guion no pasa las identidades a la escena de al lado", () => {
+  const script = (scenes) => ({
+    sequences: scenes.map((name, index) => ({ ref: `seq-${index + 1}`, number: String(index + 1) })),
+    locations: scenes.map((name) => ({ ref: name, name })),
+    scenes: scenes.map((name, index) => ({ ref: `blk-${name}`, sequenceRef: `seq-${index + 1}`, letter: "A", locationRef: name })),
+  });
+  const { project } = importModuleData(createStudioProject(), "TRAMA", script(["CASA", "BAR", "CALLE"]));
+  const before = Object.fromEntries(project.scenes.map((scene) => [scene.origin.ref, scene.id]));
+  const { project: next } = importModuleData(project, "TRAMA", script(["CASA", "PASILLO", "BAR", "CALLE"]));
+  const after = Object.fromEntries(next.scenes.filter((scene) => scene.status === "active").map((scene) => [scene.origin.ref, scene.id]));
+  assert.equal(after["blk-CASA"], before["blk-CASA"]);
+  assert.equal(after["blk-BAR"], before["blk-BAR"]);
+  assert.equal(after["blk-CALLE"], before["blk-CALLE"]);
+  assert.ok(!Object.values(before).includes(after["blk-PASILLO"]));
+  assert.equal(next.scenes.filter((scene) => scene.status === "active").length, 4);
+});

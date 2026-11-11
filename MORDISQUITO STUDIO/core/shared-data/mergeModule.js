@@ -33,6 +33,23 @@ export function writeFields(project, kind, id, fields, module) {
   return { ...project, [kind]: project[kind].map((item) => (item.id === id ? withFilledBy({ ...entity, ...allowed }, filledBy) : item)) };
 }
 
+function keepOthersFields(kind, entity, stored, module) {
+  if (!stored) return entity;
+  const kept = {};
+  const filledBy = { ...entity.filledBy };
+  Object.entries(FIELD_OWNERSHIP[kind] ?? {}).forEach(([key, owner]) => {
+    if (owner !== module && key in stored) kept[key] = stored[key];
+  });
+  (FILLABLE[kind] ?? []).forEach((key) => {
+    const by = stored.filledBy?.[key];
+    if (by && by !== module && empty(entity[key])) {
+      kept[key] = stored[key];
+      filledBy[key] = by;
+    }
+  });
+  return Object.keys(kept).length ? withFilledBy({ ...entity, ...kept }, filledBy) : entity;
+}
+
 function withFilledBy(entity, filledBy) {
   const { filledBy: _old, ...rest } = entity;
   return Object.keys(filledBy).length ? { ...rest, filledBy } : rest;
@@ -62,8 +79,11 @@ export function mergeOwnModule(stored, local, module, { baseWork = null } = {}) 
     const storedList = stored[kind] ?? [];
     const localIds = new Set(localList.map((entity) => entity.id));
     if (OWNERSHIP[kind] === module) {
+      // La copia del dueño manda, salvo en los campos de otras apps que haya en el disco:
+      // los que son suyos (FIELD_OWNERSHIP) y los que rellenaron y el dueño deja vacíos.
+      const storedOf = new Map(storedList.map((entity) => [entity.id, entity]));
       const othersNew = storedList.filter((entity) => !localIds.has(entity.id) && entity.provisional && entity.origin?.module !== module);
-      merged[kind] = [...localList, ...othersNew];
+      merged[kind] = [...localList.map((entity) => keepOthersFields(kind, entity, storedOf.get(entity.id), module)), ...othersNew];
       return;
     }
     const storedById = new Map(storedList.map((entity) => [entity.id, entity]));
