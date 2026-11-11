@@ -140,6 +140,18 @@ function loadInitialDocument() {
   };
 }
 
+// «Firma» de lo que se guarda en el archivo (bloques con sus marcas de escena, título, autor y fichas),
+// para saber si hay cambios sin guardar. Los espacios sobrantes no cuentan.
+function signatureOf(blocks, title, author, bible) {
+  const squash = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
+  return JSON.stringify([
+    blocks.map((block) => [block.id, block.type, squash(block.text), block.sequence ?? "", block.letter ?? "", block.storyDay ?? "", Boolean(block.joinPrevious), block.sequenceTitle ?? "", block.sceneId ?? ""]),
+    squash(title),
+    squash(author),
+    bible ?? {},
+  ]);
+}
+
 function loadInitialLayout() {
   try {
     const saved = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY));
@@ -176,6 +188,9 @@ function App() {
   const ignoreChange = useRef(false);
   const [view, setView] = useState("guion");
   const fileHandleRef = useRef(null);
+  // Firma de lo último que se abrió o guardó en el archivo (M17): lo distinto de esto son cambios sin guardar.
+  const savedSignature = useRef(null);
+  const liveSignature = useRef(() => "");
   const fileInputRef = useRef(null);
   const [query, setQuery] = useState("");
   // Sugerencias de autocompletar: { blockId, items, index, chosen } o null.
@@ -915,10 +930,11 @@ function App() {
     return doc.blocks.length <= 2 || window.confirm("Se cerrará el guion abierto. Si no lo has guardado, guárdalo antes. ¿Seguir?");
   }
 
-  function replaceDocument(title, blocks, author = "", bible = {}) {
+  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true } = {}) {
     idOverridesRef.current = {};
     const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
     historyRef.current = { undo: [], redo: [] };
+    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible);
     setDoc({ title, author, bible, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
   }
 
@@ -999,7 +1015,7 @@ function App() {
           // Con un proyecto abierto, el guion entra en él (sigue enlazado al archivo): las escenas con el
           // mismo encabezado conservan su id, y con él su planta y su plan.
           const adopted = adoptProjectScenes(blocks, open);
-          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {});
+          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false });
           setFileMessage(
             `Guion importado dentro del proyecto «${doc.title}»: ${adopted.matched} escena${adopted.matched === 1 ? "" : "s"} conserva${adopted.matched === 1 ? "" : "n"} su planta y su plan` +
               (adopted.unmatched ? `; ${adopted.unmatched} del proyecto no tiene${adopted.unmatched === 1 ? "" : "n"} ya un encabezado igual.` : "."),
@@ -1028,7 +1044,9 @@ function App() {
       return;
     }
     try {
-      let project = buildStudioProjectFromTrama(getLiveBlocks(), doc.title, link?.project ?? undefined, doc.author, {
+      const liveBlocks = getLiveBlocks();
+      const signatureAtSave = signatureOf(liveBlocks, doc.title, doc.author, doc.bible);
+      let project = buildStudioProjectFromTrama(liveBlocks, doc.title, link?.project ?? undefined, doc.author, {
         characterIds: { ...characterIdsOf(link?.project), ...idOverridesRef.current },
         bible: doc.bible ?? {},
       });
@@ -1070,6 +1088,7 @@ function App() {
       }
       const savedAt = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
       idOverridesRef.current = {};
+      savedSignature.current = signatureAtSave;
       setLink({ project, fileName, readOnly: false, baseWork: project.work, savedAt });
       setFileMessage("");
     } catch (error) {
@@ -1127,6 +1146,22 @@ function App() {
     document.addEventListener("beforeinput", onBeforeInput);
     return () => document.removeEventListener("beforeinput", onBeforeInput);
   }, []);
+
+  // M17: con un archivo abierto, lo escrito después de guardar son cambios sin guardar en el archivo.
+  if (savedSignature.current === null) savedSignature.current = signatureOf(doc.blocks, doc.title, doc.author, doc.bible);
+  liveSignature.current = () => signatureOf(getLiveBlocks(), doc.title, doc.author, doc.bible);
+  const unsavedInFile = Boolean(!EMBEDDED && link && !link.readOnly && signatureOf(doc.blocks, doc.title, doc.author, doc.bible) !== savedSignature.current);
+  const warnOnClose = Boolean(!EMBEDDED && link && !link.readOnly);
+  useEffect(() => {
+    if (!warnOnClose) return undefined;
+    const warn = (event) => {
+      if (liveSignature.current() === savedSignature.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [warnOnClose]);
 
   // Ctrl+S guarda en el archivo; Ctrl+Mayús+S, «Guardar como…». Solo en la TRAMA suelta: dentro de la
   // carcasa guarda ella.
@@ -1200,12 +1235,12 @@ function App() {
               />
             </label>
           </div>
-          <div className="save-line" title={EMBEDDED ? "Se guarda solo en el proyecto" : link ? "Archivo de proyecto" : "Solo en este navegador"}>
+          <div className={unsavedInFile ? "save-line unsaved" : "save-line"} title={EMBEDDED ? "Se guarda solo en el proyecto" : link ? "Archivo de proyecto" : "Solo en este navegador"}>
             <Save size={13} />
             {EMBEDDED
               ? `Proyecto · ${link?.savedAt ? `guardado ${link.savedAt}` : "al día"}`
               : link
-              ? `${link.fileName}${link.readOnly ? " · solo lectura" : link.savedAt ? ` · guardado ${link.savedAt}` : " · sin guardar"}`
+              ? `${link.fileName}${link.readOnly ? " · solo lectura" : unsavedInFile ? " · cambios sin guardar" : link.savedAt ? ` · guardado ${link.savedAt}` : " · sin cambios"}`
               : `En este navegador · ${doc.savedAt || "--:--"}`}
           </div>
           {fileMessage && (
