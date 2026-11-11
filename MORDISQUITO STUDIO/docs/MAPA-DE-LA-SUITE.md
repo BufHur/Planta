@@ -1,6 +1,6 @@
 # Mapa de la suite MORDISQUITO STUDIO
 
-Estado a 10-11-2026, según el código del repositorio (no según los planes). Todo está en git
+Estado a 11-11-2026, según el código del repositorio (no según los planes). Todo está en git
 local (rama master), sin subir.
 
 ## La idea en una frase
@@ -16,9 +16,9 @@ por proyectos. Lo que hace una app lo pueden leer las demás.
 
 | App | Qué hace | Estado real | Qué datos posee |
 | --- | --- | --- | --- |
-| **SET** | Plantas de cámara por escena; lista de planos que será el guion técnico; PDF | La más avanzada (0.2.0-beta.1). Lista para la prueba con usuarios: ejemplo «La cena», guardar en archivo, altura y angulación, eje de 180°, giro de objetos y personajes, PDF en gris. **Pendiente:** guion técnico con tiempos por plano, importar `tokens.css`, cabecera y pie comunes del PDF | Planos (`shots`, con todos los campos del guion técnico); escenarios y plantas en `modules.SET` |
-| **ORDEN** | Plan de rodaje en tiras (vertical y horizontal), orden del día, desglose por escena, producción (equipo, reparto, calendario de actores) | Funciona (0.1.0), con deshacer y PDF. Usa el diseño común del todo y el almacén común de proyectos. Puede empezar sin guion. Ya sugiere el tiempo de cada escena con los tiempos de SET, en cuanto SET los tenga | Jornadas, orden y partes de escena en `modules.ORDEN`; reparto y equipo (`people`); dirección, tipo, contacto y permisos de las localizaciones |
-| **TRAMA** | Escribir guion en formato profesional | Funciona (0.1.0), parado desde el 29-10. Exporta el proyecto v2. No usa aún el diseño común | Secuencias, escenas (con día de ficción, octavos y páginas), personajes, localizaciones; el guion en `modules.TRAMA` |
+| **SET** | Plantas de cámara por escena y guion técnico; PDF | La más avanzada (0.2.0-beta.1, 117 pruebas). Ejemplo «La cena», archivo `.mordi`, guion técnico con tiempos (`shots`), personajes de la planta en el contrato, diseño común, PDF con cabecera, pie y logo, herramienta Texto con tres fuentes. **En auditoría.** Pendiente: modo incrustado en la aplicación única | Planos (`shots`); escenarios y plantas en `modules.SET`; personajes provisionales |
+| **ORDEN** | Plan de rodaje en tiras (vertical y horizontal), orden del día, desglose por escena, producción (equipo, reparto, calendario de actores) | Funciona (36 pruebas), con deshacer y PDF. Diseño común, archivo `.mordi` y modo incrustado (sección «Plan de rodaje»). Sugiere el tiempo de cada escena con los planos de SET | Jornadas, orden y partes de escena en `modules.ORDEN`; reparto y equipo (`people`); dirección, tipo, contacto y permisos de las localizaciones |
+| **TRAMA** | Escribir guion en formato profesional; escaleta; fichas de personaje | Funciona (0.2.0, 28 pruebas). Escritura fluida con autocompletar, páginas estándar con (MÁS)/(CONT.), portada, ESC. 3B y secuencias, ejemplo «La cena», importa y exporta `.fdx` y `.fountain`, archivo `.mordi`, diseño común y modo incrustado (sección «Guion») | Secuencias, escenas (día de ficción, octavos y páginas), personajes, localizaciones; el guion en `modules.TRAMA`; fichas en `modules.BIBLIA` |
 | **CORTE** | Desglose de guion | **En espera**: el desglose vive dentro de ORDEN | — |
 | **ENCUADRE** | Composición, paletas y, más adelante, storyboard (una imagen por plano de SET) | Solo carpeta | Por definir |
 | **RACCORD** | Continuidad | Solo carpeta | Por definir |
@@ -30,10 +30,10 @@ por proyectos. Lo que hace una app lo pueden leer las demás.
 | Pieza | Estado |
 | --- | --- |
 | **Contrato v2** (`core/shared-data/studioProject.js`) | Al día, con pruebas (`npm test` en `core/`). Dueño de cada dato, campos sueltos con dueño propio (`FIELD_OWNERSHIP`), campos que se pueden rellenar y corregir mientras el dueño no los mande (`FILLABLE` + `filledBy`), reparto y equipo (`people`), logo de la obra |
-| **Almacén de proyectos** (`core/shared-data/projectStore.js`) | Guarda proyectos v2 en el navegador. Lo usa ORDEN |
-| **Diseño común** (`design-system/`) | `tokens.css` y `components.css` sacados de SET. Manrope + Cormorant Garamond. ORDEN lo usa del todo; SET es la referencia pero aún no importa el archivo; TRAMA, pendiente |
-| **Lanzador** (`launcher/`) | Prototipo **congelado**: proyectos y puertas a TRAMA, SET y ORDEN |
-| **Normas** (`CLAUDE.md`) | Un chat por app, vocabulario (escena, secuencia, INT/EXT continua), diseño común, datos comunes |
+| **Almacén de proyectos** (`core/shared-data/projectStore.js`) | Guarda proyectos v2 en el navegador. Lo usan la aplicación única, ORDEN y TRAMA |
+| **Diseño común** (`design-system/`) | `tokens.css` y `components.css` sacados de SET. Manrope + Cormorant Garamond. Lo usan SET, ORDEN y TRAMA |
+| **Aplicación única** (`launcher/`) | Prototipo: proyectos y secciones Guion · Planta · Plan de rodaje, con acuerdo de guardado. Ver `APLICACION-UNICA.md` |
+| **Normas** (`CLAUDE.md`) | Un chat por app, vocabulario, diseño común, datos comunes, dirección del proyecto, modelo recomendado y pruebas en el navegador |
 | **Web** (`web_mordisquito_studio/`) | Página estática, sin cambios |
 
 ## Cómo se conectan
