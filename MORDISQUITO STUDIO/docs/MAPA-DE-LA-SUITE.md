@@ -1,6 +1,6 @@
 # Mapa de la suite MORDISQUITO STUDIO
 
-Estado a 11-11-2026, según el código del repositorio (no según los planes). Todo está en git
+Estado a 12-11-2026, según el código del repositorio (no según los planes). Todo está en git
 local (rama master), sin subir.
 
 ## La idea en una frase
@@ -67,13 +67,17 @@ ORDEN ──escribe──▶ modules.ORDEN (jornadas) · people · datos de loca
 - **TRAMA**: abre y guarda `.mordi`, importa `.fdx` (Final Draft, Celtx) y `.fountain`, códigos
   ESC. 3B, día de ficción y páginas, Escaleta y diseño común.
 
+## Auditoría del 11-11-2026 y estado a 12-11
+
+Tres auditorías (mañana, tarde y noche) en . Se han cerrado todos los fallos graves (B1-B10, N1-N3, X1-X3) y los de la noche (X4-X15, salvo detalles). Pruebas: core 35, TRAMA 37, ORDEN 39, SET 127. Las tres secciones de la aplicación única (Guion · Planta · Plan de rodaje) abren el mismo proyecto y guardan sin pisarse.
+
 ## Lo que falta (en orden)
 
-1. **Prueba de Juan** con la ventana real de archivos: el mismo `.mordi` en SET → ORDEN → TRAMA.
-2. **Prueba con usuarios** de SET (profesores y alumnos), según el estudio de mercado.
-3. **App de escritorio**: empaquetar las apps con las funciones de `projectFile.js`.
-4. Después, según el uso real: ENCUADRE, RACCORD, MOTOR, FONDO; usuarios, versiones y nube
-   (ver `ARCHIVO-DE-PROYECTO.md`).
+1. **Prueba de Juan** en Chrome con la ventana real de archivos: abrir un , recargar (F5) y guardar.
+2. **Prueba guiada con usuarios** (profesores y alumnos) con el ejemplo «La cena», según el estudio de mercado.
+3. **App de escritorio**: empaquetar la aplicación única (Tauri) con doble clic en .
+4. Mejoras menores: diálogo doble a dos columnas en TRAMA, personajes que nunca hablan, un solo ejemplo «La cena» con guion, plantas y plan.
+5. Después, según el uso real: ENCUADRE, RACCORD, MOTOR, FONDO; usuarios, versiones y nube (ver ).
 
 ## Huecos abiertos
 
