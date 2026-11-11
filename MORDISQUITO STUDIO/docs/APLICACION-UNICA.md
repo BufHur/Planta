@@ -59,7 +59,7 @@ Con `?proyecto=<id>&incrustada=1` en la dirección, la app:
 | --- | --- |
 | ORDEN | Hecho (11-11-2026), con el acuerdo de guardado |
 | SET | Pendiente (hoy ignora `?proyecto=`) |
-| TRAMA | Pendiente (hoy ignora `?proyecto=`) |
+| TRAMA | Hecho (11-11-2026), con el acuerdo de guardado |
 
 ## Escritorio
 
@@ -83,4 +83,4 @@ Orden: 1) modo incrustado en SET y TRAMA; 2) pulir la carcasa; 3) empaquetar par
 - El prototipo está en `launcher/`: `node launcher/serve.js` → http://localhost:4300/launcher/
 - Usa las versiones compiladas (`dist/`) de cada app: hay que hacer `npm run build` en la app
   para ver sus últimos cambios dentro de la carcasa.
-- SET y TRAMA aún se abren dentro con su propio trabajo, no con el proyecto de la carcasa.
+- SET aún se abre dentro con su propio trabajo, no con el proyecto de la carcasa.
