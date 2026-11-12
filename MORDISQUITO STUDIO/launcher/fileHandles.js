@@ -51,3 +51,12 @@ export async function canWrite(handle) {
   if ((await handle.queryPermission({ mode: "readwrite" })) === "granted") return true;
   return (await handle.requestPermission({ mode: "readwrite" })) === "granted";
 }
+
+// Lo que había en el archivo la última vez que la carcasa lo leyó o escribió (la «base»). Se
+// recuerda tras recargar para saber qué cambió fuera y qué cambió aquí (H1): sin ella, lo que una
+// app suelta guardó en el archivo antes de recargar parecería viejo y se pisaría.
+export const rememberedBase = (projectId) => run("readonly", (store) => store.get(`base:${projectId}`)).then((base) => base ?? null, () => null);
+
+export const rememberBase = (projectId, project) => run("readwrite", (store) => store.put(project, `base:${projectId}`)).catch(() => {});
+
+export const forgetBase = (projectId) => run("readwrite", (store) => store.delete(`base:${projectId}`)).catch(() => {});

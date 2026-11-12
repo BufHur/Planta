@@ -13,11 +13,12 @@ import { createExampleProject } from "../../modules/SET/src/exampleProject.js";
 import { newProjectText } from "../../modules/SET/src/mordiFile.js";
 import { createExampleScreenplay } from "../../modules/TRAMA/src/exampleScreenplay.js";
 import { buildStudioProjectFromTrama } from "../../modules/TRAMA/src/studioExport.js";
-import { emptyPlan, normalizePlan, proposeByLocation, setSceneMinutes, updateDay } from "../../modules/ORDEN/src/plan.js";
+import { emptyPlan, normalizePlan, proposeByLocation, setSceneMinutes, updateCall, updateDay } from "../../modules/ORDEN/src/plan.js";
 import { setActor, setLocationFields } from "../../modules/ORDEN/src/contract.js";
 
 export const EXAMPLE_FILE = fileURLToPath(new URL("./La cena.mordi", import.meta.url));
-// Id fijo: la carcasa le da uno nuevo cada vez que se abre, para no pisar el que ya se editó.
+// Id del archivo. La aplicación única le da a cada copia su propio id al abrirla (marcada con
+// `exampleOf`), para que dos copias del ejemplo nunca se tomen por el mismo proyecto.
 const EXAMPLE_ID = "prj_ejemplo_la_cena";
 
 // Tiempos de cada plano de SET (preparación y rodaje, en minutos), como los decidiría la persona.
@@ -62,7 +63,30 @@ export function buildExample() {
   });
   const location = (name) => project.locations.find((item) => item.name.toUpperCase() === name && item.status !== "missing");
   if (location("SALÓN")) project = setLocationFields(project, location("SALÓN").id, { address: "Calle del Ejemplo 1, 2.º B", kind: "natural" });
+
+  // La orden del día de cada jornada, rellena para que se vea completa en el ejemplo (H8).
+  const days = plan.days;
+  const castOf = (day) => [...new Set(day.items.flatMap((item) => scenes.find((scene) => scene.id === item.sceneId)?.characterIds ?? []))]
+    .filter((id) => !/(V.?O.?)|^MADRE$/i.test(project.characters.find((item) => item.id === id)?.name ?? ""));
+  days.forEach((day, index) => {
+    const indoor = index === 0;
+    plan = updateCall(plan, day.id, {
+      generalCall: "08:00", ready: "09:00", lunch: "14:00", wrap: "18:00",
+      meetingPoint: indoor ? "Calle del Ejemplo 1 (portal)" : "Parking de la calle del Ejemplo",
+      sunrise: "08:21", sunset: "17:52", weather: "Nublado, 9 °C",
+      castCalls: Object.fromEntries(castOf(day).map((id) => [id, { pickup: "07:30", makeup: "08:00", ready: "09:00", end: "18:00" }])),
+    });
+    if (indoor) {
+      plan = updateDay(plan, day.id, { notes: "1A (noche) y 3A (amanecer) se ruedan de día en el salón: ventanas tapadas con negros y luz artificial (interior oscurecido)." });
+    }
+  });
   project = setModuleData(project, "ORDEN", normalizePlan(plan));
+
+  // Fichas de personaje de TRAMA, para que la pestaña Personajes no salga vacía (H8).
+  const sheets = {};
+  if (character("LUCÍA")) sheets[character("LUCÍA").id] = { age: "30", physical: "Pelo recogido, ropa de casa.", personality: "Directa, cansada de esperar.", goal: "Que Toni hable con su madre antes de mañana.", relations: "Pareja de Toni.", notes: "" };
+  if (character("TONI")) sheets[character("TONI").id] = { age: "32", physical: "Camisa arrugada, no ha cenado.", personality: "Evita los conflictos.", goal: "Ganar tiempo.", relations: "Pareja de Lucía. Hijo de MADRE.", notes: "" };
+  project = setModuleData(project, "BIBLIA", { sheets });
 
   return project;
 }

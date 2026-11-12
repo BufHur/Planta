@@ -3,13 +3,13 @@
     "app": "STUDIO",
     "appVersion": null,
     "schemaVersion": 2,
-    "at": "2026-11-12T16:28:13.069Z"
+    "at": "2026-11-12T17:30:26.056Z"
   },
   "schema": "mordisquito-studio-project",
   "schemaVersion": 2,
   "id": "prj_ejemplo_la_cena",
-  "createdAt": "2026-11-12T16:28:13.053Z",
-  "updatedAt": "2026-11-12T16:28:13.069Z",
+  "createdAt": "2026-11-12T17:30:26.039Z",
+  "updatedAt": "2026-11-12T17:30:26.056Z",
   "createdBy": "SET",
   "work": {
     "title": "La cena",
@@ -21,7 +21,7 @@
   "episodes": [],
   "sequences": [
     {
-      "id": "seq_8e3ba5f279b04293",
+      "id": "seq_e844ae13f4b04e1c",
       "episodeId": null,
       "number": "1",
       "title": "La cena",
@@ -34,7 +34,7 @@
       "status": "active"
     },
     {
-      "id": "seq_19879a9dcafd4cf5",
+      "id": "seq_7e6fba55120f4caa",
       "episodeId": null,
       "number": "2",
       "title": "",
@@ -47,7 +47,7 @@
       "status": "active"
     },
     {
-      "id": "seq_6a07f591651c43f0",
+      "id": "seq_d9aa0bca7d56485f",
       "episodeId": null,
       "number": "3",
       "title": "",
@@ -62,16 +62,16 @@
   ],
   "scenes": [
     {
-      "id": "scn_b5b9dfbdcd6b464b",
-      "sequenceId": "seq_8e3ba5f279b04293",
+      "id": "scn_468367af20bc4e23",
+      "sequenceId": "seq_e844ae13f4b04e1c",
       "letter": "A",
       "heading": "INT. SALÓN - NOCHE",
-      "locationId": "loc_056b54c3c65248bf",
+      "locationId": "loc_f0522ae13fb947d8",
       "intExt": "INT.",
       "timeOfDay": "NOCHE",
       "characterIds": [
-        "chr_0d29cdeeb2074ba7",
-        "chr_7eea447116b34626"
+        "chr_431a3adc235e4d48",
+        "chr_83f30934d9154c83"
       ],
       "summary": "Un salón pequeño. Una mesa para dos y una vela casi gastada. La ventana, entreabierta, deja entrar el ruido de la calle.",
       "order": 0,
@@ -80,22 +80,22 @@
       "pageRange": "1",
       "origin": {
         "module": "TRAMA",
-        "ref": "b-1794500893063-4eccd8ccd3fc78"
+        "ref": "b-1794504626049-6bfdd042832208"
       },
       "provisional": false,
       "status": "active"
     },
     {
-      "id": "scn_a1d9049e84974125",
-      "sequenceId": "seq_19879a9dcafd4cf5",
+      "id": "scn_4540044e6df843b4",
+      "sequenceId": "seq_7e6fba55120f4caa",
       "letter": "A",
       "heading": "INT./EXT. COCHE DE TONI - NOCHE",
-      "locationId": "loc_168542b36e704652",
+      "locationId": "loc_fef84497e3434dec",
       "intExt": "INT./EXT.",
       "timeOfDay": "NOCHE",
       "characterIds": [
-        "chr_b68bc6831ae14551",
-        "chr_7eea447116b34626"
+        "chr_8a95a0b1a68a44e7",
+        "chr_83f30934d9154c83"
       ],
       "summary": "Toni conduce bajo la lluvia. En el retrovisor, la ventana del salón sigue encendida.",
       "order": 1,
@@ -104,21 +104,21 @@
       "pageRange": "1",
       "origin": {
         "module": "TRAMA",
-        "ref": "b-1794500893063-67c395fef57cd8"
+        "ref": "b-1794504626049-bdeb7cbbf6a7a8"
       },
       "provisional": false,
       "status": "active"
     },
     {
-      "id": "scn_a14a8c7e79e74253",
-      "sequenceId": "seq_6a07f591651c43f0",
+      "id": "scn_b7b6e77d5c684978",
+      "sequenceId": "seq_d9aa0bca7d56485f",
       "letter": "A",
       "heading": "INT. SALÓN - AMANECER",
-      "locationId": "loc_056b54c3c65248bf",
+      "locationId": "loc_f0522ae13fb947d8",
       "intExt": "INT.",
       "timeOfDay": "AMANECER",
       "characterIds": [
-        "chr_0d29cdeeb2074ba7"
+        "chr_431a3adc235e4d48"
       ],
       "summary": "La vela, apagada. Dos platos sin recoger. Lucía duerme en el sofá, vestida. Alguien llama a la puerta.",
       "order": 2,
@@ -127,7 +127,7 @@
       "pageRange": "1-2",
       "origin": {
         "module": "TRAMA",
-        "ref": "b-1794500893063-b332ad1fd0acb"
+        "ref": "b-1794504626049-b407971e4fa94"
       },
       "provisional": false,
       "status": "active"
@@ -135,7 +135,7 @@
   ],
   "characters": [
     {
-      "id": "chr_0d29cdeeb2074ba7",
+      "id": "chr_431a3adc235e4d48",
       "name": "LUCÍA",
       "aliases": [],
       "origin": {
@@ -146,7 +146,7 @@
       "status": "active"
     },
     {
-      "id": "chr_7eea447116b34626",
+      "id": "chr_83f30934d9154c83",
       "name": "TONI",
       "aliases": [],
       "origin": {
@@ -157,7 +157,7 @@
       "status": "active"
     },
     {
-      "id": "chr_b68bc6831ae14551",
+      "id": "chr_8a95a0b1a68a44e7",
       "name": "MADRE",
       "aliases": [],
       "origin": {
@@ -170,7 +170,7 @@
   ],
   "locations": [
     {
-      "id": "loc_056b54c3c65248bf",
+      "id": "loc_f0522ae13fb947d8",
       "name": "SALÓN",
       "settingTypes": [
         "INT."
@@ -187,7 +187,7 @@
       "status": "active"
     },
     {
-      "id": "loc_168542b36e704652",
+      "id": "loc_fef84497e3434dec",
       "name": "COCHE DE TONI",
       "settingTypes": [
         "INT./EXT."
@@ -206,8 +206,8 @@
   ],
   "shots": [
     {
-      "id": "sht_5237b0731cdb41af",
-      "sceneId": "scn_b5b9dfbdcd6b464b",
+      "id": "sht_da1c3cead6154e49",
+      "sceneId": "scn_468367af20bc4e23",
       "number": "1",
       "description": "Lucía y Toni cenan en silencio.",
       "size": "Plano general",
@@ -223,14 +223,14 @@
       "notes": "",
       "origin": {
         "module": "SET",
-        "ref": "plan_d5705f3361c547b5:5e92fd24-e1f6-4e61-936d-537b95f56029"
+        "ref": "plan_c7c79bf5263b4156:fa50a19f-a9ee-4fcf-a273-3497eb49f558"
       },
       "provisional": false,
       "status": "active"
     },
     {
-      "id": "sht_ab4dacae90fb429b",
-      "sceneId": "scn_b5b9dfbdcd6b464b",
+      "id": "sht_9b86a60f039e4def",
+      "sceneId": "scn_468367af20bc4e23",
       "number": "2",
       "description": "Lucía: «¿Vas a decírselo?»",
       "size": "Plano medio corto",
@@ -246,14 +246,14 @@
       "notes": "",
       "origin": {
         "module": "SET",
-        "ref": "plan_d5705f3361c547b5:2926e5a0-8902-4372-b4ba-f894d4352674"
+        "ref": "plan_c7c79bf5263b4156:16766b91-fdd5-4051-a8c5-e18217330172"
       },
       "provisional": false,
       "status": "active"
     },
     {
-      "id": "sht_edb115783e56408a",
-      "sceneId": "scn_b5b9dfbdcd6b464b",
+      "id": "sht_0aea00d9100c4ac4",
+      "sceneId": "scn_468367af20bc4e23",
       "number": "3",
       "description": "Toni no contesta. Aparta la mirada.",
       "size": "Primer plano",
@@ -269,7 +269,7 @@
       "notes": "",
       "origin": {
         "module": "SET",
-        "ref": "plan_d5705f3361c547b5:51ab35b9-a1c1-47f1-b31a-840061dcc165"
+        "ref": "plan_c7c79bf5263b4156:a6e2300f-8091-4738-80d1-9beb4429c738"
       },
       "provisional": false,
       "status": "active"
@@ -277,11 +277,11 @@
   ],
   "people": [
     {
-      "id": "ppl_0d583b8e58f54f79",
+      "id": "ppl_cb1c2281d445441e",
       "kind": "reparto",
       "name": "Marta Pérez",
       "characterIds": [
-        "chr_0d29cdeeb2074ba7"
+        "chr_431a3adc235e4d48"
       ],
       "department": "",
       "role": "",
@@ -292,17 +292,17 @@
       "dates": "",
       "origin": {
         "module": "ORDEN",
-        "ref": "ppl_0d583b8e58f54f79"
+        "ref": "ppl_cb1c2281d445441e"
       },
       "provisional": false,
       "status": "active"
     },
     {
-      "id": "ppl_f909d6d65e5847ae",
+      "id": "ppl_1ffead43a85f4f38",
       "kind": "reparto",
       "name": "Daniel Ruiz",
       "characterIds": [
-        "chr_7eea447116b34626"
+        "chr_83f30934d9154c83"
       ],
       "department": "",
       "role": "",
@@ -313,7 +313,7 @@
       "dates": "",
       "origin": {
         "module": "ORDEN",
-        "ref": "ppl_f909d6d65e5847ae"
+        "ref": "ppl_1ffead43a85f4f38"
       },
       "provisional": false,
       "status": "active"
@@ -323,14 +323,14 @@
     "SET": {
       "version": 11,
       "scene": "Ejemplo · La cena",
-      "activePlanId": "plan_d5705f3361c547b5",
+      "activePlanId": "plan_c7c79bf5263b4156",
       "plans": [
         {
-          "id": "plan_d5705f3361c547b5",
-          "sceneId": "scn_b5b9dfbdcd6b464b",
+          "id": "plan_c7c79bf5263b4156",
+          "sceneId": "scn_468367af20bc4e23",
           "objects": [
             {
-              "id": "481b0662-f629-4dcf-ac27-00c653c841a9",
+              "id": "89b90c66-b81a-407f-ae48-be16550af5f5",
               "type": "person",
               "name": "Lucía",
               "label": "Lucía",
@@ -350,14 +350,14 @@
               "actionText": "Cena; se levanta y va a la ventana",
               "positions": [
                 {
-                  "id": "4cb43de8-1b35-4f04-b2bf-3d4f982df379",
+                  "id": "5ac6407d-0b55-4b45-9803-7125c9344db8",
                   "x": -60,
                   "y": -120,
                   "rotation": null,
                   "corner": false
                 },
                 {
-                  "id": "6137c821-eb25-4d85-a004-ac4202f1bea4",
+                  "id": "feb37dca-05c9-4338-bc1b-c95c5912fcda",
                   "x": 60,
                   "y": -180,
                   "rotation": null,
@@ -370,7 +370,7 @@
               "positionPath": null
             },
             {
-              "id": "45837933-f9ae-4ba7-958b-69b0ac55c683",
+              "id": "ffb6ea85-af49-43d0-98ce-9a1f709702fa",
               "type": "person",
               "name": "Toni",
               "label": "Toni",
@@ -395,7 +395,7 @@
               "positionPath": null
             },
             {
-              "id": "5e92fd24-e1f6-4e61-936d-537b95f56029",
+              "id": "fa50a19f-a9ee-4fcf-a273-3497eb49f558",
               "type": "camera",
               "name": "CAM 1",
               "label": "CAM 1",
@@ -435,7 +435,7 @@
               "axisCrossingIntended": false
             },
             {
-              "id": "2926e5a0-8902-4372-b4ba-f894d4352674",
+              "id": "16766b91-fdd5-4051-a8c5-e18217330172",
               "type": "camera",
               "name": "CAM 2",
               "label": "CAM 2",
@@ -475,7 +475,7 @@
               "axisCrossingIntended": false
             },
             {
-              "id": "51ab35b9-a1c1-47f1-b31a-840061dcc165",
+              "id": "a6e2300f-8091-4738-80d1-9beb4429c738",
               "type": "camera",
               "name": "CAM 3",
               "label": "CAM 3",
@@ -515,7 +515,7 @@
               "axisCrossingIntended": false
             },
             {
-              "id": "9990cbcd-3ed9-4a28-8072-bb8a5fdd0f34",
+              "id": "05efe798-ed6c-4208-98d6-611172ecf40a",
               "type": "light",
               "name": "Fresnel",
               "label": "Fresnel",
@@ -544,9 +544,9 @@
           },
           "actionAxes": [
             {
-              "id": "axis-45837933-f9ae-4ba7-958b-69b0ac55c683|481b0662-f629-4dcf-ac27-00c653c841a9",
-              "personAId": "481b0662-f629-4dcf-ac27-00c653c841a9",
-              "personBId": "45837933-f9ae-4ba7-958b-69b0ac55c683",
+              "id": "axis-89b90c66-b81a-407f-ae48-be16550af5f5|ffb6ea85-af49-43d0-98ce-9a1f709702fa",
+              "personAId": "89b90c66-b81a-407f-ae48-be16550af5f5",
+              "personBId": "ffb6ea85-af49-43d0-98ce-9a1f709702fa",
               "side": "auto",
               "visible": true
             }
@@ -563,10 +563,10 @@
       ],
       "sets": [
         {
-          "locationId": "loc_056b54c3c65248bf",
+          "locationId": "loc_f0522ae13fb947d8",
           "objects": [
             {
-              "id": "049717a7-631a-41c1-9078-bd45bbcffb2a",
+              "id": "15afbc6f-0441-42e4-a370-70d80cae53f4",
               "type": "wall",
               "wallKind": "fixed",
               "name": "Muro fijo",
@@ -587,7 +587,7 @@
               "notes": ""
             },
             {
-              "id": "2edb53c6-512e-4267-b3da-eae6484bde85",
+              "id": "e2e622c8-9bb7-49c8-a0c9-036dfd6bcad1",
               "type": "wall",
               "wallKind": "fixed",
               "name": "Muro fijo",
@@ -608,7 +608,7 @@
               "notes": ""
             },
             {
-              "id": "79fd1f3d-426f-40cf-bfd7-68100379de6f",
+              "id": "2785f43d-31f0-4549-8ecc-5f56b2665640",
               "type": "wall",
               "wallKind": "fixed",
               "name": "Muro fijo",
@@ -629,7 +629,7 @@
               "notes": ""
             },
             {
-              "id": "e3ccde7c-052f-407e-982e-4693c4e450af",
+              "id": "011514a0-191d-412e-84b5-1d0083b87854",
               "type": "wall",
               "wallKind": "fixed",
               "name": "Muro fijo",
@@ -650,7 +650,7 @@
               "notes": ""
             },
             {
-              "id": "7bfec2d9-e1bf-4fb2-958e-a8700ca8fedd",
+              "id": "d324cc77-a695-4d81-bcca-4115d7c913de",
               "type": "door",
               "name": "Puerta",
               "label": "Puerta",
@@ -668,13 +668,13 @@
               "doorKind": "swing",
               "swingDirection": "in",
               "hingeSide": "left",
-              "wallId": "79fd1f3d-426f-40cf-bfd7-68100379de6f",
+              "wallId": "2785f43d-31f0-4549-8ecc-5f56b2665640",
               "wallT": 0.8125,
               "wallThickness": 15,
               "distance": 2.5
             },
             {
-              "id": "2d43eeae-82b7-4ca1-8049-87fa855a9694",
+              "id": "220c8818-4687-486a-a321-a7df63feb0de",
               "type": "window",
               "name": "Ventana",
               "label": "Ventana",
@@ -690,13 +690,13 @@
               "width": 160,
               "height": 18,
               "windowKind": "sliding",
-              "wallId": "049717a7-631a-41c1-9078-bd45bbcffb2a",
+              "wallId": "15afbc6f-0441-42e4-a370-70d80cae53f4",
               "wallT": 0.59375,
               "wallThickness": 15,
               "distance": 3.75
             },
             {
-              "id": "a834ff00-e0a3-43d1-a4d4-dd4ffdf69d97",
+              "id": "e9f5dc6b-5572-41d0-8acc-3cbcccae2494",
               "type": "text",
               "name": "Salón",
               "label": "Salón",
@@ -722,7 +722,7 @@
               "textRole": "room"
             },
             {
-              "id": "dbdb1fc0-4f16-4637-b4cc-6540e73b9c62",
+              "id": "414dc574-d879-43e3-b80c-7642f0d39a59",
               "type": "prop",
               "name": "Mesa",
               "label": "Mesa",
@@ -741,7 +741,7 @@
               "opacity": 1
             },
             {
-              "id": "c7d1478b-d170-4b82-9cae-de22cb992f68",
+              "id": "8180b2b7-3e2d-47e6-9831-d747dc7bfbb4",
               "type": "prop",
               "name": "Silla",
               "label": "Silla",
@@ -760,7 +760,7 @@
               "opacity": 1
             },
             {
-              "id": "4600b4bc-b054-4653-b364-11ff817c8e85",
+              "id": "b1d13d27-6736-4b66-ab50-887ae22efea9",
               "type": "prop",
               "name": "Silla",
               "label": "Silla",
@@ -779,7 +779,7 @@
               "opacity": 1
             },
             {
-              "id": "e098f580-4cd3-44ea-ac97-e690d303098c",
+              "id": "ee29a8f8-558f-427e-9230-72ea07e70498",
               "type": "prop",
               "name": "Sofá",
               "label": "Sofá",
@@ -805,7 +805,7 @@
       "screenplay": {
         "blocks": [
           {
-            "id": "b-1794500893063-4eccd8ccd3fc78",
+            "id": "b-1794504626049-6bfdd042832208",
             "type": "scene-heading",
             "text": "INT. SALÓN - NOCHE",
             "sequence": "1",
@@ -814,82 +814,82 @@
             "sequenceTitle": "La cena"
           },
           {
-            "id": "b-1794500893063-3c2b78d0cc0a58",
+            "id": "b-1794504626049-c8f83af6b661a8",
             "type": "action",
             "text": "Un salón pequeño. Una mesa para dos y una vela casi gastada. La ventana, entreabierta, deja entrar el ruido de la calle."
           },
           {
-            "id": "b-1794500893063-dd47955f401878",
+            "id": "b-1794504626049-fd5b1cbcbd4f7",
             "type": "action",
             "text": "LUCÍA (30) cena despacio. TONI (32) no ha tocado su plato."
           },
           {
-            "id": "b-1794500893063-691ca510e07038",
+            "id": "b-1794504626049-8298a16e773b9",
             "type": "character",
             "text": "LUCÍA"
           },
           {
-            "id": "b-1794500893063-c3c694ef3bfd28",
+            "id": "b-1794504626049-2c3768a7e9d568",
             "type": "parenthetical",
             "text": "(sin mirarlo)"
           },
           {
-            "id": "b-1794500893063-b2a79830fbf92",
+            "id": "b-1794504626049-7a88e1a84efe78",
             "type": "dialogue",
             "text": "¿Vas a decírselo?"
           },
           {
-            "id": "b-1794500893063-af2a15bc9643f8",
+            "id": "b-1794504626049-757cf84786b41",
             "type": "action",
             "text": "Toni aparta la mirada. Juega con el tenedor."
           },
           {
-            "id": "b-1794500893063-6ce544e2d18f",
+            "id": "b-1794504626049-06ee661234f03",
             "type": "character",
             "text": "LUCÍA"
           },
           {
-            "id": "b-1794500893063-be2196fbdd4cb",
+            "id": "b-1794504626049-7ea1ae1a661308",
             "type": "dialogue",
             "text": "Mañana viene. Tienes hasta entonces."
           },
           {
-            "id": "b-1794500893063-61723d676d0c6",
+            "id": "b-1794504626049-4f33bc6ef890b8",
             "type": "character",
             "text": "TONI"
           },
           {
-            "id": "b-1794500893063-8b3ea8a8dad908",
+            "id": "b-1794504626049-8653576f82bb8",
             "type": "dialogue",
             "text": "No es tan fácil."
           },
           {
-            "id": "b-1794500893063-3f762daa759ac",
+            "id": "b-1794504626049-ad7c14c83936b",
             "type": "action",
             "text": "Lucía deja los cubiertos. Se levanta y camina hacia la ventana."
           },
           {
-            "id": "b-1794500893063-2b9e713fad5c28",
+            "id": "b-1794504626049-4f5954c8ec05a",
             "type": "character",
             "text": "LUCÍA"
           },
           {
-            "id": "b-1794500893063-abfb817e27af28",
+            "id": "b-1794504626049-d88302754c66e8",
             "type": "parenthetical",
             "text": "(de espaldas)"
           },
           {
-            "id": "b-1794500893063-4f17ef9ee4bf88",
+            "id": "b-1794504626049-01b1d52cd7909",
             "type": "dialogue",
             "text": "Nunca lo es."
           },
           {
-            "id": "b-1794500893063-d7ae88668529c",
+            "id": "b-1794504626049-e1a18a7126636",
             "type": "transition",
             "text": "CORTE A:"
           },
           {
-            "id": "b-1794500893063-67c395fef57cd8",
+            "id": "b-1794504626049-bdeb7cbbf6a7a8",
             "type": "scene-heading",
             "text": "INT./EXT. COCHE DE TONI - NOCHE",
             "sequence": "",
@@ -897,47 +897,47 @@
             "storyDay": "1"
           },
           {
-            "id": "b-1794500893063-966df04c016bf",
+            "id": "b-1794504626049-dca3a501d2fb8",
             "type": "action",
             "text": "Toni conduce bajo la lluvia. En el retrovisor, la ventana del salón sigue encendida."
           },
           {
-            "id": "b-1794500893063-930378c55acb08",
+            "id": "b-1794504626049-815bf9c02621d",
             "type": "action",
             "text": "Suena el móvil. En la pantalla: MAMÁ. Toni duda y contesta."
           },
           {
-            "id": "b-1794500893063-e09673cbf1f3a",
+            "id": "b-1794504626049-e877a76b1faae8",
             "type": "character",
             "text": "MADRE (V.O.)"
           },
           {
-            "id": "b-1794500893063-99d0dfd48bda5",
+            "id": "b-1794504626049-31d45ab1f06168",
             "type": "dialogue",
             "text": "¿Ya se lo has dicho?"
           },
           {
-            "id": "b-1794500893063-fd3eb908f0532",
+            "id": "b-1794504626049-fb6cbe459e5e8",
             "type": "character",
             "text": "TONI"
           },
           {
-            "id": "b-1794500893063-60b6e208b16d38",
+            "id": "b-1794504626049-c1366c171ddb",
             "type": "dialogue",
             "text": "Mañana, mamá."
           },
           {
-            "id": "b-1794500893063-58f1a18af368a8",
+            "id": "b-1794504626049-c85ad3e400395",
             "type": "action",
             "text": "Cuelga. Los limpiaparabrisas van y vienen."
           },
           {
-            "id": "b-1794500893063-642b44b8d83618",
+            "id": "b-1794504626049-f37a8df42c6d",
             "type": "transition",
             "text": "CORTE A:"
           },
           {
-            "id": "b-1794500893063-b332ad1fd0acb",
+            "id": "b-1794504626049-b407971e4fa94",
             "type": "scene-heading",
             "text": "INT. SALÓN - AMANECER",
             "sequence": "",
@@ -945,27 +945,27 @@
             "storyDay": "2"
           },
           {
-            "id": "b-1794500893063-4e82db3336b268",
+            "id": "b-1794504626049-a54637c4761d78",
             "type": "action",
             "text": "La vela, apagada. Dos platos sin recoger. Lucía duerme en el sofá, vestida. Alguien llama a la puerta."
           },
           {
-            "id": "b-1794500893063-63a6e53c2ddbb",
+            "id": "b-1794504626049-3cd0e05b22901",
             "type": "character",
             "text": "LUCÍA"
           },
           {
-            "id": "b-1794500893063-f769a1b49b126",
+            "id": "b-1794504626049-0e9a172e1918e8",
             "type": "parenthetical",
             "text": "(a sí misma)"
           },
           {
-            "id": "b-1794500893063-ce832ab49848c8",
+            "id": "b-1794504626049-2acfbc310aa4c",
             "type": "dialogue",
             "text": "Ya está aquí."
           },
           {
-            "id": "b-1794500893063-075e6e7d69f37",
+            "id": "b-1794504626049-9c889f71ba4c98",
             "type": "transition",
             "text": "CORTE A NEGRO:"
           }
@@ -976,76 +976,96 @@
       "version": 3,
       "days": [
         {
-          "id": "day_039ea37e9c304c05",
+          "id": "day_ec192641cfaf4016",
           "date": "2026-12-05",
           "start": "08:00",
-          "notes": "",
+          "notes": "1A (noche) y 3A (amanecer) se ruedan de día en el salón: ventanas tapadas con negros y luz artificial (interior oscurecido).",
           "items": [
             {
-              "id": "itm_4bedc79840704e40",
+              "id": "itm_1908b7991a504c7e",
               "type": "scene",
-              "sceneId": "scn_b5b9dfbdcd6b464b"
+              "sceneId": "scn_468367af20bc4e23"
             },
             {
-              "id": "itm_4b8561f131704ee8",
+              "id": "itm_3dabfa522d154c8f",
               "type": "scene",
-              "sceneId": "scn_a14a8c7e79e74253"
+              "sceneId": "scn_b7b6e77d5c684978"
             }
           ],
           "breaksAfter": [],
           "sceneIds": [
-            "scn_b5b9dfbdcd6b464b",
-            "scn_a14a8c7e79e74253"
+            "scn_468367af20bc4e23",
+            "scn_b7b6e77d5c684978"
           ],
           "call": {
-            "generalCall": "",
-            "ready": "",
-            "lunch": "",
+            "generalCall": "08:00",
+            "ready": "09:00",
+            "lunch": "14:00",
             "snack": "",
             "dinner": "",
-            "wrap": "",
-            "meetingPoint": "",
-            "sunrise": "",
-            "sunset": "",
-            "weather": "",
+            "wrap": "18:00",
+            "meetingPoint": "Calle del Ejemplo 1 (portal)",
+            "sunrise": "08:21",
+            "sunset": "17:52",
+            "weather": "Nublado, 9 °C",
             "reserveSceneId": "",
             "times": {},
-            "castCalls": {},
+            "castCalls": {
+              "chr_431a3adc235e4d48": {
+                "pickup": "07:30",
+                "makeup": "08:00",
+                "ready": "09:00",
+                "end": "18:00"
+              },
+              "chr_83f30934d9154c83": {
+                "pickup": "07:30",
+                "makeup": "08:00",
+                "ready": "09:00",
+                "end": "18:00"
+              }
+            },
             "extras": "",
             "crew": [],
             "teamNotes": ""
           }
         },
         {
-          "id": "day_04d7fd7b77654b9e",
+          "id": "day_5f08fe0274f44dc1",
           "date": "2026-12-06",
           "start": "08:00",
           "notes": "",
           "items": [
             {
-              "id": "itm_ecebc80befb246fb",
+              "id": "itm_9961084a155f43de",
               "type": "scene",
-              "sceneId": "scn_a1d9049e84974125"
+              "sceneId": "scn_4540044e6df843b4"
             }
           ],
           "breaksAfter": [],
           "sceneIds": [
-            "scn_a1d9049e84974125"
+            "scn_4540044e6df843b4"
           ],
           "call": {
-            "generalCall": "",
-            "ready": "",
-            "lunch": "",
+            "generalCall": "08:00",
+            "ready": "09:00",
+            "lunch": "14:00",
             "snack": "",
             "dinner": "",
-            "wrap": "",
-            "meetingPoint": "",
-            "sunrise": "",
-            "sunset": "",
-            "weather": "",
+            "wrap": "18:00",
+            "meetingPoint": "Parking de la calle del Ejemplo",
+            "sunrise": "08:21",
+            "sunset": "17:52",
+            "weather": "Nublado, 9 °C",
             "reserveSceneId": "",
             "times": {},
-            "castCalls": {},
+            "castCalls": {
+              "chr_83f30934d9154c83": {
+                "pickup": "07:30",
+                "makeup": "08:00",
+                "ready": "09:00",
+                "end": "18:00"
+              }
+            },
             "extras": "",
             "crew": [],
             "teamNotes": ""
@@ -1053,13 +1073,13 @@
         }
       ],
       "scenes": {
-        "scn_b5b9dfbdcd6b464b": {
+        "scn_468367af20bc4e23": {
           "minutes": 115
         },
-        "scn_a1d9049e84974125": {
+        "scn_4540044e6df843b4": {
           "minutes": 45
         },
-        "scn_a14a8c7e79e74253": {
+        "scn_b7b6e77d5c684978": {
           "minutes": 45
         }
       },
@@ -1071,6 +1091,26 @@
       "schedule": {
         "skipWeekends": false,
         "dayHours": 10
+      }
+    },
+    "BIBLIA": {
+      "sheets": {
+        "chr_431a3adc235e4d48": {
+          "age": "30",
+          "physical": "Pelo recogido, ropa de casa.",
+          "personality": "Directa, cansada de esperar.",
+          "goal": "Que Toni hable con su madre antes de mañana.",
+          "relations": "Pareja de Toni.",
+          "notes": ""
+        },
+        "chr_83f30934d9154c83": {
+          "age": "32",
+          "physical": "Camisa arrugada, no ha cenado.",
+          "personality": "Evita los conflictos.",
+          "goal": "Ganar tiempo.",
+          "relations": "Pareja de Lucía. Hijo de MADRE.",
+          "notes": ""
+        }
       }
     }
   }

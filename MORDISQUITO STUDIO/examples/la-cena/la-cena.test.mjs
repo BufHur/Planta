@@ -22,7 +22,7 @@ test("el archivo es un proyecto común completo, sin duplicados", () => {
   assert.equal(active(project.scenes).filter((scene) => scene.provisional).length, 0);
   assert.deepEqual(active(project.characters).map((character) => character.name).sort(), ["LUCÍA", "MADRE", "TONI"]);
   assert.equal(active(project.locations).length, 2);
-  assert.deepEqual(Object.keys(project.modules).sort(), ["ORDEN", "SET", "TRAMA"]);
+  assert.deepEqual(Object.keys(project.modules).sort(), ["BIBLIA", "ORDEN", "SET", "TRAMA"]);
 });
 
 test("TRAMA lo abre con su guion", () => {

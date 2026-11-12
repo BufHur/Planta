@@ -5,7 +5,8 @@
 import { createProjectStore, PROJECT_PARAM, usedModules } from "../core/shared-data/projectStore.js";
 import { PROJECT_FILE_TYPES, inspectTarget, projectFileName, readProjectFile, writeProjectFile } from "../core/shared-data/projectFile.js";
 import { applyFileSave, contentSignature, planFileSave } from "../core/shared-data/fileMerge.js";
-import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
+import { createId } from "../core/shared-data/studioProject.js";
+import { canWrite, forgetBase, forgetHandle, rememberBase, rememberHandle, rememberedBase, rememberedHandle } from "./fileHandles.js";
 
 // Secciones del proyecto. `url` es null mientras la app no funcione dentro de la carcasa.
 // Las tres secciones funcionan en modo incrustado: abren el proyecto del almacén y guardan solas
@@ -67,6 +68,7 @@ async function showProject(id, sectionId = null) {
   $("title").value = current.work.title;
   refreshStatus();
   if (!files.get(id)?.handle) restoreLink(id);
+  $("guide").hidden = current.exampleOf !== EXAMPLE || sessionStorageGet("guia-cerrada") === "1";
   // Por defecto, la última sección con datos; si no hay ninguna, el guion.
   const used = usedModules(current);
   openSection(sectionId ?? SECTIONS.find((item) => item.url && used.includes(item.id))?.id ?? "TRAMA");
@@ -145,22 +147,20 @@ function refreshStatus() {
   $("status").classList.toggle("dirty", dirty && Boolean(entry?.base));
 }
 
-// Tras recargar: recupera el archivo enlazado y lo lee para saber qué había en él.
+// Tras recargar: recupera el archivo enlazado y la base recordada (lo que había en el archivo la
+// última vez que se leyó o escribió aquí). No se toma como base el archivo de ahora (H1): si una
+// app suelta lo cambió entretanto, sus cambios parecerían viejos y se pisarían al guardar.
 async function restoreLink(id) {
   const handle = await rememberedHandle(id);
   if (!handle) return;
-  try {
-    if (handle.queryPermission && (await handle.queryPermission({ mode: "read" })) !== "granted") {
-      files.set(id, { handle, base: null, savedAt: null });
-    } else {
-      const { project } = readProjectFile(await (await handle.getFile()).text());
-      files.set(id, { handle, base: project.id === id ? project : null, savedAt: null });
-    }
-  } catch (error) {
-    if (error?.name === "NotFoundError") await forgetHandle(id);
-    return;
-  }
+  files.set(id, { handle, base: await rememberedBase(id), savedAt: null });
   if (current?.id === id) refreshStatus();
+}
+
+function linkFile(id, handle, base, savedAt = null) {
+  files.set(id, { handle, base, savedAt });
+  if (handle) rememberHandle(id, handle);
+  rememberBase(id, base);
 }
 
 async function importProject(text, handle = null) {
@@ -172,13 +172,11 @@ async function importProject(text, handle = null) {
   if (local && contentSignature(local) !== contentSignature(project) && String(local.updatedAt) > String(project.updatedAt)
     && !confirm(`En este navegador hay una versión de «${titleOf(local)}» más reciente que la del archivo (${dateOf(local)}). Si sigues, se sustituye por la del archivo. ¿Seguir?`)) {
     // Se queda con la del navegador, y el archivo queda enlazado: su base es lo que hay en él.
-    files.set(local.id, { handle: link, base: project, savedAt: null });
-    if (link) rememberHandle(local.id, link);
+    linkFile(local.id, link, project);
     return showProject(local.id);
   }
   const saved = await store.saveProject(project);
-  files.set(saved.id, { handle: link, base: project, savedAt: null });
-  if (link) rememberHandle(saved.id, link);
+  linkFile(saved.id, link, project);
   await showProject(saved.id);
   if (readOnly) setStatus("Proyecto de una versión más nueva: se guardará como copia");
 }
@@ -190,17 +188,24 @@ $("new-project").onclick = async () => {
 };
 
 // Ejemplo común «La cena» (examples/la-cena): guion de TRAMA, planta y guion técnico de SET y
-// plan de ORDEN en un mismo proyecto. Si ya se abrió antes, se vuelve a ese (con lo que se
-// haya cambiado); no se enlaza a ningún archivo, para que guardar pida dónde.
+// plan de ORDEN en un mismo proyecto. Cada copia recibe su propio id (H7), marcada con
+// `exampleOf`; si ya hay una, se puede seguir con ella o empezar otra desde el original. No se
+// enlaza a ningún archivo: guardar pide dónde.
+const EXAMPLE = "la-cena";
 const EXAMPLE_URL = "../examples/la-cena/La%20cena.mordi";
 $("open-example").onclick = async () => {
   $("home-message").textContent = "";
   try {
-    const text = await (await fetch(EXAMPLE_URL)).text();
-    const { project } = readProjectFile(text);
-    if (await store.getProject(project.id)) return showProject(project.id, "TRAMA");
-    await store.saveProject(project);
-    await showProject(project.id, "TRAMA");
+    const existing = (await store.listProjects()).find((project) => project.exampleOf === EXAMPLE);
+    if (existing && confirm(`Ya tienes una copia del ejemplo («${titleOf(existing)}»).
+
+Aceptar: seguir con ella.
+Cancelar: abrir otra copia desde el original.`)) {
+      return showProject(existing.id, "TRAMA");
+    }
+    const { project } = readProjectFile(await (await fetch(EXAMPLE_URL)).text());
+    const copy = await store.saveProject({ ...project, id: createId("project"), exampleOf: EXAMPLE, work: { ...project.work, title: existing ? `${project.work.title} (copia)` : project.work.title } });
+    await showProject(copy.id, "TRAMA");
   } catch {
     $("home-message").textContent = "No se ha podido abrir el ejemplo.";
   }
@@ -299,17 +304,17 @@ Cancelar: te pregunto si prefieres sustituirlos.`)) {
       const writable = await handle.createWritable();
       await writable.write(writeProjectFile(toWrite, { app: "STUDIO" }));
       await writable.close();
-      rememberHandle(local.id, handle);
     } else {
       const link = element("a", { href: URL.createObjectURL(new Blob([writeProjectFile(local, { app: "STUDIO" })], { type: "application/json" })), download: projectFileName(local) });
       link.click();
       URL.revokeObjectURL(link.href);
     }
-    files.set(local.id, { handle, base: toWrite, savedAt: Date.now() });
-    if (reload) {
-      // Se traen al navegador los cambios del archivo y la sección abierta los vuelve a leer.
+    linkFile(local.id, handle, toWrite, Date.now());
+    if (reload || contentSignature(local) !== contentSignature(toWrite)) {
+      // El navegador se queda con lo que se escribió (incluido lo que vino del archivo) y la
+      // sección abierta lo vuelve a leer (H2): así el rótulo no se queda en «sin guardar».
       current = await store.saveProject(toWrite);
-      await openSection(section.id);
+      if (reload) await openSection(section.id);
     }
     refreshStatus();
   } catch (error) {
@@ -343,6 +348,7 @@ $("delete").onclick = async () => {
   await store.deleteProject(current.id);
   files.delete(current.id);
   forgetHandle(current.id);
+  forgetBase(current.id);
   await showHome();
 };
 
@@ -362,3 +368,12 @@ setInterval(async () => {
   current = (await store.getProject(current.id)) ?? current;
   if (!statusOverride) refreshStatus();
 }, 1500);
+
+// Guía del ejemplo: por dónde empezar (H8). Se puede cerrar y no vuelve en esta pestaña.
+function sessionStorageGet(key) {
+  try { return sessionStorage.getItem(key); } catch { return null; }
+}
+$("guide-close").onclick = () => {
+  $("guide").hidden = true;
+  try { sessionStorage.setItem("guia-cerrada", "1"); } catch { /* sin almacenamiento: solo se oculta */ }
+};

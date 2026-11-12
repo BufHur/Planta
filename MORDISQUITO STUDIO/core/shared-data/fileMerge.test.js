@@ -33,12 +33,41 @@ test("el título que cambió la carcasa se escribe y el que cambió otra app se 
   assert.equal(result.work.writer, "Ana");
 });
 
-test("sin base (tras recargar): archivo anterior a la copia → gana la copia; si no, conflicto", () => {
+test("sin base (no se sabe qué había) y distintas: conflicto, nunca gana una por la hora", () => {
   const b = base();
   const local = at(setModuleData(b, "SET", { plans: [9] }), "2026-01-01T12:00:00.000Z");
-  assert.deepEqual(planFileSave(null, b, local).takeLocal, ["SET"]);
-  const newerDisk = at(setModuleData(b, "SET", { plans: [7] }), "2026-01-01T13:00:00.000Z");
-  assert.deepEqual(planFileSave(null, newerDisk, local).conflicts, ["SET"]);
+  assert.deepEqual(planFileSave(null, b, local).conflicts, ["SET"]);
+});
+
+test("H2: el reparto y las direcciones de ORDEN cuentan como cambios de ORDEN", async () => {
+  const { createEntity, importModuleData } = await import("./studioProject.js");
+  const { writeFields } = await import("./mergeModule.js");
+  let b = importModuleData(base(), "TRAMA", { locations: [{ ref: "s", name: "SALÓN" }] }).project;
+  b = at(b, "2026-01-01T10:00:00.000Z");
+  const loc = b.locations[0].id;
+  // En el navegador: se añade una actriz y una dirección.
+  let local = { ...b, people: [createEntity("people", { kind: "reparto", name: "Marta" }, { module: "ORDEN" })] };
+  local = at(writeFields(local, "locations", loc, { address: "Calle 1" }, "ORDEN"), "2026-01-01T12:00:00.000Z");
+  const plan = planFileSave(b, b, local);
+  assert.deepEqual(plan.takeLocal, ["ORDEN"]);
+  const result = applyFileSave(b, b, local, plan);
+  assert.equal(result.people[0].name, "Marta");
+  assert.equal(result.locations[0].address, "Calle 1");
+  // Al revés: ORDEN suelta añadió a alguien en el archivo y en el navegador se tocó SET.
+  const disk = at({ ...b, people: [createEntity("people", { kind: "equipo", name: "Leo" }, { module: "ORDEN" })] }, "2026-01-01T11:00:00.000Z");
+  const local2 = at(setModuleData(b, "SET", { plans: [2] }), "2026-01-01T12:00:00.000Z");
+  const plan2 = planFileSave(b, disk, local2);
+  assert.deepEqual(plan2, { takeLocal: ["SET"], takeDisk: ["ORDEN"], conflicts: [] });
+  assert.equal(applyFileSave(b, disk, local2, plan2).people[0].name, "Leo");
+});
+
+test("las direcciones que pone ORDEN no cuentan como cambios de TRAMA (dueña de las localizaciones)", async () => {
+  const { importModuleData } = await import("./studioProject.js");
+  const { writeFields } = await import("./mergeModule.js");
+  const b = importModuleData(base(), "TRAMA", { locations: [{ ref: "s", name: "SALÓN" }] }).project;
+  const local = writeFields(b, "locations", b.locations[0].id, { address: "Calle 1" }, "ORDEN");
+  const plan = planFileSave(b, b, local);
+  assert.deepEqual(plan.takeLocal, ["ORDEN"]);
 });
 
 test("la firma ignora la hora de guardado y detecta cambios de contenido", () => {
