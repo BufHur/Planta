@@ -190,3 +190,33 @@ test("cada actor con la hora de su primera escena del día", async () => {
   const times = { s1: "08:00", s2: "09:00", s3: "10:30" };
   rows.forEach((row) => assert.equal(row.firstTime, times[row.items[0].sceneId]));
 });
+
+test("la orden del día hereda la hora de inicio y no cita por defecto a quien solo es voz en off", async () => {
+  const { castCallRows, citedCastRows, generalCallOf, wrapOf, updateDay, updateCall } = await import("./plan.js");
+  const project = sample();
+  project.scenes[0].voiceOnlyIds = [...project.scenes[0].characterIds]; // todos solo en off en s1
+  let plan = normalizePlan({ ...emptyPlan(), days: [createDay({ sceneIds: ["s1", "s2"] })] });
+  const day = () => plan.days[0];
+  // Citación general: vacía → la hora de inicio; escrita → la escrita.
+  assert.equal(generalCallOf(day()), "");
+  plan = updateDay(plan, day().id, { start: "08:00", hours: 8 });
+  assert.equal(generalCallOf(day()), "08:00");
+  assert.equal(wrapOf(plan, day()), "16:00");
+  plan = updateCall(plan, day().id, { generalCall: "07:30", wrap: "17:00" });
+  assert.equal(generalCallOf(day()), "07:30");
+  assert.equal(wrapOf(plan, day()), "17:00");
+  // Voz en off: solo se excluye a quien lo es en TODAS sus escenas del día.
+  const all = castCallRows(project, plan, day());
+  const onlyVoice = all.filter((row) => row.voiceOnly).map((row) => row.character.id);
+  assert.ok(all.every((row) => row.cited === !row.voiceOnly));
+  assert.deepEqual(citedCastRows(project, plan, day()).map((row) => row.character.id), all.filter((row) => !row.voiceOnly).map((row) => row.character.id));
+  assert.ok(all.some((row) => !row.voiceOnly) || onlyVoice.length === all.length);
+  // La persona puede cambiarlo a mano: citar a un V.O. o no citar a otro.
+  if (onlyVoice.length) {
+    plan = updateCall(plan, day().id, { castCalls: { [onlyVoice[0]]: { cite: true } } });
+    assert.ok(citedCastRows(project, plan, day()).some((row) => row.character.id === onlyVoice[0]));
+  }
+  const first = citedCastRows(project, plan, day())[0];
+  plan = updateCall(plan, day().id, { castCalls: { ...day().call.castCalls, [first.character.id]: { cite: false } } });
+  assert.ok(!citedCastRows(project, plan, day()).some((row) => row.character.id === first.character.id));
+});

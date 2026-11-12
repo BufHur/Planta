@@ -5,7 +5,7 @@
 
 import { jsPDF } from "jspdf";
 import { drawFrame } from "./pdfFrame.js";
-import { castCallRows, daySchedule, formatDuration, formatEighths, itemMinutes, itemPages, itemPart, sceneInfo, shortIntExt, dayEnd } from "./plan.js";
+import { citedCastRows, generalCallOf, wrapOf, daySchedule, formatDuration, formatEighths, itemMinutes, itemPages, itemPart, sceneInfo, shortIntExt } from "./plan.js";
 import { elementText, elementsOf } from "./desglose.js";
 
 const INK = [17, 17, 17];
@@ -23,7 +23,7 @@ export function exportActorCallsPdf(project, plan, dayId, characterIds = null) {
   const day = plan.days[index];
   if (!day) return;
   const call = day.call;
-  const rows = castCallRows(project, plan, day).filter((row) => !characterIds || characterIds.includes(row.character.id));
+  const rows = citedCastRows(project, plan, day).filter((row) => !characterIds || characterIds.includes(row.character.id));
   if (!rows.length) return;
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const width = doc.internal.pageSize.getWidth();
@@ -115,8 +115,8 @@ export function exportActorCallsPdf(project, plan, dayId, characterIds = null) {
     // Horario general y contactos
     heading("JORNADA");
     lines([
-      call.generalCall && `Citación general ${call.generalCall}`, call.lunch && `comida ${call.lunch}`,
-      (call.wrap || dayEnd(plan, day)) && `fin de jornada ${call.wrap || dayEnd(plan, day)}`,
+      generalCallOf(day) && `Citación general ${generalCallOf(day)}`, call.lunch && `comida ${call.lunch}`,
+      wrapOf(plan, day) && `fin de jornada ${wrapOf(plan, day)}`,
     ].filter(Boolean).join(" · ") || "Horario general pendiente.");
     if (call.weather) lines(`Previsión: ${call.weather}`);
     const contacts = (plan.production.contacts ?? []).filter((contact) => contact.name || contact.phone);

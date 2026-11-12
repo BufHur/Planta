@@ -54,8 +54,8 @@ Propiedades se acepta con un clic; hasta entonces no cuenta en la jornada.
 
 ## Orden del día
 
-Horario (el fin de jornada sale del inicio + duración), lugar y previsión, escenas con la hora
-calculada del plan, escena de reserva, citación de actores con **ECDT** (Empieza, Continúa,
+Horario (la citación general hereda la hora de inicio de la jornada y el fin sale del inicio + duración), lugar y previsión, escenas con la hora
+calculada del plan, escena de reserva, citación de actores (con un «Citar» por actor: quien solo es voz en off en sus escenas del día, `scene.voiceOnlyIds`, no se cita por defecto) con **ECDT** (Empieza, Continúa,
 Descansa, Termina), figuración sugerida desde el desglose, citación del equipo («Citar a todo el
 equipo») y notas. PDF A4.
 

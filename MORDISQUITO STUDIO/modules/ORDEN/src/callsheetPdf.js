@@ -4,7 +4,7 @@ import { jsPDF } from "jspdf";
 import { drawFrame } from "./pdfFrame.js";
 import { dayExtrasText } from "./desglose.js";
 import { creditsFromCrew } from "./contract.js";
-import { dayEnd, daySchedule, itemPages, castCallRows, dayPages, formatEighths, numberedCast, sceneInfo, scenePages } from "./plan.js";
+import { citedCastRows, generalCallOf, wrapOf, daySchedule, itemPages, dayPages, formatEighths, numberedCast, sceneInfo, scenePages } from "./plan.js";
 
 const INK = [17, 17, 17];
 const MUTED = [111, 111, 111];
@@ -141,10 +141,10 @@ export function exportCallSheetPdf(project, plan, dayId) {
   }
   let right = y;
   doc.setFont("helvetica", "bold").setFontSize(10);
-  doc.text(`HORARIO DE LA JORNADA: ${[call.generalCall, call.wrap || dayEnd(plan, day)].filter(Boolean).join(" – ") || "—"}`, half, right);
+  doc.text(`HORARIO DE LA JORNADA: ${[generalCallOf(day), wrapOf(plan, day)].filter(Boolean).join(" – ") || "—"}`, half, right);
   right += 5;
   doc.setFontSize(8.5);
-  [["CITACIÓN GENERAL:", call.generalCall], ["LISTOS:", call.ready], ["COMIDA:", call.lunch], ["BOCATA:", call.snack], ["CENA:", call.dinner]]
+  [["CITACIÓN GENERAL:", generalCallOf(day)], ["LISTOS:", call.ready], ["COMIDA:", call.lunch], ["BOCATA:", call.snack], ["CENA:", call.dinner]]
     .filter(([, value]) => value)
     .forEach(([text, value]) => {
       label(text, half + 4, right, value);
@@ -219,7 +219,7 @@ export function exportCallSheetPdf(project, plan, dayId) {
   y += 10;
 
   // Citación de actores y figuración
-  const castRows = castCallRows(project, plan, day).map((row) => [
+  const castRows = citedCastRows(project, plan, day).map((row) => [
     String(row.castNumber), { text: row.character.name, bold: true }, row.actor, row.scenes.join(", "), { text: row.status, bold: true },
     row.call.pickup ?? "", row.call.makeup ?? "", row.call.ready ?? "", row.call.end ?? "",
   ]);

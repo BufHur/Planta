@@ -318,12 +318,20 @@ export function workStatus(project, plan, characterId, dayNumber) {
 // Cada actor se cita a su hora: `items` son sus escenas (o partes) del día en orden de rodaje y
 // `firstTime` la hora a la que empieza la primera, según el horario de la jornada (vacía si la
 // jornada no tiene hora de inicio). Sirve para decidir su recogida y su paso por maquillaje.
+//
+// Quién se cita por defecto (M22): un personaje que solo es una voz en off (V.O.) en todas sus
+// escenas del día no se cita; hace falta que la escena lo diga en `scene.voiceOnlyIds` (ids de
+// los personajes que en esa escena solo suenan fuera de plano). La persona puede cambiarlo a mano
+// para cada actor y día con `call.castCalls[id].cite` (true: citarlo; false: no citarlo).
+// `castCallRows` devuelve todos los que salen ese día, con `cited` dicho; `citedCastRows` solo los citados.
 export function castCallRows(project, plan, day) {
   const number = plan.days.findIndex((item) => item.id === day.id) + 1;
   const { times } = daySchedule(plan, day);
   return numberedCast(project)
     .map(({ character, number: castNumber }) => {
       const items = day.items.filter((item) => item.type === "scene" && sceneInfo(project, item.sceneId).characters.some((person) => person.id === character.id));
+      const call = day.call.castCalls[character.id] ?? {};
+      const voiceOnly = items.length > 0 && items.every((item) => (sceneInfo(project, item.sceneId).scene?.voiceOnlyIds ?? []).includes(character.id));
       return {
         character,
         castNumber,
@@ -332,11 +340,20 @@ export function castCallRows(project, plan, day) {
         items,
         firstTime: items.length ? times[items[0].id] ?? "" : "",
         status: workStatus(project, plan, character.id, number),
-        call: day.call.castCalls[character.id] ?? {},
+        call,
+        voiceOnly,
+        cited: typeof call.cite === "boolean" ? call.cite : !voiceOnly,
       };
     })
     .filter((row) => row.scenes.length);
 }
+
+export const citedCastRows = (project, plan, day) => castCallRows(project, plan, day).filter((row) => row.cited);
+
+// Citación general de la jornada: la que se escribió o, si está vacía, la hora de inicio de la jornada (M22).
+export const generalCallOf = (day) => day.call?.generalCall || day.start || "";
+// Fin de jornada: el escrito o el calculado (inicio + duración).
+export const wrapOf = (plan, day) => day.call?.wrap || dayEnd(plan, day);
 
 // La hoja de desglose de cada escena está en desglose.js.
 

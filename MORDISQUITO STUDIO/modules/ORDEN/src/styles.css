@@ -312,3 +312,4 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .app.incrustada .ms-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: auto; min-height: 52px; padding: 8px 16px; }
 .app.incrustada .ms-contexto { justify-self: auto; display: flex; align-items: center; gap: 16px; text-align: left; }
 .app.incrustada .vistas, .app.incrustada .ms-estado-guardado { margin-top: 0; }
+.grid tr.sin-citar td { opacity: 0.5; } .grid tr.sin-citar td:first-child { opacity: 1; }

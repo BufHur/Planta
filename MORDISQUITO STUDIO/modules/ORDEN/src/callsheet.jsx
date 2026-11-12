@@ -2,7 +2,7 @@ import React from "react";
 import { actorOf, crew, setActor } from "./contract.js";
 import { dayExtrasText } from "./desglose.js";
 import { exportActorCallsPdf } from "./actorCallPdf.js";
-import { lightWarnings, dayEnd, daySchedule, itemPages, castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
+import { generalCallOf, lightWarnings, dayEnd, daySchedule, itemPages, castCallRows, dayLocations, dayPages, formatEighths, numberedCast, sceneInfo, scenePages, updateCall, updateProduction } from "./plan.js";
 
 // Filas editables (contactos, créditos, citación del equipo…): cada campo es una columna.
 export function RowsEditor({ rows, fields, onChange, addLabel }) {
@@ -42,9 +42,10 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
   const call = day.call;
   const set = (fields) => onChange(updateCall(plan, day.id, fields));
   // Si la jornada tiene hora de inicio, el fin de jornada sale de inicio + duración salvo que se escriba otro.
-  const computed = { wrap: dayEnd(plan, day) };
+  // La citación general sale de la hora de inicio de la jornada si no se escribe otra (M22).
+  const computed = { wrap: dayEnd(plan, day), generalCall: day.start };
   const time = (key, label) => (
-    <Field label={label}><input type="time" value={call[key] || computed[key] || ""} title={!call[key] && computed[key] ? "Calculado: inicio + duración de la jornada" : undefined}
+    <Field label={label}><input type="time" value={call[key] || computed[key] || ""} title={!call[key] && computed[key] ? (key === "generalCall" ? "Heredada de la hora de inicio de la jornada" : "Calculado: inicio + duración de la jornada") : undefined}
       onChange={(event) => set({ [key]: event.target.value })} /></Field>
   );
   const cast = castCallRows(project, plan, day);
@@ -125,12 +126,14 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
       <section>
         <h2>Citación de actores</h2>
         <table className="grid">
-          <thead><tr><th>Nº</th><th>Personaje</th><th>Actor / actriz</th><th>Escenas</th><th title="Hora a la que empieza su primera escena, según el horario de la jornada">1.ª escena</th><th title="Empieza · Continúa · Descansa · Termina">ECDT</th><th>Recogida</th><th>Vest./Maq./Pel.</th><th>Listos</th><th>Fin</th><th /></tr></thead>
+          <thead><tr><th title="Quién se cita en esta orden. Los personajes que solo son voz en off no se citan por defecto">Citar</th><th>Nº</th><th>Personaje</th><th>Actor / actriz</th><th>Escenas</th><th title="Hora a la que empieza su primera escena, según el horario de la jornada">1.ª escena</th><th title="Empieza · Continúa · Descansa · Termina">ECDT</th><th>Recogida</th><th>Vest./Maq./Pel.</th><th>Listos</th><th>Fin</th><th /></tr></thead>
           <tbody>
             {cast.map((row) => (
-              <tr key={row.character.id}>
+              <tr key={row.character.id} className={row.cited ? "" : "sin-citar"}>
+                <td><input type="checkbox" checked={row.cited} onChange={(event) => setCastCall(row.character.id, { cite: event.target.checked })}
+                  title={row.voiceOnly ? "Solo voz en off (V.O.) en sus escenas de hoy: no se cita por defecto" : "Quitar o poner en la citación (y en el PDF)"} /></td>
                 <td>{row.castNumber}</td>
-                <td><b>{row.character.name}</b></td>
+                <td><b>{row.character.name}</b>{row.voiceOnly && <small> V.O.</small>}</td>
                 <td><input value={row.actor} placeholder="—" onChange={(event) => onChangeProject(setActor(project, row.character.id, event.target.value))} /></td>
                 <td>{row.scenes.join(", ")}</td>
                 <td className={late(row) ? "warn-text" : ""} title={late(row) ? `Listo a las ${row.call.ready}, después de que empiece su primera escena` : undefined}><b>{row.firstTime || "—"}</b>{late(row) && " ⚠"}</td>
@@ -162,7 +165,7 @@ export function CallSheetView({ project, plan, dayId, onSelectDay, onChange, onC
           fields={[{ key: "role", label: "Puesto (Director, Script, Eléctricos…)", flex: 2 }, { key: "time", label: "Hora", type: "time" }]} />
         {crewToCall.length > 0 && (
           <p className="hint">
-            <button className="link" onClick={() => set({ crew: [...call.crew, ...crewToCall.map((item) => ({ role: item.label, time: call.generalCall }))] })}>
+            <button className="link" onClick={() => set({ crew: [...call.crew, ...crewToCall.map((item) => ({ role: item.label, time: generalCallOf(day) }))] })}>
               Citar a todo el equipo ({crewToCall.length})
             </button>
             {" "}a la hora de la citación general; luego ajusta la hora de cada uno.
