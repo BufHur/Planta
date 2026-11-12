@@ -861,6 +861,15 @@ function App() {
       return;
     }
 
+    // Flecha arriba al principio de un bloque con una línea vacía encima (la que abre Enter al principio de un
+    // encabezado, X2): el navegador no entra en un bloque vacío, así que se sube a mano (H10).
+    if (event.key === "ArrowUp" && !event.ctrlKey && !event.metaKey && !event.altKey && caretOffset === 0 && index > 0 && !doc.blocks[index - 1].text.trim()) {
+      event.preventDefault();
+      commitBlockText(block, rawText);
+      focusBlock(doc.blocks[index - 1].id, "end");
+      return;
+    }
+
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
       window.setTimeout(() => updateActiveBlockFromSelection(event.currentTarget), 0);
     }
