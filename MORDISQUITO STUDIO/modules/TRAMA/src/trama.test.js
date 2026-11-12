@@ -985,3 +985,58 @@ test("posibles personajes: casos reales (nombre con edad, SILENCIO, letrero, nom
   assert.equal(third.characters.find((c) => c.name === "LUCÍA").id, lucia.id);
   assert.deepEqual(deriveCharacters(speaking, { knownCharacters: ["LUCÍA"] }).map((c) => [c.name, c.count]), [["LUCÍA", 1], ["TONI", 1]]);
 });
+
+test("H3: una línea de Word pegada al principio de un encabezado va encima; una palabra suelta se une", async () => {
+  const { replaceBlockRange } = await import("./screenplayRules.js");
+  const blocks = [{ id: "a", type: "action", text: "Hola." }, { id: "h", type: "scene-heading", text: "INT. BAR - NOCHE" }];
+  const at0 = { firstId: "h", lastId: "h", startOffset: 0, endOffset: 0 };
+  const whole = replaceBlockRange(blocks, at0, "Marta entra.\n");
+  assert.deepEqual(whole.blocks.map((b) => [b.type, b.text]), [["action", "Hola."], ["action", "Marta entra."], ["scene-heading", "INT. BAR - NOCHE"]]);
+  assert.equal(whole.blocks[2].id, "h");
+  const loose = replaceBlockRange(blocks, at0, "Marta");
+  assert.equal(loose.blocks[1].text, "MARTAINT. BAR - NOCHE");
+});
+
+test("H4: personajes en la acción: palabras corrientes, minúsculas y nombres compuestos", async () => {
+  const { deriveScenes } = await import("./screenplayRules.js");
+  const talk = (name) => [{ id: `c${name}`, type: "character", text: name }, { id: `d${name}`, type: "dialogue", text: "Hola." }];
+  const blocks = [
+    { id: "h1", type: "scene-heading", text: "INT. CASA - DÍA" },
+    { id: "a1", type: "action", text: "Se apaga la luz. Una rosa en la mesa. Ana mira. Juan Pablo entra." },
+    { id: "h2", type: "scene-heading", text: "EXT. CALLE - DÍA" },
+    { id: "a2", type: "action", text: "Hace sol. Entonces Rosa sonríe. LUZ corre." },
+    { id: "h3", type: "scene-heading", text: "INT. BAR - NOCHE" },
+    ...talk("LUZ"), ...talk("ROSA"), ...talk("ANA"), ...talk("JUAN"), ...talk("JUAN PABLO"),
+  ];
+  const [first, second] = deriveScenes(blocks);
+  // luz/rosa en minúsculas no cuentan (aunque hablen más abajo, hablan en la escena 1); JUAN no se cuenta dentro de JUAN PABLO
+  assert.ok(first.characters.includes("ANA"));
+  assert.ok(first.characters.includes("JUAN PABLO"));
+  assert.ok(!first.characters.includes("JUAN") && !first.characters.includes("LUZ") && !first.characters.includes("ROSA"));
+  assert.ok(second.characters.includes("ROSA"));
+  assert.ok(second.characters.includes("LUZ"));
+  const quiet = deriveScenes([
+    { id: "h", type: "scene-heading", text: "INT. CASA - DÍA" },
+    { id: "a", type: "action", text: "Se apaga la luz. Una rosa en la mesa. Rosa llega." },
+    ...talk("LUZ"), ...talk("ROSA"),
+  ].filter((b) => !["cLUZ", "dLUZ", "cROSA", "dROSA"].includes(b.id) || false));
+  assert.deepEqual(quiet[0].characters, []);
+  const only = deriveScenes([
+    { id: "h", type: "scene-heading", text: "INT. CASA - DÍA" },
+    { id: "a", type: "action", text: "Se apaga la luz. Una rosa en la mesa." },
+    { id: "h2", type: "scene-heading", text: "EXT. CALLE - DÍA" }, ...talk("LUZ"), ...talk("ROSA"),
+  ]);
+  assert.deepEqual(only[0].characters, []);
+});
+
+test("H6: no se sugieren números, lugares ya usados ni términos técnicos de guion", async () => {
+  const { detectCandidateNames } = await import("./screenplayRules.js");
+  const action = (text) => ({ type: "action", text });
+  const found = detectCandidateNames([
+    { type: "scene-heading", text: "INT. MADRID - DÍA" },
+    action("MADRID, 1985. Una calle."),
+    action("INSERTO: un reloj. POV de Ana. MONTAJE de fotos. CONTINÚA el paseo. PLANO DETALLE de la mano. ZOOM IN."),
+    action("LUCÍA, 30, entra. Detrás, MARTA (28) la mira."),
+  ]).map((c) => [c.name, c.age]);
+  assert.deepEqual(found, [["LUCÍA", 30], ["MARTA", 28]]);
+});

@@ -235,26 +235,39 @@ export function deriveScenes(blocks, extras = {}) {
     if (block.type === "character" && normalizeCharacterName(block.text)) {
       currentScene.characters.add(normalizeCharacterName(block.text));
     }
-    if (block.type === "action") currentScene.actionText += ` ${block.text}`;
+    if (block.type === "action") currentScene.actionText += `\n${block.text}`;
   });
 
   // Un personaje que sale en la acción sin hablar también está en la escena (M11, X14): se reconoce por
-  // su nombre o su nombre de pila entre los personajes del guion, sin importar tildes ni mayúsculas.
+  // su nombre o su nombre de pila entre los personajes del guion, sin importar las tildes.
   const matchers = characterMatchers(blocks, extras);
   return scenes.map(({ actionText, ...scene }) => {
     const present = new Set(scene.characters);
-    matchers.forEach(({ name, pattern }) => {
-      if (!present.has(name) && pattern.test(actionText)) present.add(name);
-    });
+    charactersInText(actionText, matchers).forEach((name) => present.add(name));
     return { ...scene, characters: Array.from(present) };
   });
 }
 
 const stripAccents = (value) => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Igual que stripAccents, pero conserva la posición de cada letra (para volver al texto original).
+const foldKeepingLength = (value) =>
+  Array.from({ length: value.length }, (_, index) => {
+    const folded = value[index].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    return folded.length === 1 ? folded : value[index];
+  }).join("");
 
-// Para cada personaje que habla en el guion, cómo buscarlo en un texto: su nombre entero y, si ninguno de los
-// otros personajes empieza igual, su primer nombre (LUCÍA MARTÍN → «Lucía»). Palabras enteras.
+// Nombres de persona que además son palabras corrientes («se apaga la luz», «una rosa»): en minúsculas no
+// cuentan como el personaje, ni al principio de una frase (no se sabe si es la persona o la palabra).
+const COMMON_WORD_NAMES = new Set([
+  "luz", "rosa", "flor", "paz", "sol", "mar", "luna", "estrella", "angel", "pilar", "dolores", "esperanza",
+  "victoria", "gloria", "cielo", "perla", "violeta", "margarita", "clara", "blanca", "amparo", "consuelo",
+  "soledad", "fe", "iris", "reina", "rey", "cruz", "salvador", "nieves", "mercedes", "camino", "alba", "aurora",
+  "olivia", "oliva", "jazmin", "azucena", "lirio", "marina", "carmen", "caridad", "trinidad", "natividad",
+]);
+
+// Para cada personaje, cómo buscarlo en un texto: su nombre entero y, si ningún otro personaje empieza igual, su
+// primer nombre (LUCÍA MARTÍN → «Lucía»). Palabras enteras.
 function characterMatchers(blocks, extras = {}) {
   const names = deriveCharacters(blocks, extras).map((character) => character.name);
   const firstWords = names.map((name) => stripAccents(name).split(/\s+/)[0]);
@@ -263,9 +276,31 @@ function characterMatchers(blocks, extras = {}) {
     const first = firstWords[index];
     const unique = first.length >= 3 && firstWords.filter((word) => word === first).length === 1;
     const alternatives = [escapeRegExp(full), ...(unique && first !== full ? [escapeRegExp(first)] : [])];
-    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join("|")})(?![\\p{L}\\p{N}])`, "u");
-    return { name, test: (text) => pattern.test(stripAccents(text)), pattern: { test: (text) => pattern.test(stripAccents(text)) } };
+    return { name, words: full.split(/\s+/).length, pattern: new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join("|")})(?![\\p{L}\\p{N}])`, "gu") };
   });
+}
+
+// Los personajes citados en un texto de acción (X14, H4). Una coincidencia cuenta si va en MAYÚSCULAS o con
+// mayúscula inicial en mitad de frase; escrita en minúsculas o al empezar una frase, solo si el nombre no es una
+// palabra corriente (luz, rosa…). Un nombre compuesto no se cuenta dentro de otro más largo (JUAN dentro de JUAN PABLO).
+function charactersInText(text, matchers) {
+  const folded = foldKeepingLength(text);
+  const hits = [];
+  matchers.forEach(({ name, pattern }) => {
+    pattern.lastIndex = 0;
+    for (const match of folded.matchAll(pattern)) {
+      const start = match.index;
+      const end = start + match[0].length;
+      const word = text.slice(start, end);
+      const common = !/\s/.test(match[0]) && COMMON_WORD_NAMES.has(match[0]);
+      const upper = word === word.toUpperCase() && word !== word.toLowerCase();
+      const capitalised = word[0] !== word[0].toLowerCase();
+      const sentenceStart = /(?:^|[.!?…:][»”"')\]]*\s+|\n\s*|[«“"¿¡]\s*)$/.test(text.slice(0, start));
+      const counts = upper || (capitalised ? !sentenceStart || !common : !common);
+      if (counts) hits.push({ name, start, end });
+    }
+  });
+  return new Set(hits.filter((hit) => !hits.some((other) => other.name !== hit.name && other.start <= hit.start && other.end >= hit.end && other.end - other.start > hit.end - hit.start)).map((hit) => hit.name));
 }
 
 // Los personajes del guion y cuántas veces hablan. Los confirmados a mano (`knownCharacters`) que nunca
@@ -531,6 +566,8 @@ export function replaceBlockRange(blocks, range, insertedText = "", { enter = fa
   const after = String(last.text).slice(endOffset);
 
   let paragraphs = String(insertedText).replace(/\r\n?/g, "\n").replace(/ /g, " ").split("\n");
+  // Una línea copiada de Word llega con su salto de línea al final: es un párrafo entero, no texto suelto (H3).
+  const pastedWholeLine = !enter && paragraphs.length > 1;
   if (!enter && paragraphs.length > 1) {
     paragraphs = paragraphs.map((paragraph) => paragraph.replace(/\s+$/, "")).filter((paragraph) => paragraph.trim());
     if (!paragraphs.length) paragraphs = [""];
@@ -539,18 +576,13 @@ export function replaceBlockRange(blocks, range, insertedText = "", { enter = fa
   const head = blocks.slice(0, from);
   const tail = blocks.slice(to + 1);
 
-  if (paragraphs.length === 1) {
-    const text = softText(first.type, `${before}${paragraphs[0]}${after}`);
-    return {
-      blocks: [...head, { ...first, text }, ...tail],
-      caret: { id: first.id, offset: before.length + paragraphs[0].length },
-    };
-  }
-
   // Con el cursor al principio de un bloque que tiene texto (X1, X2), lo que entra va ENCIMA y el bloque
   // conserva su identidad (id, número de escena, día de ficción, y con ellos su planta y su tira):
-  // pegar abre los párrafos nuevos arriba, y Enter abre una línea vacía arriba (acción si era un encabezado).
-  if (from === to && startOffset === endOffset && !before.trim() && String(first.text).trim()) {
+  // pegar abre los párrafos nuevos arriba (también una sola línea que llega con su salto de línea, H3; una
+  // palabra suelta, sin salto, se une al texto como al teclear), y Enter abre una línea vacía arriba
+  // (acción si era un encabezado).
+  if (from === to && startOffset === endOffset && !before.trim() && String(first.text).trim()
+    && (enter || paragraphs.length > 1 || (pastedWholeLine && paragraphs[0].trim()))) {
     if (enter) {
       const gap = createBlock(first.type === "scene-heading" ? "action" : first.type, "");
       return { blocks: [...head, gap, first, ...tail], caret: { id: first.id, offset: 0 } };
@@ -558,6 +590,14 @@ export function replaceBlockRange(blocks, range, insertedText = "", { enter = fa
     const kinds = classifyPastedParagraphs(paragraphs, blocks[from - 1]?.type ?? null, { known });
     const above = paragraphs.map((paragraph, index) => createBlock(kinds[index], softText(kinds[index], tidyPasted(kinds[index], paragraph))));
     return { blocks: [...head, ...above, first, ...tail], caret: { id: above.at(-1).id, offset: paragraphs.at(-1).length } };
+  }
+
+  if (paragraphs.length === 1) {
+    const text = softText(first.type, `${before}${paragraphs[0]}${after}`);
+    return {
+      blocks: [...head, { ...first, text }, ...tail],
+      caret: { id: first.id, offset: before.length + paragraphs[0].length },
+    };
   }
 
   let types;
@@ -593,6 +633,14 @@ const NOT_NAMES = new Set([
   "pc", "wifi", "ong", "onu", "ue", "eeuu", "rip", "vo", "off", "int", "ext", "cont", "a", "y", "el", "la", "de",
 ]);
 const NOT_NAME_FIRST = new Set(["corte", "fin", "fundido", "flashback", "silencio", "oscuridad", "se", "no", "int", "ext", "cartel"]);
+// Términos técnicos de guion y de montaje: aparecen en mayúsculas en la acción, pero no son personas (H6).
+const SCRIPT_TERMS = new Set([
+  "inserto", "pov", "montaje", "continua", "continuacion", "plano", "detalle", "zoom", "in", "out", "travelling", "super",
+  "titulo", "titulos", "musica", "panoramica", "primer", "gran", "primerisimo", "close", "up", "pan", "tilt", "dolly",
+  "voz", "fade", "cut", "dissolve", "flash", "back", "intercalado", "secuencia", "escena", "subtitulo", "subtitulos",
+  "rotulo", "cartela", "creditos", "generico", "lapso", "tiempo", "despues", "antes", "mientras", "ralenti",
+  "camara", "sonido", "efecto", "sfx", "fx", "vfx", "contrapicado", "picado", "cenital",
+]);
 const SIGN_CONTEXT = /(cartel|letrero|rotulo|pantalla|mensaje|nota|escrito|dice|reza|lee|pone)\b/;
 const UPPER_WORD = "\\p{Lu}[\\p{Lu}'’-]+";
 const CANDIDATE = new RegExp(`(?<![\\p{L}\\p{N}])(${UPPER_WORD}(?:[ \\t]+${UPPER_WORD}){0,2})(?![\\p{L}\\p{N}])`, "gu");
@@ -606,6 +654,8 @@ export function detectCandidateNames(blocks, { knownCharacters = [], ignoredName
     ...deriveCharacters(blocks, { knownCharacters }).map((character) => stripAccents(character.name)),
     ...ignoredNames.map((name) => stripAccents(normalizeCharacterName(name))),
   ]);
+  // Lugares que el guion ya usa como localización: no son personas (H6).
+  const places = new Set(deriveLocations(blocks).map((location) => stripAccents(location.name)));
   const found = new Map();
   let scene = 0;
   blocks.forEach((block) => {
@@ -620,6 +670,7 @@ export function detectCandidateNames(blocks, { knownCharacters = [], ignoredName
       const key = stripAccents(name);
       const tokens = key.split(" ");
       if (skip.has(key) || NOT_NAMES.has(key) || NOT_NAME_FIRST.has(tokens[0]) || tokens.some((token) => NOT_NAMES.has(token) && token.length > 2 && tokens.length === 1)) continue;
+      if (places.has(key) || tokens.some((token) => SCRIPT_TERMS.has(token))) continue;
       if (/(.)\1\1/.test(key) || tokens.some((token) => token.length < 2)) continue; // RIIING, BRRR…
       const start = match.index;
       const end = start + match[0].length;
@@ -628,7 +679,10 @@ export function detectCandidateNames(blocks, { knownCharacters = [], ignoredName
       // Entre comillas o tras «el cartel dice»: un letrero, no un nombre.
       if (/["«“'‘]\s*$/.test(before) && /^\s*["»”'’]/.test(after)) continue;
       if (SIGN_CONTEXT.test(stripAccents(before.slice(-32)))) continue;
-      const age = /^\s*(?:,\s*(?:de\s+)?|\(\s*)(\d{1,3})\s*(?:años)?\s*[,)]?/i.exec(after);
+      // «MADRID, 1985»: un lugar con su año, no una persona con edad. La edad son 1 a 3 cifras sueltas y razonables.
+      if (/^\s*,\s*\d{4}(?!\d)/.test(after)) continue;
+      const ageMatch = /^\s*(?:,\s*(?:de\s+)?|\(\s*)(\d{1,3})(?!\d)\s*(?:años)?\s*[,)]?/i.exec(after);
+      const age = ageMatch && Number(ageMatch[1]) >= 1 && Number(ageMatch[1]) <= 120 ? ageMatch : null;
       const comma = /^\s*,/.test(after);
       const startsSentence = start === 0 || /(?:^|[.!?:…]\s+|\n\s*)$/.test(before) || /["«“]\s*$/.test(before);
       const entry = found.get(key) ?? { name, count: 0, scenes: new Set(), age: null, score: 0, sample: "" };
