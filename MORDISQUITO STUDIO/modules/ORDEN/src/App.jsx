@@ -424,7 +424,7 @@ function Planner({ project, source, file, onFile, onChange }) {
             {VIEWS.map(([key, label]) => <button key={key} className={view === key ? "activa" : ""} onClick={() => setView(key)}>{label}</button>)}
           </nav>
           <div className="ms-estado-guardado">
-            {EMBEDDED ? (saved ? `Guardado · ${saved}` : "Sin cambios") : file ? `${file.name}${file.readOnly ? " (solo lectura)" : ""} · ${fileNote || (unsaved ? "cambios sin guardar" : unchecked ? "sin comprobar con el archivo" : file.savedAt ? `guardado ${file.savedAt}` : "sin cambios")}` : source === "store" ? `En este navegador · ${saved || "sin cambios"}${fileNote ? ` · ${fileNote}` : ""}` : `Sin guardar${saved ? ` · ${saved}` : ""}${fileNote ? ` · ${fileNote}` : ""}`}
+            {EMBEDDED ? (saved === "error al guardar" ? "No se pudo guardar en el proyecto" : /^\d/.test(saved) ? "Guardado en el proyecto" : "") : file ? `${file.name}${file.readOnly ? " (solo lectura)" : ""} · ${fileNote || (unsaved ? "cambios sin guardar" : unchecked ? "sin comprobar con el archivo" : file.savedAt ? `guardado ${file.savedAt}` : "sin cambios")}` : source === "store" ? `En este navegador · ${saved || "sin cambios"}${fileNote ? ` · ${fileNote}` : ""}` : `Sin guardar${saved ? ` · ${saved}` : ""}${fileNote ? ` · ${fileNote}` : ""}`}
             <button className="ms-boton-icono deshacer" onClick={undo} disabled={!history.current.past.length} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
             <button className="ms-boton-icono deshacer" onClick={redo} disabled={!history.current.future.length} title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>
           </div>
