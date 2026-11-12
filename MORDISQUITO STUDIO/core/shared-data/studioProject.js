@@ -63,7 +63,8 @@ const FIELDS = {
   scenes: { sequenceId: null, letter: "", heading: "", locationId: null, intExt: "", timeOfDay: "", characterIds: [], summary: "", order: 0,
     storyDay: "",        // día de ficción: «1», «2»… (dueño TRAMA)
     pageEighths: null,   // extensión en octavos de página: 10 = 1 2/8 (dueño TRAMA)
-    pageRange: "" },     // páginas del guion: «3-4» (dueño TRAMA)
+    pageRange: "",       // páginas del guion: «3-4» (dueño TRAMA)
+    voiceOnlyIds: [] },  // personajes que en la escena solo suenan fuera de plano: V.O. u O.S. (dueño TRAMA)
   characters: { name: "", aliases: [] },
   locations: { name: "", settingTypes: [],
     address: "", kind: "", contact: "", permits: "" }, // kind: "natural" | "estudio"
@@ -76,7 +77,7 @@ const FIELDS = {
 };
 const LINKS = {
   sequences: { episodeRef: ["episodeId", "episodes"] },
-  scenes: { sequenceRef: ["sequenceId", "sequences"], locationRef: ["locationId", "locations"], characterRefs: ["characterIds", "characters"] },
+  scenes: { sequenceRef: ["sequenceId", "sequences"], locationRef: ["locationId", "locations"], characterRefs: ["characterIds", "characters"], voiceOnlyRefs: ["voiceOnlyIds", "characters"] },
   shots: { sceneRef: ["sceneId", "scenes"] },
   people: { characterRefs: ["characterIds", "characters"] },
 };

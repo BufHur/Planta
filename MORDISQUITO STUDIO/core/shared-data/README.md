@@ -34,7 +34,8 @@ SET, ORDEN…) es una puerta a ese proyecto:
   sequences:  [{ id, episodeId, number: "3", title: "El robo", order }],
   scenes:     [{ id, sequenceId, letter: "B", heading, locationId, intExt, timeOfDay,
                  characterIds, summary, order,
-                 storyDay, pageEighths, pageRange }],              // día de ficción, octavos (10 = 1 2/8), «3-4»
+                 storyDay, pageEighths, pageRange,                 // día de ficción, octavos (10 = 1 2/8), «3-4»
+                 voiceOnlyIds }],                                  // quién solo suena fuera de plano (V.O., O.S.)
   characters: [{ id, name, aliases }],
   locations:  [{ id, name, settingTypes, address, kind, contact, permits }], // kind: natural | estudio
   shots:      [{ id, sceneId, number, description, size, movement, order,

@@ -233,3 +233,11 @@ test("B5 (SET → TRAMA): insertar una escena entre dos escenas de SET no le qui
   assert.equal(active.find((scene) => scene.origin.ref === "blk-2").id, second);
   assert.ok(![first, second].includes(active.find((scene) => scene.origin.ref === "blk-new").id));
 });
+
+test("TRAMA publica quién solo suena fuera de plano en cada escena (voiceOnlyIds)", () => {
+  const { project } = importModuleData(createStudioProject(), "TRAMA", tramaScript({
+    scenes: [{ ref: "b1", sequenceRef: "seq-1", letter: "A", locationRef: "banco", characterRefs: ["lucia", "toni"], voiceOnlyRefs: ["toni"] }],
+  }));
+  const toni = project.characters.find((character) => character.name === "Toni");
+  assert.deepEqual(project.scenes.find((scene) => scene.status === "active").voiceOnlyIds, [toni.id]);
+});
