@@ -76,7 +76,7 @@ Tres auditorías (mañana, tarde y noche) en `docs/auditoria/`. Se han cerrado t
 1. **Prueba de Juan** en Chrome con la ventana real de archivos: abrir un `.mordi`, recargar (F5) y guardar.
 2. **Prueba guiada con usuarios** (profesores y alumnos) con el ejemplo «La cena», según el estudio de mercado.
 3. **App de escritorio**: empaquetar la aplicación única (Tauri) con doble clic en `.mordi`.
-4. Mejoras menores: diálogo doble a dos columnas en TRAMA, personajes que nunca hablan, un solo ejemplo «La cena» con guion, plantas y plan.
+4. Mejoras menores: diálogo doble a dos columnas en TRAMA. (Hecho el 12-11: «Posibles personajes» en TRAMA y el ejemplo común «La cena» en `examples/`, con botón en la aplicación única.)
 5. Después, según el uso real: ENCUADRE, RACCORD, MOTOR, FONDO; usuarios, versiones y nube (ver `ARCHIVO-DE-PROYECTO.md`).
 
 ## Huecos abiertos
