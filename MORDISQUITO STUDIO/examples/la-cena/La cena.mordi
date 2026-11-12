@@ -1,0 +1,1077 @@
+{
+  "savedWith": {
+    "app": "STUDIO",
+    "appVersion": null,
+    "schemaVersion": 2,
+    "at": "2026-11-12T16:28:13.069Z"
+  },
+  "schema": "mordisquito-studio-project",
+  "schemaVersion": 2,
+  "id": "prj_ejemplo_la_cena",
+  "createdAt": "2026-11-12T16:28:13.053Z",
+  "updatedAt": "2026-11-12T16:28:13.069Z",
+  "createdBy": "SET",
+  "work": {
+    "title": "La cena",
+    "writer": "El Mordisquito Films",
+    "production": "El Mordisquito Films",
+    "direction": "",
+    "logo": ""
+  },
+  "episodes": [],
+  "sequences": [
+    {
+      "id": "seq_8e3ba5f279b04293",
+      "episodeId": null,
+      "number": "1",
+      "title": "La cena",
+      "order": 0,
+      "origin": {
+        "module": "TRAMA",
+        "ref": "sequence-1"
+      },
+      "provisional": false,
+      "status": "active"
+    },
+    {
+      "id": "seq_19879a9dcafd4cf5",
+      "episodeId": null,
+      "number": "2",
+      "title": "",
+      "order": 1,
+      "origin": {
+        "module": "TRAMA",
+        "ref": "sequence-2"
+      },
+      "provisional": true,
+      "status": "active"
+    },
+    {
+      "id": "seq_6a07f591651c43f0",
+      "episodeId": null,
+      "number": "3",
+      "title": "",
+      "order": 2,
+      "origin": {
+        "module": "TRAMA",
+        "ref": "sequence-3"
+      },
+      "provisional": true,
+      "status": "active"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "scn_b5b9dfbdcd6b464b",
+      "sequenceId": "seq_8e3ba5f279b04293",
+      "letter": "A",
+      "heading": "INT. SALÓN - NOCHE",
+      "locationId": "loc_056b54c3c65248bf",
+      "intExt": "INT.",
+      "timeOfDay": "NOCHE",
+      "characterIds": [
+        "chr_0d29cdeeb2074ba7",
+        "chr_7eea447116b34626"
+      ],
+      "summary": "Un salón pequeño. Una mesa para dos y una vela casi gastada. La ventana, entreabierta, deja entrar el ruido de la calle.",
+      "order": 0,
+      "storyDay": "1",
+      "pageEighths": 4,
+      "pageRange": "1",
+      "origin": {
+        "module": "TRAMA",
+        "ref": "b-1794500893063-4eccd8ccd3fc78"
+      },
+      "provisional": false,
+      "status": "active"
+    },
+    {
+      "id": "scn_a1d9049e84974125",
+      "sequenceId": "seq_19879a9dcafd4cf5",
+      "letter": "A",
+      "heading": "INT./EXT. COCHE DE TONI - NOCHE",
+      "locationId": "loc_168542b36e704652",
+      "intExt": "INT./EXT.",
+      "timeOfDay": "NOCHE",
+      "characterIds": [
+        "chr_b68bc6831ae14551",
+        "chr_7eea447116b34626"
+      ],
+      "summary": "Toni conduce bajo la lluvia. En el retrovisor, la ventana del salón sigue encendida.",
+      "order": 1,
+      "storyDay": "1",
+      "pageEighths": 3,
+      "pageRange": "1",
+      "origin": {
+        "module": "TRAMA",
+        "ref": "b-1794500893063-67c395fef57cd8"
+      },
+      "provisional": false,
+      "status": "active"
+    },
+    {
+      "id": "scn_a14a8c7e79e74253",
+      "sequenceId": "seq_6a07f591651c43f0",
+      "letter": "A",
+      "heading": "INT. SALÓN - AMANECER",
+      "locationId": "loc_056b54c3c65248bf",
+      "intExt": "INT.",
+      "timeOfDay": "AMANECER",
+      "characterIds": [
+        "chr_0d29cdeeb2074ba7"
+      ],
+      "summary": "La vela, apagada. Dos platos sin recoger. Lucía duerme en el sofá, vestida. Alguien llama a la puerta.",
+      "order": 2,
+      "storyDay": "2",
+      "pageEighths": 2,
+      "pageRange": "1-2",
+      "origin": {
+        "module": "TRAMA",
+        "ref": "b-1794500893063-b332ad1fd0acb"
+      },
+      "provisional": false,
+      "status": "active"
+    }
+  ],
+  "characters": [
+    {
+      "id": "chr_0d29cdeeb2074ba7",
+      "name": "LUCÍA",
+      "aliases": [],
+      "origin": {
+        "module": "TRAMA",
+        "ref": "lucia"
+      },
+      "provisional": false,
+      "status": "active"
+    },
+    {
+      "id": "chr_7eea447116b34626",
+      "name": "TONI",
+      "aliases": [],
+      "origin": {
+        "module": "TRAMA",
+        "ref": "toni"
+      },
+      "provisional": false,
+      "status": "active"
+    },
+    {
+      "id": "chr_b68bc6831ae14551",
+      "name": "MADRE",
+      "aliases": [],
+      "origin": {
+        "module": "TRAMA",
+        "ref": "madre"
+      },
+      "provisional": false,
+      "status": "active"
+    }
+  ],
+  "locations": [
+    {
+      "id": "loc_056b54c3c65248bf",
+      "name": "SALÓN",
+      "settingTypes": [
+        "INT."
+      ],
+      "address": "Calle del Ejemplo 1, 2.º B",
+      "kind": "natural",
+      "contact": "",
+      "permits": "",
+      "origin": {
+        "module": "TRAMA",
+        "ref": "salon"
+      },
+      "provisional": false,
+      "status": "active"
+    },
+    {
+      "id": "loc_168542b36e704652",
+      "name": "COCHE DE TONI",
+      "settingTypes": [
+        "INT./EXT."
+      ],
+      "address": "",
+      "kind": "",
+      "contact": "",
+      "permits": "",
+      "origin": {
+        "module": "TRAMA",
+        "ref": "coche de toni"
+      },
+      "provisional": false,
+      "status": "active"
+    }
+  ],
+  "shots": [
+    {
+      "id": "sht_5237b0731cdb41af",
+      "sceneId": "scn_b5b9dfbdcd6b464b",
+      "number": "1",
+      "description": "Lucía y Toni cenan en silencio.",
+      "size": "Plano general",
+      "movement": "Fijo",
+      "order": 0,
+      "setupMinutes": 30,
+      "shootMinutes": 20,
+      "angle": "Normal · altura normal",
+      "equipment": "",
+      "lens": "24 mm",
+      "fps": "",
+      "sound": "",
+      "notes": "",
+      "origin": {
+        "module": "SET",
+        "ref": "plan_d5705f3361c547b5:5e92fd24-e1f6-4e61-936d-537b95f56029"
+      },
+      "provisional": false,
+      "status": "active"
+    },
+    {
+      "id": "sht_ab4dacae90fb429b",
+      "sceneId": "scn_b5b9dfbdcd6b464b",
+      "number": "2",
+      "description": "Lucía: «¿Vas a decírselo?»",
+      "size": "Plano medio corto",
+      "movement": "Fijo",
+      "order": 1,
+      "setupMinutes": 20,
+      "shootMinutes": 15,
+      "angle": "Normal · altura normal",
+      "equipment": "",
+      "lens": "50 mm",
+      "fps": "",
+      "sound": "",
+      "notes": "",
+      "origin": {
+        "module": "SET",
+        "ref": "plan_d5705f3361c547b5:2926e5a0-8902-4372-b4ba-f894d4352674"
+      },
+      "provisional": false,
+      "status": "active"
+    },
+    {
+      "id": "sht_edb115783e56408a",
+      "sceneId": "scn_b5b9dfbdcd6b464b",
+      "number": "3",
+      "description": "Toni no contesta. Aparta la mirada.",
+      "size": "Primer plano",
+      "movement": "Fijo",
+      "order": 2,
+      "setupMinutes": 15,
+      "shootMinutes": 15,
+      "angle": "Contrapicado · altura baja",
+      "equipment": "",
+      "lens": "85 mm",
+      "fps": "",
+      "sound": "",
+      "notes": "",
+      "origin": {
+        "module": "SET",
+        "ref": "plan_d5705f3361c547b5:51ab35b9-a1c1-47f1-b31a-840061dcc165"
+      },
+      "provisional": false,
+      "status": "active"
+    }
+  ],
+  "people": [
+    {
+      "id": "ppl_0d583b8e58f54f79",
+      "kind": "reparto",
+      "name": "Marta Pérez",
+      "characterIds": [
+        "chr_0d29cdeeb2074ba7"
+      ],
+      "department": "",
+      "role": "",
+      "phone": "",
+      "email": "",
+      "agent": "",
+      "measurements": "",
+      "dates": "",
+      "origin": {
+        "module": "ORDEN",
+        "ref": "ppl_0d583b8e58f54f79"
+      },
+      "provisional": false,
+      "status": "active"
+    },
+    {
+      "id": "ppl_f909d6d65e5847ae",
+      "kind": "reparto",
+      "name": "Daniel Ruiz",
+      "characterIds": [
+        "chr_7eea447116b34626"
+      ],
+      "department": "",
+      "role": "",
+      "phone": "",
+      "email": "",
+      "agent": "",
+      "measurements": "",
+      "dates": "",
+      "origin": {
+        "module": "ORDEN",
+        "ref": "ppl_f909d6d65e5847ae"
+      },
+      "provisional": false,
+      "status": "active"
+    }
+  ],
+  "modules": {
+    "SET": {
+      "version": 11,
+      "scene": "Ejemplo · La cena",
+      "activePlanId": "plan_d5705f3361c547b5",
+      "plans": [
+        {
+          "id": "plan_d5705f3361c547b5",
+          "sceneId": "scn_b5b9dfbdcd6b464b",
+          "objects": [
+            {
+              "id": "481b0662-f629-4dcf-ac27-00c653c841a9",
+              "type": "person",
+              "name": "Lucía",
+              "label": "Lucía",
+              "x": -115,
+              "y": 0,
+              "rotation": 90,
+              "color": "#8B5A4A",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 46,
+              "height": 46,
+              "lookDirectionVisible": true,
+              "movementArrowVisible": false,
+              "actionText": "Cena; se levanta y va a la ventana",
+              "positions": [
+                {
+                  "id": "4cb43de8-1b35-4f04-b2bf-3d4f982df379",
+                  "x": -60,
+                  "y": -120,
+                  "rotation": null,
+                  "corner": false
+                },
+                {
+                  "id": "6137c821-eb25-4d85-a004-ac4202f1bea4",
+                  "x": 60,
+                  "y": -180,
+                  "rotation": null,
+                  "corner": false
+                }
+              ],
+              "straightTrajectory": false,
+              "movementMode": "fixed",
+              "showTrajectory": true,
+              "positionPath": null
+            },
+            {
+              "id": "45837933-f9ae-4ba7-958b-69b0ac55c683",
+              "type": "person",
+              "name": "Toni",
+              "label": "Toni",
+              "x": 115,
+              "y": 0,
+              "rotation": 270,
+              "color": "#36586B",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 46,
+              "height": 46,
+              "lookDirectionVisible": true,
+              "movementArrowVisible": false,
+              "actionText": "Cena; no contesta",
+              "positions": [],
+              "straightTrajectory": false,
+              "movementMode": "fixed",
+              "showTrajectory": true,
+              "positionPath": null
+            },
+            {
+              "id": "5e92fd24-e1f6-4e61-936d-537b95f56029",
+              "type": "camera",
+              "name": "CAM 1",
+              "label": "CAM 1",
+              "x": 0,
+              "y": 190,
+              "rotation": 90,
+              "color": "#111111",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 62,
+              "height": 44,
+              "trackingTargetId": null,
+              "fieldOfViewVisible": true,
+              "fieldOfViewAngle": 73.7,
+              "fieldOfViewDistance": 320,
+              "movementMode": "fixed",
+              "showTrajectory": true,
+              "positionPath": null,
+              "cameraSubtype": null,
+              "cameraEquipment": "",
+              "cameraSensorWidth": 36,
+              "shotNumber": "1",
+              "shotSize": "Plano general",
+              "shotAngle": "Normal",
+              "shotHeight": "Normal",
+              "shotMovement": "Fijo",
+              "shotDescription": "Lucía y Toni cenan en silencio.",
+              "shotFps": "",
+              "shotSound": "",
+              "shotSetupMinutes": 30,
+              "shotShootMinutes": 20,
+              "positions": [],
+              "axisId": null,
+              "axisCrossingIntended": false
+            },
+            {
+              "id": "2926e5a0-8902-4372-b4ba-f894d4352674",
+              "type": "camera",
+              "name": "CAM 2",
+              "label": "CAM 2",
+              "x": 190,
+              "y": 95,
+              "rotation": 17,
+              "color": "#111111",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 62,
+              "height": 44,
+              "trackingTargetId": null,
+              "fieldOfViewVisible": true,
+              "fieldOfViewAngle": 39.6,
+              "fieldOfViewDistance": 260,
+              "movementMode": "fixed",
+              "showTrajectory": true,
+              "positionPath": null,
+              "cameraSubtype": null,
+              "cameraEquipment": "",
+              "cameraSensorWidth": 36,
+              "shotNumber": "2",
+              "shotSize": "Plano medio corto",
+              "shotAngle": "Normal",
+              "shotHeight": "Normal",
+              "shotMovement": "Fijo",
+              "shotDescription": "Lucía: «¿Vas a decírselo?»",
+              "shotFps": "",
+              "shotSound": "",
+              "shotSetupMinutes": 20,
+              "shotShootMinutes": 15,
+              "positions": [],
+              "axisId": null,
+              "axisCrossingIntended": false
+            },
+            {
+              "id": "51ab35b9-a1c1-47f1-b31a-840061dcc165",
+              "type": "camera",
+              "name": "CAM 3",
+              "label": "CAM 3",
+              "x": -190,
+              "y": 95,
+              "rotation": 163,
+              "color": "#111111",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 62,
+              "height": 44,
+              "trackingTargetId": null,
+              "fieldOfViewVisible": true,
+              "fieldOfViewAngle": 23.9,
+              "fieldOfViewDistance": 280,
+              "movementMode": "fixed",
+              "showTrajectory": true,
+              "positionPath": null,
+              "cameraSubtype": null,
+              "cameraEquipment": "",
+              "cameraSensorWidth": 36,
+              "shotNumber": "3",
+              "shotSize": "Primer plano",
+              "shotAngle": "Contrapicado",
+              "shotHeight": "Baja",
+              "shotMovement": "Fijo",
+              "shotDescription": "Toni no contesta. Aparta la mirada.",
+              "shotFps": "",
+              "shotSound": "",
+              "shotSetupMinutes": 15,
+              "shotShootMinutes": 15,
+              "positions": [],
+              "axisId": null,
+              "axisCrossingIntended": false
+            },
+            {
+              "id": "9990cbcd-3ed9-4a28-8072-bb8a5fdd0f34",
+              "type": "light",
+              "name": "Fresnel",
+              "label": "Fresnel",
+              "x": -250,
+              "y": -165,
+              "rotation": -57,
+              "color": "#111111",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "lightRole": "Principal",
+              "width": 50,
+              "height": 62,
+              "lightBeamVisible": true,
+              "lightBeamAngle": 40,
+              "lightBeamDistance": 240,
+              "lightType": "Fresnel"
+            }
+          ],
+          "timeline": {
+            "duration": 10,
+            "loop": false,
+            "tracks": {}
+          },
+          "actionAxes": [
+            {
+              "id": "axis-45837933-f9ae-4ba7-958b-69b0ac55c683|481b0662-f629-4dcf-ac27-00c653c841a9",
+              "personAId": "481b0662-f629-4dcf-ac27-00c653c841a9",
+              "personBId": "45837933-f9ae-4ba7-958b-69b0ac55c683",
+              "side": "auto",
+              "visible": true
+            }
+          ],
+          "layerFolders": [],
+          "viewport": {
+            "centerX": 0,
+            "centerY": 10,
+            "zoom": 0.9
+          },
+          "shootingDate": "",
+          "notes": "Proyecto de ejemplo: mueve una cámara, cambia su altura y angulación, revisa el eje y exporta el PDF."
+        }
+      ],
+      "sets": [
+        {
+          "locationId": "loc_056b54c3c65248bf",
+          "objects": [
+            {
+              "id": "049717a7-631a-41c1-9078-bd45bbcffb2a",
+              "type": "wall",
+              "wallKind": "fixed",
+              "name": "Muro fijo",
+              "label": "Muro fijo",
+              "x1": -300,
+              "y1": -225,
+              "x2": 300,
+              "y2": -225,
+              "controlX": 0,
+              "controlY": -225,
+              "thickness": 15,
+              "pathId": null,
+              "color": "#4f514f",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": ""
+            },
+            {
+              "id": "2edb53c6-512e-4267-b3da-eae6484bde85",
+              "type": "wall",
+              "wallKind": "fixed",
+              "name": "Muro fijo",
+              "label": "Muro fijo",
+              "x1": 300,
+              "y1": -225,
+              "x2": 300,
+              "y2": 225,
+              "controlX": 300,
+              "controlY": 0,
+              "thickness": 15,
+              "pathId": null,
+              "color": "#4f514f",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": ""
+            },
+            {
+              "id": "79fd1f3d-426f-40cf-bfd7-68100379de6f",
+              "type": "wall",
+              "wallKind": "fixed",
+              "name": "Muro fijo",
+              "label": "Muro fijo",
+              "x1": 300,
+              "y1": 225,
+              "x2": -300,
+              "y2": 225,
+              "controlX": 0,
+              "controlY": 225,
+              "thickness": 15,
+              "pathId": null,
+              "color": "#4f514f",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": ""
+            },
+            {
+              "id": "e3ccde7c-052f-407e-982e-4693c4e450af",
+              "type": "wall",
+              "wallKind": "fixed",
+              "name": "Muro fijo",
+              "label": "Muro fijo",
+              "x1": -300,
+              "y1": 225,
+              "x2": -300,
+              "y2": -225,
+              "controlX": -300,
+              "controlY": 0,
+              "thickness": 15,
+              "pathId": null,
+              "color": "#4f514f",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": ""
+            },
+            {
+              "id": "7bfec2d9-e1bf-4fb2-958e-a8700ca8fedd",
+              "type": "door",
+              "name": "Puerta",
+              "label": "Puerta",
+              "x": -187.5,
+              "y": 225,
+              "rotation": 180,
+              "color": "#111111",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 90,
+              "height": 18,
+              "doorKind": "swing",
+              "swingDirection": "in",
+              "hingeSide": "left",
+              "wallId": "79fd1f3d-426f-40cf-bfd7-68100379de6f",
+              "wallT": 0.8125,
+              "wallThickness": 15,
+              "distance": 2.5
+            },
+            {
+              "id": "2d43eeae-82b7-4ca1-8049-87fa855a9694",
+              "type": "window",
+              "name": "Ventana",
+              "label": "Ventana",
+              "x": 56.25,
+              "y": -225,
+              "rotation": 0,
+              "color": "#111111",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 160,
+              "height": 18,
+              "windowKind": "sliding",
+              "wallId": "049717a7-631a-41c1-9078-bd45bbcffb2a",
+              "wallT": 0.59375,
+              "wallThickness": 15,
+              "distance": 3.75
+            },
+            {
+              "id": "a834ff00-e0a3-43d1-a4d4-dd4ffdf69d97",
+              "type": "text",
+              "name": "Salón",
+              "label": "Salón",
+              "x": 165,
+              "y": 188,
+              "rotation": 0,
+              "color": "#111111",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 280,
+              "height": 50,
+              "text": "Salón",
+              "fontFamily": "Cormorant Garamond",
+              "fontSize": 30,
+              "fontWeight": 400,
+              "textAlign": "center",
+              "fill": "#6f6f6f",
+              "backgroundColor": "transparent",
+              "opacity": 1,
+              "textRole": "room"
+            },
+            {
+              "id": "dbdb1fc0-4f16-4637-b4cc-6540e73b9c62",
+              "type": "prop",
+              "name": "Mesa",
+              "label": "Mesa",
+              "x": 0,
+              "y": 0,
+              "rotation": 0,
+              "color": "#111111",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 140,
+              "height": 80,
+              "propKind": "table-rectangular",
+              "opacity": 1
+            },
+            {
+              "id": "c7d1478b-d170-4b82-9cae-de22cb992f68",
+              "type": "prop",
+              "name": "Silla",
+              "label": "Silla",
+              "x": -100,
+              "y": 0,
+              "rotation": 270,
+              "color": "#111111",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 55,
+              "height": 70,
+              "propKind": "chair",
+              "opacity": 1
+            },
+            {
+              "id": "4600b4bc-b054-4653-b364-11ff817c8e85",
+              "type": "prop",
+              "name": "Silla",
+              "label": "Silla",
+              "x": 100,
+              "y": 0,
+              "rotation": 90,
+              "color": "#111111",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 55,
+              "height": 70,
+              "propKind": "chair",
+              "opacity": 1
+            },
+            {
+              "id": "e098f580-4cd3-44ea-ac97-e690d303098c",
+              "type": "prop",
+              "name": "Sofá",
+              "label": "Sofá",
+              "x": 170,
+              "y": -170,
+              "rotation": 0,
+              "color": "#111111",
+              "locked": false,
+              "visible": true,
+              "groupId": null,
+              "folderId": null,
+              "notes": "",
+              "width": 200,
+              "height": 90,
+              "propKind": "sofa",
+              "opacity": 1
+            }
+          ]
+        }
+      ]
+    },
+    "TRAMA": {
+      "screenplay": {
+        "blocks": [
+          {
+            "id": "b-1794500893063-4eccd8ccd3fc78",
+            "type": "scene-heading",
+            "text": "INT. SALÓN - NOCHE",
+            "sequence": "1",
+            "letter": "A",
+            "storyDay": "1",
+            "sequenceTitle": "La cena"
+          },
+          {
+            "id": "b-1794500893063-3c2b78d0cc0a58",
+            "type": "action",
+            "text": "Un salón pequeño. Una mesa para dos y una vela casi gastada. La ventana, entreabierta, deja entrar el ruido de la calle."
+          },
+          {
+            "id": "b-1794500893063-dd47955f401878",
+            "type": "action",
+            "text": "LUCÍA (30) cena despacio. TONI (32) no ha tocado su plato."
+          },
+          {
+            "id": "b-1794500893063-691ca510e07038",
+            "type": "character",
+            "text": "LUCÍA"
+          },
+          {
+            "id": "b-1794500893063-c3c694ef3bfd28",
+            "type": "parenthetical",
+            "text": "(sin mirarlo)"
+          },
+          {
+            "id": "b-1794500893063-b2a79830fbf92",
+            "type": "dialogue",
+            "text": "¿Vas a decírselo?"
+          },
+          {
+            "id": "b-1794500893063-af2a15bc9643f8",
+            "type": "action",
+            "text": "Toni aparta la mirada. Juega con el tenedor."
+          },
+          {
+            "id": "b-1794500893063-6ce544e2d18f",
+            "type": "character",
+            "text": "LUCÍA"
+          },
+          {
+            "id": "b-1794500893063-be2196fbdd4cb",
+            "type": "dialogue",
+            "text": "Mañana viene. Tienes hasta entonces."
+          },
+          {
+            "id": "b-1794500893063-61723d676d0c6",
+            "type": "character",
+            "text": "TONI"
+          },
+          {
+            "id": "b-1794500893063-8b3ea8a8dad908",
+            "type": "dialogue",
+            "text": "No es tan fácil."
+          },
+          {
+            "id": "b-1794500893063-3f762daa759ac",
+            "type": "action",
+            "text": "Lucía deja los cubiertos. Se levanta y camina hacia la ventana."
+          },
+          {
+            "id": "b-1794500893063-2b9e713fad5c28",
+            "type": "character",
+            "text": "LUCÍA"
+          },
+          {
+            "id": "b-1794500893063-abfb817e27af28",
+            "type": "parenthetical",
+            "text": "(de espaldas)"
+          },
+          {
+            "id": "b-1794500893063-4f17ef9ee4bf88",
+            "type": "dialogue",
+            "text": "Nunca lo es."
+          },
+          {
+            "id": "b-1794500893063-d7ae88668529c",
+            "type": "transition",
+            "text": "CORTE A:"
+          },
+          {
+            "id": "b-1794500893063-67c395fef57cd8",
+            "type": "scene-heading",
+            "text": "INT./EXT. COCHE DE TONI - NOCHE",
+            "sequence": "",
+            "letter": "",
+            "storyDay": "1"
+          },
+          {
+            "id": "b-1794500893063-966df04c016bf",
+            "type": "action",
+            "text": "Toni conduce bajo la lluvia. En el retrovisor, la ventana del salón sigue encendida."
+          },
+          {
+            "id": "b-1794500893063-930378c55acb08",
+            "type": "action",
+            "text": "Suena el móvil. En la pantalla: MAMÁ. Toni duda y contesta."
+          },
+          {
+            "id": "b-1794500893063-e09673cbf1f3a",
+            "type": "character",
+            "text": "MADRE (V.O.)"
+          },
+          {
+            "id": "b-1794500893063-99d0dfd48bda5",
+            "type": "dialogue",
+            "text": "¿Ya se lo has dicho?"
+          },
+          {
+            "id": "b-1794500893063-fd3eb908f0532",
+            "type": "character",
+            "text": "TONI"
+          },
+          {
+            "id": "b-1794500893063-60b6e208b16d38",
+            "type": "dialogue",
+            "text": "Mañana, mamá."
+          },
+          {
+            "id": "b-1794500893063-58f1a18af368a8",
+            "type": "action",
+            "text": "Cuelga. Los limpiaparabrisas van y vienen."
+          },
+          {
+            "id": "b-1794500893063-642b44b8d83618",
+            "type": "transition",
+            "text": "CORTE A:"
+          },
+          {
+            "id": "b-1794500893063-b332ad1fd0acb",
+            "type": "scene-heading",
+            "text": "INT. SALÓN - AMANECER",
+            "sequence": "",
+            "letter": "",
+            "storyDay": "2"
+          },
+          {
+            "id": "b-1794500893063-4e82db3336b268",
+            "type": "action",
+            "text": "La vela, apagada. Dos platos sin recoger. Lucía duerme en el sofá, vestida. Alguien llama a la puerta."
+          },
+          {
+            "id": "b-1794500893063-63a6e53c2ddbb",
+            "type": "character",
+            "text": "LUCÍA"
+          },
+          {
+            "id": "b-1794500893063-f769a1b49b126",
+            "type": "parenthetical",
+            "text": "(a sí misma)"
+          },
+          {
+            "id": "b-1794500893063-ce832ab49848c8",
+            "type": "dialogue",
+            "text": "Ya está aquí."
+          },
+          {
+            "id": "b-1794500893063-075e6e7d69f37",
+            "type": "transition",
+            "text": "CORTE A NEGRO:"
+          }
+        ]
+      }
+    },
+    "ORDEN": {
+      "version": 3,
+      "days": [
+        {
+          "id": "day_039ea37e9c304c05",
+          "date": "2026-12-05",
+          "start": "08:00",
+          "notes": "",
+          "items": [
+            {
+              "id": "itm_4bedc79840704e40",
+              "type": "scene",
+              "sceneId": "scn_b5b9dfbdcd6b464b"
+            },
+            {
+              "id": "itm_4b8561f131704ee8",
+              "type": "scene",
+              "sceneId": "scn_a14a8c7e79e74253"
+            }
+          ],
+          "breaksAfter": [],
+          "sceneIds": [
+            "scn_b5b9dfbdcd6b464b",
+            "scn_a14a8c7e79e74253"
+          ],
+          "call": {
+            "generalCall": "",
+            "ready": "",
+            "lunch": "",
+            "snack": "",
+            "dinner": "",
+            "wrap": "",
+            "meetingPoint": "",
+            "sunrise": "",
+            "sunset": "",
+            "weather": "",
+            "reserveSceneId": "",
+            "times": {},
+            "castCalls": {},
+            "extras": "",
+            "crew": [],
+            "teamNotes": ""
+          }
+        },
+        {
+          "id": "day_04d7fd7b77654b9e",
+          "date": "2026-12-06",
+          "start": "08:00",
+          "notes": "",
+          "items": [
+            {
+              "id": "itm_ecebc80befb246fb",
+              "type": "scene",
+              "sceneId": "scn_a1d9049e84974125"
+            }
+          ],
+          "breaksAfter": [],
+          "sceneIds": [
+            "scn_a1d9049e84974125"
+          ],
+          "call": {
+            "generalCall": "",
+            "ready": "",
+            "lunch": "",
+            "snack": "",
+            "dinner": "",
+            "wrap": "",
+            "meetingPoint": "",
+            "sunrise": "",
+            "sunset": "",
+            "weather": "",
+            "reserveSceneId": "",
+            "times": {},
+            "castCalls": {},
+            "extras": "",
+            "crew": [],
+            "teamNotes": ""
+          }
+        }
+      ],
+      "scenes": {
+        "scn_b5b9dfbdcd6b464b": {
+          "minutes": 115
+        },
+        "scn_a1d9049e84974125": {
+          "minutes": 45
+        },
+        "scn_a14a8c7e79e74253": {
+          "minutes": 45
+        }
+      },
+      "production": {
+        "credits": [],
+        "contacts": [],
+        "hospital": ""
+      },
+      "schedule": {
+        "skipWeekends": false,
+        "dayHours": 10
+      }
+    }
+  }
+}

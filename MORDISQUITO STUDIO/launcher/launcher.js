@@ -189,6 +189,23 @@ $("new-project").onclick = async () => {
   $("title").focus();
 };
 
+// Ejemplo común «La cena» (examples/la-cena): guion de TRAMA, planta y guion técnico de SET y
+// plan de ORDEN en un mismo proyecto. Si ya se abrió antes, se vuelve a ese (con lo que se
+// haya cambiado); no se enlaza a ningún archivo, para que guardar pida dónde.
+const EXAMPLE_URL = "../examples/la-cena/La%20cena.mordi";
+$("open-example").onclick = async () => {
+  $("home-message").textContent = "";
+  try {
+    const text = await (await fetch(EXAMPLE_URL)).text();
+    const { project } = readProjectFile(text);
+    if (await store.getProject(project.id)) return showProject(project.id, "TRAMA");
+    await store.saveProject(project);
+    await showProject(project.id, "TRAMA");
+  } catch {
+    $("home-message").textContent = "No se ha podido abrir el ejemplo.";
+  }
+};
+
 $("open-file").onclick = async () => {
   $("home-message").textContent = "";
   if (!window.showOpenFilePicker) return $("import-file").click();
