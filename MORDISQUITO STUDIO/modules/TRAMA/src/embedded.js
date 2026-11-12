@@ -11,10 +11,10 @@ export const EMBEDDED = new URLSearchParams(globalThis.location?.search ?? "").g
 // solo lo de TRAMA (mergeOwnModule): otra sección o la carcasa pueden haber escrito entre medias.
 // `base` es { project, baseWork }: el proyecto tal como TRAMA lo leyó o guardó por última vez.
 // Devuelve el proyecto guardado, que pasa a ser la nueva `base`.
-export async function saveScreenplayToStore(store, id, { blocks, title, author, base, characterIds, characterAliases, bible }) {
+export async function saveScreenplayToStore(store, id, { blocks, title, author, base, characterIds, characterAliases, bible, knownCharacters, ignoredNames }) {
   const stored = await store.getProject(id);
   if (!stored) throw new Error(`No existe el proyecto ${id}.`);
-  const local = buildStudioProjectFromTrama(blocks, title, base?.project ?? stored, author, { characterIds, characterAliases, bible });
+  const local = buildStudioProjectFromTrama(blocks, title, base?.project ?? stored, author, { characterIds, characterAliases, bible, knownCharacters, ignoredNames });
   const merged = mergeOwnModule(stored, local, "TRAMA", { baseWork: base?.baseWork ?? stored.work });
   return store.saveProject(merged);
 }

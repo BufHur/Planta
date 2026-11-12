@@ -1198,3 +1198,24 @@ button {
 
 /* Cambios sin guardar en el archivo (M17) */
 .save-line.unsaved { color: var(--mordisco); }
+
+/* Posibles personajes (nombres en mayúsculas de la acción que nunca hablan) */
+.cast-column { display: grid; gap: 14px; align-content: start; }
+.candidates { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--mordisco); background: var(--papel-claro); }
+.candidates h3 { margin: 0; color: var(--mordisco); font-size: var(--texto-xs); font-weight: 600; letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; }
+.candidates-hint { margin: 0; color: var(--piedra); font-size: 11.5px; line-height: 1.4; }
+.candidates ul, .ignored-names ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.candidate { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--linea); background: var(--papel); }
+.candidate.marked { border-color: var(--mordisco); box-shadow: inset 3px 0 0 var(--mordisco); }
+.candidate-head { display: grid; gap: 2px; }
+.candidate-head strong { font-size: 13px; letter-spacing: 0.4px; }
+.candidate-head small { color: var(--piedra); font-size: 10.5px; }
+.candidate-sample { margin: 0; color: var(--piedra); font-size: 11px; font-style: italic; overflow-wrap: anywhere; }
+.candidate-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.candidate-actions button { min-height: 30px; padding: 0 10px; font-size: 11.5px; min-width: 0; }
+.candidates-all { justify-self: start; min-height: 32px; font-size: 11.5px; }
+.ignored-names summary { color: var(--piedra); font-size: var(--texto-xs); font-weight: 600; letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; cursor: pointer; }
+.ignored-names li { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; }
+.ignored-names li button { min-height: 28px; padding: 0 8px; font-size: 11px; }
+.known-only { margin: 0; padding: 8px 10px; background: var(--papel-hondo); color: var(--piedra); font-size: 12px; }
+.known-only button { min-height: 26px; padding: 0 8px; font-size: 11px; margin-left: 6px; }

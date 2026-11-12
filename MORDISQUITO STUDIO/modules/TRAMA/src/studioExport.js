@@ -49,8 +49,8 @@ export function bibleFromProject(project) {
   return bible;
 }
 
-export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {} } = {}) {
-  const scenes = deriveScenes(blocks);
+export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {}, knownCharacters = [], ignoredNames = [] } = {}) {
+  const scenes = deriveScenes(blocks, { knownCharacters });
   const numbering = sceneNumbering(blocks);
   const measures = sceneMeasures(blocks);
   const locations = new Map();
@@ -92,7 +92,7 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
     // writer: el guionista de la portada (work.writer). Vacío no borra el que ya tenga el proyecto.
     work: { title, writer: String(author ?? "").trim() },
     sequences: [...sequences.values()],
-    characters: deriveCharacters(blocks).map((character) => {
+    characters: deriveCharacters(blocks, { knownCharacters }).map((character) => {
       const ref = nameKey(character.name);
       const id = characterIds[ref];
       // Los nombres anteriores del personaje (renombrado en TRAMA) van como alias, para que SET y ORDEN lo reconozcan.
@@ -119,9 +119,19 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
               }
             : {}),
         })),
+        // Nombres que la persona ha confirmado como personajes aunque nunca hablen, y los que ha descartado.
+        ...(knownCharacters.length ? { knownCharacters } : {}),
+        ...(ignoredNames.length ? { ignoredNames } : {}),
       },
     },
   };
+}
+
+// Personajes confirmados a mano y nombres descartados, tal como los guardó TRAMA en el proyecto.
+export function screenplayExtrasFromProject(project) {
+  const saved = project?.modules?.TRAMA?.screenplay ?? {};
+  const list = (value) => (Array.isArray(value) ? value.map((item) => String(item)).filter(Boolean) : []);
+  return { knownCharacters: list(saved.knownCharacters), ignoredNames: list(saved.ignoredNames) };
 }
 
 // Proyecto común con el guion. Si se pasa un proyecto existente, el guion se reimporta en

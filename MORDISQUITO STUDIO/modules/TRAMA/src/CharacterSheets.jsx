@@ -15,7 +15,21 @@ const FIELDS = [
 
 // Pestaña «Personajes»: lista de los personajes del guion y su ficha. Las fichas se guardan en el
 // proyecto (modules.BIBLIA) enlazadas al personaje, no a su nombre: renombrarlo no las rompe.
-export default function CharacterSheets({ characters, scenes, numbering, bible, onUpdate, onRename, onOpenScene }) {
+export default function CharacterSheets({
+  characters,
+  scenes,
+  numbering,
+  bible,
+  onUpdate,
+  onRename,
+  onOpenScene,
+  candidates = [],
+  ignoredNames = [],
+  knownOnly = new Set(),
+  onConfirmCandidate = () => {},
+  onIgnoreCandidate = () => {},
+  onRestoreCandidate = () => {},
+}) {
   const [selected, setSelected] = useState(characters[0]?.name ?? null);
   const [draftName, setDraftName] = useState("");
   const [problem, setProblem] = useState("");
@@ -31,7 +45,7 @@ export default function CharacterSheets({ characters, scenes, numbering, bible, 
     setProblem("");
   }, [selected]);
 
-  if (!characters.length) {
+  if (!characters.length && !candidates.length && !ignoredNames.length) {
     return (
       <div className="character-sheets">
         <p className="empty-note">Los personajes aparecerán aquí cuando escribas sus diálogos en el guion.</p>
@@ -67,8 +81,65 @@ export default function CharacterSheets({ characters, scenes, numbering, bible, 
     }
   }
 
+  const withAge = candidates.filter((candidate) => candidate.age);
+  const isKnownOnly = knownOnly.has(key);
+
   return (
     <div className="character-sheets">
+      <div className="cast-column">
+      {candidates.length > 0 && (
+        <section className="candidates" aria-label="Posibles personajes">
+          <h3>Posibles personajes</h3>
+          <p className="candidates-hint">
+            Nombres en mayúsculas de la acción que nunca hablan. Son solo sugerencias: no cuentan hasta que los confirmes.
+          </p>
+          {withAge.length > 0 && (
+            <button className="quiet-button candidates-all" onClick={() => withAge.forEach((candidate) => onConfirmCandidate(candidate.name))}>
+              Confirmar las que llevan edad ({withAge.length})
+            </button>
+          )}
+          <ul>
+            {candidates.map((candidate) => (
+              <li key={candidate.name} className={candidate.age ? "candidate marked" : "candidate"}>
+                <div className="candidate-head">
+                  <strong>{candidate.name}</strong>
+                  <small>
+                    {[
+                      candidate.age ? `${candidate.age} años (marcado)` : null,
+                      `${candidate.count} ${candidate.count === 1 ? "vez" : "veces"}`,
+                      `${candidate.sceneCount} ${candidate.sceneCount === 1 ? "escena" : "escenas"}`,
+                    ].filter(Boolean).join(" · ")}
+                  </small>
+                </div>
+                <p className="candidate-sample">«…{candidate.sample}…»</p>
+                <div className="candidate-actions">
+                  <button className={candidate.age ? "primary-button" : "quiet-button"} onClick={() => onConfirmCandidate(candidate.name)}>
+                    Es un personaje
+                  </button>
+                  <button className="quiet-button" onClick={() => onIgnoreCandidate(candidate.name)}>
+                    No lo es
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {ignoredNames.length > 0 && (
+        <details className="ignored-names">
+          <summary>Descartados ({ignoredNames.length})</summary>
+          <ul>
+            {ignoredNames.map((name) => (
+              <li key={name}>
+                <span>{name}</span>
+                <button className="quiet-button" onClick={() => onRestoreCandidate(name)}>
+                  Volver a sugerir
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <ul className="cast-list" aria-label="Personajes">
         {characters.map((character) => (
           <li key={character.name}>
@@ -85,8 +156,20 @@ export default function CharacterSheets({ characters, scenes, numbering, bible, 
           </li>
         ))}
       </ul>
+      </div>
 
+      {characters.length === 0 ? (
+        <p className="empty-note">Confirma un nombre de la lista para crear su ficha.</p>
+      ) : (
       <section className="sheet" aria-label={`Ficha de ${selected}`}>
+        {isKnownOnly && (
+          <p className="known-only">
+            Este personaje no habla en el guion: lo confirmaste tú. Cuenta en las escenas donde se le nombra.{" "}
+            <button className="quiet-button" onClick={() => onIgnoreCandidate(selected)}>
+              Quitar de personajes
+            </button>
+          </p>
+        )}
         <div className="sheet-head">
           <div className="sheet-photo">
             {sheet.image ? <img src={sheet.image} alt={`Imagen de referencia de ${selected}`} /> : <span>{selected?.slice(0, 1)}</span>}
@@ -153,6 +236,7 @@ export default function CharacterSheets({ characters, scenes, numbering, bible, 
           </ul>
         </div>
       </section>
+      )}
     </div>
   );
 }

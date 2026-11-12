@@ -56,8 +56,8 @@ import { mergeOwnModule } from "../../../core/shared-data/mergeModule.js";
 import { createProjectStore, projectIdFromUrl } from "../../../core/shared-data/projectStore.js";
 import { EMBEDDED, saveScreenplayToStore } from "./embedded.js";
 import { nameKey } from "../../../core/shared-data/studioProject.js";
-import { htmlToPlainText, renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
-import { adoptProjectScenes, bibleFromProject, characterIdsOf, emptySheet } from "./studioExport.js";
+import { detectCandidateNames, htmlToPlainText, renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
+import { adoptProjectScenes, bibleFromProject, characterIdsOf, emptySheet, screenplayExtrasFromProject } from "./studioExport.js";
 import CharacterSheets from "./CharacterSheets.jsx";
 import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
 import { MORE_TEXT, SCREENPLAY_PAGE, fragmentText, layoutScreenplay } from "./screenplayFormat.js";
@@ -134,6 +134,8 @@ function loadInitialDocument() {
     title: "LA CASA VACÍA",
     author: "",
     bible: {},
+    knownCharacters: [],
+    ignoredNames: [],
     language: "es",
     activeId: "b-1",
     blocks: STARTER_BLOCKS,
@@ -143,13 +145,19 @@ function loadInitialDocument() {
 
 // «Firma» de lo que se guarda en el archivo (bloques con sus marcas de escena, título, autor y fichas),
 // para saber si hay cambios sin guardar. Los espacios sobrantes no cuentan.
-function signatureOf(blocks, title, author, bible) {
+const hasName = (list, name) => (list ?? []).some((item) => nameKey(item) === nameKey(name));
+const withName = (list, name) => (hasName(list, name) ? list ?? [] : [...(list ?? []), String(name).trim().toUpperCase()]);
+const withoutName = (list, name) => (list ?? []).filter((item) => nameKey(item) !== nameKey(name));
+
+function signatureOf(blocks, title, author, bible, lists = {}) {
   const squash = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
   return JSON.stringify([
     blocks.map((block) => [block.id, block.type, squash(block.text), block.sequence ?? "", block.letter ?? "", block.storyDay ?? "", Boolean(block.joinPrevious), block.sequenceTitle ?? "", block.sceneId ?? ""]),
     squash(title),
     squash(author),
     bible ?? {},
+    lists.knownCharacters ?? [],
+    lists.ignoredNames ?? [],
   ]);
 }
 
@@ -290,12 +298,12 @@ function App() {
     savePending.current = false;
     const base = linkRef.current ? { project: linkRef.current.project, baseWork: linkRef.current.baseWork } : null;
     const blocks = getLiveBlocks();
-    const { author, bible } = docRef.current;
+    const { author, bible, knownCharacters, ignoredNames } = docRef.current;
     const { characterIds, characterAliases } = renameExtras(base?.project, idOverridesRef.current);
     // El título de la obra es de la carcasa: TRAMA envía el que leyó, sin tocarlo.
     const title = base?.project?.work?.title || docRef.current.title;
     saving.current = saving.current
-      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {} }))
+      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [] }))
       .then((saved) => {
         idOverridesRef.current = {};
         const next = { ...(linkRef.current ?? {}), project: saved, baseWork: saved.work, fileName: "", readOnly: false, savedAt: clock() };
@@ -328,7 +336,7 @@ function App() {
         ignoreChange.current = true;
         historyRef.current = { undo: [], redo: [] };
         setLink(next);
-        setDoc({ title: project.work.title || "", author: project.work.writer || "", bible: bibleFromProject(project), language: "es", activeId: blocks[0].id, blocks, savedAt: null });
+        setDoc({ title: project.work.title || "", author: project.work.writer || "", bible: bibleFromProject(project), ...screenplayExtrasFromProject(project), language: "es", activeId: blocks[0].id, blocks, savedAt: null });
         setEmbedded({ status: "ready", id, message: "" });
       })
       .catch((error) => setEmbedded({ status: "error", id, message: error.message }));
@@ -344,7 +352,7 @@ function App() {
     savePending.current = true;
     const timer = window.setTimeout(() => saveNowRef.current?.(), 100);
     return () => window.clearTimeout(timer);
-  }, [doc.blocks, doc.title, doc.author, doc.bible, embedded.status]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, embedded.status]);
 
   useEffect(() => {
     const flush = () => {
@@ -380,8 +388,13 @@ function App() {
 
   const copy = COPY[doc.language];
   const labels = TYPE_LABELS[doc.language];
-  const scenes = useMemo(() => deriveScenes(doc.blocks), [doc.blocks]);
-  const characters = useMemo(() => deriveCharacters(doc.blocks), [doc.blocks]);
+  const scenes = useMemo(() => deriveScenes(doc.blocks, { knownCharacters: doc.knownCharacters ?? [] }), [doc.blocks, doc.knownCharacters]);
+  const characters = useMemo(() => deriveCharacters(doc.blocks, { knownCharacters: doc.knownCharacters ?? [] }), [doc.blocks, doc.knownCharacters]);
+  // Posibles personajes: nombres en MAYÚSCULAS de la acción que nunca hablan. Solo se sugieren (nada cambia hasta que la persona confirma).
+  const candidates = useMemo(
+    () => detectCandidateNames(doc.blocks, { knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [] }),
+    [doc.blocks, doc.knownCharacters, doc.ignoredNames],
+  );
   const locations = useMemo(() => deriveLocations(doc.blocks), [doc.blocks]);
   const issues = useMemo(() => reviewFormat(doc.blocks), [doc.blocks]);
   const paginatedBlocks = useMemo(() => layoutScreenplay(doc.blocks), [doc.blocks]);
@@ -406,7 +419,7 @@ function App() {
     });
     const payload = { ...doc, savedAt };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.language, doc.activeId]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.language, doc.activeId]);
 
   // La hoja se encoge para caber cuando la ventana es estrecha (nunca por debajo del 55 %).
   useLayoutEffect(() => {
@@ -659,7 +672,7 @@ function App() {
       setSuggest(null);
       return;
     }
-    const known = { characters: deriveCharacters(docRef.current.blocks), locations: deriveLocations(docRef.current.blocks) };
+    const known = { characters: deriveCharacters(docRef.current.blocks, { knownCharacters: docRef.current.knownCharacters ?? [] }), locations: deriveLocations(docRef.current.blocks) };
     const items = suggestionsFor(block.type, liveBlockText(block.id), known);
     setSuggest(items.length ? { blockId: block.id, items, index: 0, chosen: false } : null);
   }
@@ -860,7 +873,7 @@ function App() {
     if (!range) return;
     const live = liveTexts();
     const base = docRef.current.blocks.map((block) => (live.has(block.id) ? { ...block, text: live.get(block.id) } : block));
-    const known = new Set(deriveCharacters(base).map((character) => character.name));
+    const known = new Set(deriveCharacters(base, { knownCharacters: docRef.current.knownCharacters ?? [] }).map((character) => character.name));
     const result = replaceBlockRange(base, range, insertedText, { known, ...options });
     if (!result) return;
     pendingCaretPlacement.current = result.caret.offset;
@@ -976,13 +989,13 @@ function App() {
     return doc.blocks.length <= 2 || window.confirm("Se cerrará el guion abierto. Si no lo has guardado, guárdalo antes. ¿Seguir?");
   }
 
-  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true } = {}) {
+  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [] } = {}) {
     idOverridesRef.current = {};
     storeRenames(null, {});
     const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
     historyRef.current = { undo: [], redo: [] };
-    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible);
-    setDoc({ title, author, bible, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
+    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames });
+    setDoc({ title, author, bible, knownCharacters, ignoredNames, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
   }
 
   // Editar un campo de una ficha (por nombre de personaje). No llena el historial de deshacer.
@@ -1021,9 +1034,21 @@ function App() {
         bible[toKey] = bible[fromKey];
         delete bible[fromKey];
       }
-      return { ...current, blocks, bible };
+      const knownCharacters = (current.knownCharacters ?? []).map((item) => (nameKey(item) === fromKey ? name : item));
+      return { ...current, blocks, bible, knownCharacters };
     });
     return { ok: true };
+  }
+
+  // Posibles personajes (solo se sugieren; la persona decide).
+  function confirmCandidate(name) {
+    patchDocument((current) => ({ ...current, knownCharacters: withName(current.knownCharacters, name), ignoredNames: withoutName(current.ignoredNames, name) }));
+  }
+  function ignoreCandidate(name) {
+    patchDocument((current) => ({ ...current, ignoredNames: withName(current.ignoredNames, name), knownCharacters: withoutName(current.knownCharacters, name) }));
+  }
+  function restoreCandidate(name) {
+    patchDocument((current) => ({ ...current, ignoredNames: withoutName(current.ignoredNames, name) }));
   }
 
   function exportAs(format) {
@@ -1068,7 +1093,7 @@ function App() {
           // Con un proyecto abierto, el guion entra en él (sigue enlazado al archivo): las escenas con el
           // mismo encabezado conservan su id, y con él su planta y su plan.
           const adopted = adoptProjectScenes(blocks, open);
-          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false });
+          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [] });
           setFileMessage(
             `Guion importado dentro del proyecto «${doc.title}»: ${adopted.matched} escena${adopted.matched === 1 ? "" : "s"} conserva${adopted.matched === 1 ? "" : "n"} su planta y su plan` +
               (adopted.unmatched ? `; ${adopted.unmatched} del proyecto no tiene${adopted.unmatched === 1 ? "" : "n"} ya un encabezado igual.` : "."),
@@ -1082,7 +1107,7 @@ function App() {
         return;
       }
       const { project, readOnly } = readProjectFile(text);
-      replaceDocument(project.work.title || file.name.replace(/.[^.]+$/, ""), blocksFromProject(project), project.work.writer || "", bibleFromProject(project));
+      replaceDocument(project.work.title || file.name.replace(/.[^.]+$/, ""), blocksFromProject(project), project.work.writer || "", bibleFromProject(project), screenplayExtrasFromProject(project));
       fileHandleRef.current = /.mordi$/i.test(file.name) ? handle : null;
       if (fileHandleRef.current) rememberHandle(project.id, fileHandleRef.current);
       setLink({ project, fileName: file.name, readOnly, baseWork: project.work, savedAt: null });
@@ -1099,10 +1124,12 @@ function App() {
     }
     try {
       const liveBlocks = getLiveBlocks();
-      const signatureAtSave = signatureOf(liveBlocks, doc.title, doc.author, doc.bible);
+      const signatureAtSave = signatureOf(liveBlocks, doc.title, doc.author, doc.bible, doc);
       let project = buildStudioProjectFromTrama(liveBlocks, doc.title, link?.project ?? undefined, doc.author, {
         ...renameExtras(link?.project, idOverridesRef.current),
         bible: doc.bible ?? {},
+        knownCharacters: doc.knownCharacters ?? [],
+        ignoredNames: doc.ignoredNames ?? [],
       });
       let handle = asCopy ? null : fileHandleRef.current;
       if (!handle && window.showSaveFilePicker) {
@@ -1179,6 +1206,8 @@ function App() {
       title: "GUION SIN TÍTULO",
       author: "",
       bible: {},
+      knownCharacters: [],
+      ignoredNames: [],
       language: doc.language,
       activeId: first.id,
       blocks: [first, createBlock("action", "")],
@@ -1216,9 +1245,9 @@ function App() {
   }, []);
 
   // M17: con un archivo abierto, lo escrito después de guardar son cambios sin guardar en el archivo.
-  if (savedSignature.current === null) savedSignature.current = signatureOf(doc.blocks, doc.title, doc.author, doc.bible);
-  liveSignature.current = () => signatureOf(getLiveBlocks(), doc.title, doc.author, doc.bible);
-  const unsavedInFile = Boolean(!EMBEDDED && link && !link.readOnly && signatureOf(doc.blocks, doc.title, doc.author, doc.bible) !== savedSignature.current);
+  if (savedSignature.current === null) savedSignature.current = signatureOf(doc.blocks, doc.title, doc.author, doc.bible, doc);
+  liveSignature.current = () => signatureOf(getLiveBlocks(), doc.title, doc.author, doc.bible, doc);
+  const unsavedInFile = Boolean(!EMBEDDED && link && !link.readOnly && signatureOf(doc.blocks, doc.title, doc.author, doc.bible, doc) !== savedSignature.current);
   const warnOnClose = Boolean(!EMBEDDED && link && !link.readOnly);
   useEffect(() => {
     if (!warnOnClose) return undefined;
@@ -1600,6 +1629,12 @@ function App() {
               scenes={scenes}
               numbering={numbering}
               bible={doc.bible ?? {}}
+              candidates={candidates}
+              ignoredNames={doc.ignoredNames ?? []}
+              knownOnly={new Set(characters.filter((character) => character.count === 0).map((character) => nameKey(character.name)))}
+              onConfirmCandidate={confirmCandidate}
+              onIgnoreCandidate={ignoreCandidate}
+              onRestoreCandidate={restoreCandidate}
               onUpdate={updateSheet}
               onRename={renameCharacter}
               onOpenScene={(sceneId) => {
@@ -2208,6 +2243,8 @@ function createDocSnapshot(doc) {
     title: doc.title,
     author: doc.author ?? "",
     bible: doc.bible ?? {},
+    knownCharacters: doc.knownCharacters ?? [],
+    ignoredNames: doc.ignoredNames ?? [],
     language: doc.language,
     activeId: doc.activeId,
     blocks: doc.blocks.map((block) => ({ ...block })),
@@ -2215,7 +2252,7 @@ function createDocSnapshot(doc) {
 }
 
 function hasMeaningfulDocumentChange(current, next) {
-  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible) return true;
+  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames) return true;
   if (current.blocks.length !== next.blocks.length) return true;
   return current.blocks.some((block, index) => {
     const nextBlock = next.blocks[index];

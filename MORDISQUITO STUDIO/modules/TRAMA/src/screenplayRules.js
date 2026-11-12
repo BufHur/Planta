@@ -206,7 +206,8 @@ export function parseSceneHeading(text) {
   };
 }
 
-export function deriveScenes(blocks) {
+// `extras.knownCharacters`: nombres que la persona ha confirmado como personajes aunque nunca hablen.
+export function deriveScenes(blocks, extras = {}) {
   let currentScene = null;
   const scenes = [];
 
@@ -239,7 +240,7 @@ export function deriveScenes(blocks) {
 
   // Un personaje que sale en la acción sin hablar también está en la escena (M11, X14): se reconoce por
   // su nombre o su nombre de pila entre los personajes del guion, sin importar tildes ni mayúsculas.
-  const matchers = characterMatchers(blocks);
+  const matchers = characterMatchers(blocks, extras);
   return scenes.map(({ actionText, ...scene }) => {
     const present = new Set(scene.characters);
     matchers.forEach(({ name, pattern }) => {
@@ -254,8 +255,8 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Para cada personaje que habla en el guion, cómo buscarlo en un texto: su nombre entero y, si ninguno de los
 // otros personajes empieza igual, su primer nombre (LUCÍA MARTÍN → «Lucía»). Palabras enteras.
-function characterMatchers(blocks) {
-  const names = deriveCharacters(blocks).map((character) => character.name);
+function characterMatchers(blocks, extras = {}) {
+  const names = deriveCharacters(blocks, extras).map((character) => character.name);
   const firstWords = names.map((name) => stripAccents(name).split(/\s+/)[0]);
   return names.map((name, index) => {
     const full = stripAccents(name);
@@ -267,13 +268,23 @@ function characterMatchers(blocks) {
   });
 }
 
-export function deriveCharacters(blocks) {
+// Los personajes del guion y cuántas veces hablan. Los confirmados a mano (`knownCharacters`) que nunca
+// hablan salen con 0: el conteo de apariciones con diálogo no cambia.
+export function deriveCharacters(blocks, { knownCharacters = [] } = {}) {
   const counts = new Map();
   blocks.forEach((block) => {
     if (block.type !== "character") return;
     const name = normalizeCharacterName(block.text);
     if (!name) return;
     counts.set(name, (counts.get(name) || 0) + 1);
+  });
+  const present = new Set([...counts.keys()].map((name) => stripAccents(name)));
+  knownCharacters.forEach((raw) => {
+    const name = normalizeCharacterName(raw);
+    if (name && !present.has(stripAccents(name))) {
+      counts.set(name, 0);
+      present.add(stripAccents(name));
+    }
   });
   return Array.from(counts.entries())
     .map(([name, count]) => ({ name, count }))
@@ -568,4 +579,72 @@ export function replaceBlockRange(blocks, range, insertedText = "", { enter = fa
     blocks: [...head, ...created, ...tail],
     caret: { id: created.at(-1).id, offset: paragraphs.at(-1).length },
   };
+}
+
+// --- Posibles personajes: nombres que se presentan en MAYÚSCULAS en la acción pero nunca hablan ---
+
+// Palabras de acción, indicaciones de montaje, sonidos, letreros y siglas que no son nombres de persona.
+const NOT_NAMES = new Set([
+  "silencio", "oscuridad", "fin", "negro", "fundido", "corte", "flashback", "intermedio", "continuara", "pausa",
+  "noche", "dia", "tarde", "manana", "amanecer", "atardecer", "golpe", "disparo", "explosion", "grito", "ruido",
+  "pum", "bang", "crash", "bum", "toc", "ring", "plof", "zas", "clic", "click", "beep", "ok", "stop", "sos",
+  "se alquila", "se vende", "prohibido", "peligro", "salida", "entrada", "abierto", "cerrado", "cuidado",
+  "empujar", "tirar", "cartel", "tv", "dni", "usa", "fbi", "cia", "sms", "gps", "dvd", "cd", "ufo", "ovni", "vhs",
+  "pc", "wifi", "ong", "onu", "ue", "eeuu", "rip", "vo", "off", "int", "ext", "cont", "a", "y", "el", "la", "de",
+]);
+const NOT_NAME_FIRST = new Set(["corte", "fin", "fundido", "flashback", "silencio", "oscuridad", "se", "no", "int", "ext", "cartel"]);
+const SIGN_CONTEXT = /(cartel|letrero|rotulo|pantalla|mensaje|nota|escrito|dice|reza|lee|pone)\b/;
+const UPPER_WORD = "\\p{Lu}[\\p{Lu}'’-]+";
+const CANDIDATE = new RegExp(`(?<![\\p{L}\\p{N}])(${UPPER_WORD}(?:[ \\t]+${UPPER_WORD}){0,2})(?![\\p{L}\\p{N}])`, "gu");
+
+// Las palabras en mayúsculas de la acción que parecen el nombre de un personaje que aún no existe.
+// Devuelve [{ name, count, sceneCount, age, score, sample }], las más probables primero. Puntúa más si va
+// seguida de la edad («LUCÍA, 30,») o de una coma, si empieza una frase, o si se repite. No propone lo que ya es un
+// personaje (habla o está confirmado), lo descartado, ni sonidos, letreros, siglas o palabras de acción.
+export function detectCandidateNames(blocks, { knownCharacters = [], ignoredNames = [] } = {}) {
+  const skip = new Set([
+    ...deriveCharacters(blocks, { knownCharacters }).map((character) => stripAccents(character.name)),
+    ...ignoredNames.map((name) => stripAccents(normalizeCharacterName(name))),
+  ]);
+  const found = new Map();
+  let scene = 0;
+  blocks.forEach((block) => {
+    if (block.type === "scene-heading") scene += 1;
+    if (block.type !== "action") return;
+    const text = String(block.text ?? "");
+    const letters = text.replace(/[^\p{L}]/gu, "");
+    // Un párrafo entero en mayúsculas (un grito, un rótulo) no presenta a nadie.
+    if (letters.length >= 6 && letters === letters.toUpperCase()) return;
+    for (const match of text.matchAll(CANDIDATE)) {
+      const name = match[1].replace(/\s+/g, " ").trim();
+      const key = stripAccents(name);
+      const tokens = key.split(" ");
+      if (skip.has(key) || NOT_NAMES.has(key) || NOT_NAME_FIRST.has(tokens[0]) || tokens.some((token) => NOT_NAMES.has(token) && token.length > 2 && tokens.length === 1)) continue;
+      if (/(.)\1\1/.test(key) || tokens.some((token) => token.length < 2)) continue; // RIIING, BRRR…
+      const start = match.index;
+      const end = start + match[0].length;
+      const before = text.slice(0, start);
+      const after = text.slice(end);
+      // Entre comillas o tras «el cartel dice»: un letrero, no un nombre.
+      if (/["«“'‘]\s*$/.test(before) && /^\s*["»”'’]/.test(after)) continue;
+      if (SIGN_CONTEXT.test(stripAccents(before.slice(-32)))) continue;
+      const age = /^\s*(?:,\s*(?:de\s+)?|\(\s*)(\d{1,3})\s*(?:años)?\s*[,)]?/i.exec(after);
+      const comma = /^\s*,/.test(after);
+      const startsSentence = start === 0 || /(?:^|[.!?:…]\s+|\n\s*)$/.test(before) || /["«“]\s*$/.test(before);
+      const entry = found.get(key) ?? { name, count: 0, scenes: new Set(), age: null, score: 0, sample: "" };
+      entry.count += 1;
+      entry.scenes.add(scene);
+      if (age && !entry.age) entry.age = Number(age[1]);
+      entry.score += age ? 3 : 0;
+      entry.score += comma && !age ? 1 : 0;
+      entry.score += startsSentence ? 1 : 0;
+      if (!entry.sample) entry.sample = text.slice(Math.max(0, start - 20), Math.min(text.length, end + 40)).trim();
+      found.set(key, entry);
+    }
+  });
+  return [...found.values()]
+    .map((entry) => ({ ...entry, score: entry.score + 1 + Math.min(entry.count - 1, 2) + (entry.scenes.size > 1 ? 1 : 0), sceneCount: entry.scenes.size }))
+    .filter((entry) => entry.score >= 2)
+    .sort((a, b) => Number(Boolean(b.age)) - Number(Boolean(a.age)) || b.score - a.score || a.name.localeCompare(b.name))
+    .map(({ scenes, ...entry }) => entry);
 }

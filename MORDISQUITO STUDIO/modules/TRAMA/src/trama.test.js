@@ -925,3 +925,63 @@ test("X14: los personajes que salen en la acción sin hablar cuentan en la escen
   ]);
   assert.deepEqual(twins[1].characters, ["ANA RUIZ"]);
 });
+
+test("posibles personajes: casos reales (nombre con edad, SILENCIO, letrero, nombre de dos palabras)", async () => {
+  const { detectCandidateNames, deriveCharacters, deriveScenes } = await import("./screenplayRules.js");
+  const { screenplayExtrasFromProject } = await import("./studioExport.js");
+  const action = (text) => ({ type: "action", text });
+  const blocks = [
+    { type: "scene-heading", text: "INT. BAR - NOCHE" },
+    action("LUCÍA, 30, entra en el bar. Mira a su alrededor."),
+    action("Detrás de la barra, DON PEPE seca vasos. SILENCIO."),
+    action("Un cartel dice SE ALQUILA. En la puerta, «PROHIBIDO FUMAR»."),
+    action("Suena el teléfono: RIIING. De pronto, un GOLPE."),
+    action("En la tele, la TV está encendida. Entra un camarero."),
+    { type: "scene-heading", text: "EXT. CALLE - DÍA" },
+    action("MARTA RUIZ (25) camina deprisa. Detrás, DON PEPE la sigue."),
+    action("TONI llega tarde."),
+    action("TODO ESTÁ EN SILENCIO Y NADIE HABLA."),
+    action("Entra en el BAR de la esquina."),
+    { type: "character", text: "TONI" },
+    { type: "dialogue", text: "Hola." },
+  ];
+  const found = detectCandidateNames(blocks);
+  const names = found.map((c) => c.name);
+  // Las que llevan edad, primero y con su edad; DON PEPE sale (dos veces, en dos escenas).
+  assert.deepEqual(names, ["LUCÍA", "MARTA RUIZ", "DON PEPE"]);
+  assert.deepEqual(found.slice(0, 2).map((c) => c.age), [30, 25]);
+  assert.deepEqual([found[2].count, found[2].sceneCount, found[2].age], [2, 2, null]);
+  // No salen: palabras de acción, letreros, sonidos, siglas, gritos, nombres que ya hablan ni una palabra suelta a mitad de frase.
+  for (const no of ["SILENCIO", "SE ALQUILA", "PROHIBIDO FUMAR", "RIIING", "GOLPE", "TV", "TONI", "BAR", "TODO ESTÁ EN SILENCIO Y NADIE HABLA"]) assert.ok(!names.includes(no), no);
+  // Descartados y confirmados no se vuelven a sugerir.
+  assert.deepEqual(detectCandidateNames(blocks, { ignoredNames: ["Don Pepe"] }).map((c) => c.name), ["LUCÍA", "MARTA RUIZ"]);
+  assert.deepEqual(detectCandidateNames(blocks, { knownCharacters: ["LUCÍA"] }).map((c) => c.name), ["MARTA RUIZ", "DON PEPE"]);
+  // Con edad en paréntesis o «de 30 años».
+  assert.equal(detectCandidateNames([action("ANA (31) llega."), action("Luego entra BEA, de 40 años, con un abrigo.")]).map((c) => c.age).join(), "31,40");
+
+  // Confirmar: pasa a ser personaje (con 0 diálogos), cuenta en las escenas donde se la nombra y no cambia el conteo de diálogos.
+  const known = { knownCharacters: ["LUCÍA"] };
+  assert.deepEqual(deriveCharacters(blocks, known).map((c) => [c.name, c.count]), [["LUCÍA", 0], ["TONI", 1]]);
+  assert.deepEqual(deriveCharacters(blocks).map((c) => [c.name, c.count]), [["TONI", 1]]);
+  assert.deepEqual(deriveScenes(blocks, known)[0].characters, ["LUCÍA"]);
+  assert.deepEqual(deriveScenes(blocks)[0].characters, []);
+  assert.deepEqual(deriveScenes(blocks, known)[1].characters, ["TONI"]);
+
+  // Se publica en el contrato con id estable y se guarda la lista en modules.TRAMA.screenplay.
+  const first = buildStudioProjectFromTrama(blocks, "Obra", undefined, "", { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"] });
+  const lucia = first.characters.find((c) => c.name === "LUCÍA");
+  assert.ok(lucia && lucia.id);
+  const barScene = first.scenes.find((scene) => scene.heading === "INT. BAR - NOCHE");
+  assert.deepEqual(barScene.characterIds, [lucia.id]);
+  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"] });
+  assert.equal(first.modules.TRAMA.screenplay.blocks.filter((b) => b.type === "character").length, 1);
+  // Al volver a guardar o reabrir, el personaje conserva su id; y si empieza a hablar, no se duplica.
+  const second = buildStudioProjectFromTrama(blocks, "Obra", first, "", { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], characterIds: { lucia: lucia.id } });
+  assert.equal(second.characters.filter((c) => c.name === "LUCÍA").length, 1);
+  assert.equal(second.characters.find((c) => c.name === "LUCÍA").id, lucia.id);
+  const speaking = [...blocks, { id: "c9", type: "character", text: "LUCÍA" }, { id: "d9", type: "dialogue", text: "Hola." }];
+  const third = buildStudioProjectFromTrama(speaking, "Obra", second, "", { knownCharacters: ["LUCÍA"], characterIds: { lucia: lucia.id } });
+  assert.equal(third.characters.filter((c) => c.name === "LUCÍA" && c.status !== "missing").length, 1);
+  assert.equal(third.characters.find((c) => c.name === "LUCÍA").id, lucia.id);
+  assert.deepEqual(deriveCharacters(speaking, { knownCharacters: ["LUCÍA"] }).map((c) => [c.name, c.count]), [["LUCÍA", 1], ["TONI", 1]]);
+});
