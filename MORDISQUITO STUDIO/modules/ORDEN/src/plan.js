@@ -11,7 +11,7 @@
 // - { type: "meal" | "move" | "note", label, minutes }: comida, traslado o nota dentro de la jornada.
 // `day.sceneIds` se calcula siempre a partir de `items` (las escenas de la jornada, sin repetir).
 
-import { createId, sceneCode, scenesByLocation } from "../../../core/shared-data/studioProject.js";
+import { createId, sceneCode, sceneLabel, scenesByLocation } from "../../../core/shared-data/studioProject.js";
 import { actorOf, scenePages } from "./contract.js";
 
 export { scenePages } from "./contract.js";
@@ -238,7 +238,10 @@ export function sceneInfo(project, sceneId) {
     id: scene.id,
     scene,
     missing: scene.status === "missing",
-    code: sceneCode(project, scene) || "—",
+    // El número tal como se enseña en producción (work.sceneNumbering): 1, 2, 3… o 1A, 1B… Nunca
+    // vacío. Solo para mostrar: no se ordena ni se compara por él (el orden es el del guion).
+    code: sceneLabel(project, scene, "production") || "—",
+    internalCode: sceneCode(project, scene),
     heading: scene.heading,
     location: location?.name ?? "",
     intExt: scene.intExt,
@@ -506,13 +509,14 @@ export function budgetText(plan, day) {
 }
 
 
-// Escenas vigentes en orden de guion: por número de secuencia y letra.
+// Escenas vigentes en orden de guion: por secuencia, escena y letra internas (como scenesByLocation
+// del contrato); nunca por el número que se enseña, que puede ser 1, 2, 3 o 2A.
 export function scriptOrder(project) {
   const sequence = (scene) => project.sequences.find((item) => item.id === scene.sequenceId);
-  const key = (scene) => [sequence(scene)?.order ?? 0, Number.parseFloat(sequence(scene)?.number) || 0, String(scene.letter ?? "")];
+  const key = (scene) => [sequence(scene)?.order ?? 0, Number.parseFloat(sequence(scene)?.number) || 0, scene.order ?? 0, String(scene.letter ?? "")];
   return activeScenes(project).slice().sort((a, b) => {
     const [x, y] = [key(a), key(b)];
-    return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]);
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3].localeCompare(y[3]);
   });
 }
 

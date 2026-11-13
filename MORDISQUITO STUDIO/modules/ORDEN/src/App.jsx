@@ -22,7 +22,7 @@ import { BreakdownView } from "./breakdown.jsx";
 import { exportBreakdownPdf } from "./breakdownPdf.js";
 import { sceneShots, suggestedMinutes, setLocationFields, actorOf, canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
 import mordisco from "../../../design-system/icons/mordisquito-slashes-red.png";
-import { INT_EXT, TIMES_OF_DAY, addScene, canEditScene, removeScene, sceneForm, toggleCharacter, updateScene } from "./scenes.js";
+import { INT_EXT, TIMES_OF_DAY, addScene, canEditScene, parseSceneLabel, removeScene, sceneForm, toggleCharacter, updateScene } from "./scenes.js";
 
 const store = createProjectStore();
 
@@ -905,7 +905,7 @@ function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, drag
       onDragOver={allowDrop} onDrop={onDrop} onClick={onSelect}
       title={[part ? `${info.code} (parte ${part.n} de ${part.of})` : info.code, info.heading, info.summary, warnings.length && `Falta: ${warnings.join(", ")}`].filter(Boolean).join(" — ")}>
       {warnings.length > 0 && <span className="warn-dot" />}
-      <div className={`cell code ${edit ? "toggle" : ""}`} title={edit ? "Cambiar número (p. ej. 3B)" : undefined} onClick={edit && open("code")}>{info.code}{part && <sup>{part.n}/{part.of}</sup>}</div>
+      <div className={`cell code ${edit ? "toggle" : ""}`} title={edit ? "Cambiar el número de la escena" : undefined} onClick={edit && open("code")}>{info.code}{part && <sup>{part.n}/{part.of}</sup>}</div>
       <div className={`cell ${edit ? "toggle" : ""}`} title={edit ? "Interior / exterior" : undefined} onClick={edit && open("intExt")}>{shortIntExt(info.intExt)}</div>
       <div className={`cell ${edit ? "toggle" : ""}`} title={edit ? "Día / noche" : undefined} onClick={edit && open("timeOfDay")}>{shortTime(info.timeOfDay)}</div>
       <div className={`cell ${info.scene?.locationId ? "toggle" : ""}`} title="Localización natural o estudio" onClick={info.scene?.locationId ? open("kind") : undefined}>{locationKind(project, info.id)}</div>
@@ -918,8 +918,8 @@ function StripColumn({ info, pages, cast, part, selected, onSelect, onDrop, drag
       {editing === "kind" && <CellChoice value={project.locations.find((item) => item.id === info.scene.locationId)?.kind || ""} options={["natural", "estudio"]} labels={{ natural: "Localización", estudio: "Estudio" }} onClose={close}
         onCommit={(value) => onLocationKind(info.scene.locationId, value)} />}
       {editing === "minutes" && <CellEditor value={formatDuration(minutes)} initial={!minutes && suggestion ? formatDuration(suggestion.minutes) : undefined} placeholder="1h30" onClose={close} onCommit={(value) => onMinutes(parseDuration(value))} />}
-      {editing === "code" && <CellEditor value={info.code === "—" ? "" : info.code} placeholder="3B" onClose={close}
-        onCommit={(value) => { const match = value.trim().match(/^(\d+)\s*([a-z]*)$/i); if (match) edit({ number: match[1], letter: match[2] || "A" }); }} />}
+      {editing === "code" && <CellEditor value={info.code === "—" ? "" : info.code} placeholder="3" onClose={close}
+        onCommit={(value) => { const parsed = parseSceneLabel(project, value); if (parsed) edit(parsed); }} />}
       {editing === "intExt" && <CellChoice value={info.intExt} options={INT_EXT} onClose={close} onCommit={(value) => edit({ intExt: value })} />}
       {editing === "timeOfDay" && <CellChoice value={info.timeOfDay} options={TIMES_OF_DAY} onClose={close} onCommit={(value) => edit({ timeOfDay: value })} />}
       {editing === "pages" && <CellEditor value={formatEighths(pages)} placeholder="1 2/8" onClose={close} onCommit={(value) => onPages(parseEighths(value))} />}

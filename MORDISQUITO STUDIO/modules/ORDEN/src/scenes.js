@@ -4,7 +4,7 @@
 // puede crearlas como provisionales (con origen ORDEN) y editar las suyas; cuando llegue el
 // guion, TRAMA las reconoce y se queda con ellas sin cambiar su id.
 
-import { canEdit, createEntity, nameKey } from "../../../core/shared-data/studioProject.js";
+import { canEdit, createEntity, nameKey, sceneNumbering } from "../../../core/shared-data/studioProject.js";
 import { MODULE } from "./plan.js";
 
 export const INT_EXT = ["INT", "EXT", "INT/EXT", "EXT/INT"];
@@ -123,4 +123,16 @@ export function toggleCharacter(project, sceneId, characterId) {
     ? current.characterIds.filter((id) => id !== characterId)
     : [...current.characterIds, characterId];
   return prune({ ...project, scenes: project.scenes.map((scene) => (scene.id === sceneId ? { ...scene, characterIds } : scene)) });
+}
+
+// Lo que escribe una persona en la casilla del número de la tira, tal como lo ve (sceneLabel), pasado
+// a secuencia y letra internas. En «sequences»: «3B» es la secuencia 3, letra B. En «scenes» (y
+// «none», que en producción se ve igual): «3» es la secuencia 3, letra A, y «3A» es la letra B,
+// porque las escenas insertadas con la numeración bloqueada se ven 3A, 3B… Devuelve null si no vale.
+export function parseSceneLabel(project, value) {
+  const match = String(value ?? "").trim().match(/^(\d+)\s*([a-z]?)$/i);
+  if (!match) return null;
+  const letter = match[2].toUpperCase();
+  if (sceneNumbering(project) === "sequences") return { number: match[1], letter: letter || "A" };
+  return { number: match[1], letter: letter ? String.fromCharCode(letter.charCodeAt(0) + 1) : "A" };
 }
