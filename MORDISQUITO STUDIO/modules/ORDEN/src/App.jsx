@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createStudioProject, normalizeStudioProject, setModuleData } from "../../../core/shared-data/studioProject.js";
+import { createStudioProject, normalizeStudioProject, sceneNumbering, setModuleData } from "../../../core/shared-data/studioProject.js";
 import { createProjectStore, projectIdFromUrl, PROJECT_PARAM } from "../../../core/shared-data/projectStore.js";
 import { PROJECT_EXTENSION, PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError, inspectTarget, projectFileName, readProjectFile, writeProjectFile } from "../../../core/shared-data/projectFile.js";
 import { contentSignature } from "../../../core/shared-data/fileMerge.js";
@@ -569,6 +569,8 @@ function SceneEditor({ project, plan, sceneId, selected, onChange, onChangeProje
   const scene = project.scenes.find((item) => item.id === sceneId);
   const [form, setForm] = useState(() => sceneForm(project, scene));
   useEffect(() => setForm(sceneForm(project, scene)), [scene]);
+  const [label, setLabel] = useState(null);
+  const shownLabel = sceneInfo(project, sceneId).code.replace("—", "");
   const planned = plan.days.some((day) => day.sceneIds.includes(sceneId));
   const commit = (fields) => onChangeProject(updateScene(project, sceneId, fields));
   const text = (key, props) => (
@@ -584,8 +586,17 @@ function SceneEditor({ project, plan, sceneId, selected, onChange, onChangeProje
     <div className="inspector scene-editor">
       <strong>Escena {sceneInfo(project, sceneId).code}</strong>
       <div className="pareja">
-        <label>Secuencia {text("number", { className: "num", placeholder: "1" })}</label>
-        <label>Escena {text("letter", { className: "letter", placeholder: "A" })}</label>
+        {sceneNumbering(project) === "sequences" ? (
+          <>
+            <label>Secuencia {text("number", { className: "num", placeholder: "1" })}</label>
+            <label>Escena {text("letter", { className: "letter", placeholder: "A" })}</label>
+          </>
+        ) : (
+          <label>Número <input className="num" placeholder="3" value={label ?? shownLabel} title="Como se ve en el plan: 3, 3A…"
+            onChange={(event) => setLabel(event.target.value)}
+            onBlur={() => { const parsed = parseSceneLabel(project, label ?? shownLabel); if (parsed) commit(parsed); setLabel(null); }}
+            onKeyDown={(event) => event.key === "Enter" && event.target.blur()} /></label>
+        )}
       </div>
       <div className="pareja">
         <label>Int / Ext {choice("intExt", INT_EXT)}</label>
