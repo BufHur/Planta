@@ -102,7 +102,9 @@ export function createStudioProject({ title = "", createdBy = null } = {}) {
     createdAt: stamp,
     updatedAt: stamp,
     createdBy,
-    work: { title: text(title), writer: "", production: "", direction: "", logo: "" }, // writer: guionista; logo: imagen (data URL) de la productora
+    // writer: guionista; logo: imagen (data URL) de la productora; sceneNumbering: cómo se
+    // numeran las escenas (ver sceneLabel), lo elige TRAMA.
+    work: { title: text(title), writer: "", production: "", direction: "", logo: "", sceneNumbering: "" },
     episodes: [],
     sequences: [],
     scenes: [],
@@ -324,6 +326,42 @@ export function setModuleData(project, module, data) {
 }
 
 // «3B» a partir de la secuencia y la letra de la escena; vacío si falta alguno.
+// Cómo se numeran las escenas del proyecto (work.sceneNumbering, lo elige TRAMA):
+// - "none": sin números en el guion (las apps de producción usan «scenes»);
+// - "scenes": 1, 2, 3… y, si se insertan escenas con la numeración bloqueada, 2A, 2B…;
+// - "sequences": secuencia y letra, 1A, 1B, 2A…
+// Si no está elegido: «sequences» si alguna secuencia tiene título o más de una escena; si no, «scenes».
+export const SCENE_NUMBERING = ["none", "scenes", "sequences"];
+export function sceneNumbering(project) {
+  const chosen = project?.work?.sceneNumbering;
+  if (SCENE_NUMBERING.includes(chosen)) return chosen;
+  const active = (project?.scenes ?? []).filter((scene) => scene.status !== "missing");
+  const grouped = active.some((scene) => text(scene.letter).toUpperCase() !== "A")
+    || (project?.sequences ?? []).some((sequence) => sequence.status !== "missing" && text(sequence.title));
+  return grouped ? "sequences" : "scenes";
+}
+
+// Número de una escena tal como se enseña. `where`: "script" (el guion, que puede ir sin
+// números) o "production" (SET, ORDEN, PDF de producción: siempre con número). En «scenes», la
+// primera escena de cada secuencia es solo su número (3) y las demás llevan letra desde la A
+// (la B interna se ve como 3A, la C como 3B), que es como se numeran las escenas insertadas.
+export function sceneLabel(project, scene, where = "production") {
+  let mode = sceneNumbering(project);
+  if (mode === "none") {
+    if (where === "script") return "";
+    mode = "scenes";
+  }
+  const sequence = project?.sequences?.find((item) => item.id === scene?.sequenceId);
+  const number = text(sequence?.number);
+  const letter = text(scene?.letter).toUpperCase() || "A";
+  if (!number) return "";
+  if (mode === "sequences") return `${number}${letter}`;
+  if (letter === "A") return number;
+  return `${number}${String.fromCharCode(letter.charCodeAt(0) - 1)}`;
+}
+
+// Código interno de la escena (secuencia y letra: «3B»), igual en todos los modos. Para
+// enseñarlo, usar sceneLabel.
 export function sceneCode(project, scene) {
   const sequence = project.sequences.find((item) => item.id === scene?.sequenceId);
   const number = text(sequence?.number);

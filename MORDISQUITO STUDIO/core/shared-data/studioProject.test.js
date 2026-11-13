@@ -241,3 +241,26 @@ test("TRAMA publica quién solo suena fuera de plano en cada escena (voiceOnlyId
   const toni = project.characters.find((character) => character.name === "Toni");
   assert.deepEqual(project.scenes.find((scene) => scene.status === "active").voiceOnlyIds, [toni.id]);
 });
+
+test("numeración de escenas: sin números, escenas (con insertadas 2A) y secuencias", async () => {
+  const { sceneLabel, sceneNumbering } = await import("./studioProject.js");
+  const { project } = importModuleData(createStudioProject(), "TRAMA", {
+    sequences: [{ ref: "q1", number: "1" }, { ref: "q2", number: "2" }],
+    scenes: [
+      { ref: "a", sequenceRef: "q1", letter: "A" },
+      { ref: "b", sequenceRef: "q2", letter: "A" },
+      { ref: "c", sequenceRef: "q2", letter: "B" },
+    ],
+  });
+  const [a, b, c] = project.scenes;
+  assert.equal(sceneNumbering(project), "sequences");
+  assert.deepEqual([a, b, c].map((scene) => sceneLabel(project, scene)), ["1A", "2A", "2B"]);
+  const scenes = { ...project, work: { ...project.work, sceneNumbering: "scenes" } };
+  assert.deepEqual([a, b, c].map((scene) => sceneLabel(scenes, scene)), ["1", "2", "2A"]);
+  const none = { ...project, work: { ...project.work, sceneNumbering: "none" } };
+  assert.equal(sceneLabel(none, a, "script"), "");
+  assert.equal(sceneLabel(none, c, "production"), "2A");
+  const simple = importModuleData(createStudioProject(), "TRAMA", { sequences: [{ ref: "q", number: "1" }], scenes: [{ ref: "a", sequenceRef: "q", letter: "A" }] }).project;
+  assert.equal(sceneNumbering(simple), "scenes");
+  assert.equal(sceneLabel(simple, simple.scenes[0]), "1");
+});

@@ -17,8 +17,14 @@ SET, ORDEN…) es una puerta a ese proyecto:
 - **Escena**: todo lo que ocurre en un mismo espacio y tiempo.
 - **Secuencia**: unidad dramática que agrupa una o varias escenas, aunque estén en
   escenarios distintos.
-- Las escenas se numeran **siempre** con la secuencia y una letra: ESC. 3A, ESC. 3B…
-  Si una secuencia crece no hay que renumerar.
+- Por dentro, cada escena guarda **siempre** su secuencia y una letra (3A, 3B…): así un cambio
+  de numeración no rompe nada. **Cómo se enseña** lo elige el proyecto en TRAMA
+  (`work.sceneNumbering`, decidido por Juan el 13-11-2026):
+  - `none`: el guion va sin números; SET, ORDEN y sus PDF usan igualmente `scenes`.
+  - `scenes` (lo habitual): 1, 2, 3… y las escenas insertadas con la numeración bloqueada,
+    2A, 2B, como en un rodaje.
+  - `sequences`: 1A, 1B, 2A…, con las secuencias y sus títulos.
+  Para enseñar el número, todas las apps usan `sceneLabel(project, scene, "script" | "production")`.
 - **Localización** (en SET, escenario): el espacio físico. Varias escenas, de secuencias
   distintas, pueden ocurrir en la misma localización.
 
@@ -98,7 +104,7 @@ Cada módulo entrega sus datos con sus propias referencias (`ref`, `sequenceRef`
 5. `data` sustituye únicamente el apartado del propio módulo en `modules`.
 
 Otras utilidades: `createStudioProject`, `normalizeStudioProject` (completa un v2 o
-migra un v1), `setModuleData`, `sceneCode` (→ «3B») y `scenesByLocation` (escenas
+migra un v1), `setModuleData`, `sceneLabel` (el número tal como se enseña), `sceneCode` (código interno → «3B») y `scenesByLocation` (escenas
 agrupadas por localización en orden de guion: la base de un plan de rodaje que no vuelve
 dos veces al mismo sitio).
 
