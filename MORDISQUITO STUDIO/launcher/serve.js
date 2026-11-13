@@ -7,7 +7,9 @@ import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const PORT = Number(process.env.PORT) || 4300;
+// Puerto: --port 4311 o la variable PORT; por defecto 4300 (el de Juan: los chats prueban en otro).
+const portArg = process.argv.indexOf("--port");
+const PORT = Number(portArg > -1 ? process.argv[portArg + 1] : process.env.PORT) || 4300;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
 
 createServer(async (request, response) => {

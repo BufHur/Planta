@@ -10,6 +10,17 @@
       "port": 4300
     },
     {
+      "name": "lanzador-pruebas",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "launcher/serve.js",
+        "--port",
+        "4311"
+      ],
+      "port": 4311,
+      "autoPort": false
+    },
+    {
       "name": "SET",
       "runtimeExecutable": "npm",
       "runtimeArgs": [

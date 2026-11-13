@@ -97,3 +97,6 @@ y no salta a otros modulos salvo que se le pida expresamente.
 - Nunca probar en la pestaña ni en el puerto donde Juan tiene abierta una app: puede tener
   trabajo sin guardar. Cada chat abre su propio servidor y su propia pestaña, y no abre
   ejemplos ni proyectos encima de lo que haya. Si duda de qué pestaña es de Juan, no la toca.
+- El puerto 4300 es el de Juan (`ABRIR-STUDIO.bat`): ahí vive su lista de proyectos. Para
+  probar la aplicación única, la configuración «lanzador-pruebas» (puerto 4311). Al arrancar
+  Vite, siempre `--no-open`.
