@@ -19,3 +19,12 @@ test("los proyectos guardan obra y escena y los antiguos se abren con los campos
   assert.equal(project.metadata.production, "P");
   assert.equal(project.metadata.setName, "");
 });
+
+test("si la escena está en el proyecto común, manda el número de la numeración elegida", () => {
+  const info = { sequenceNumber: "3", sceneLetter: "B" };
+  assert.equal(sceneCode(info, "3A"), "ESC. 3A");
+  assert.equal(sceneCode(info, "2"), "ESC. 2");
+  assert.equal(sceneCode(info, ""), "");
+  assert.equal(sceneHeading({ ...info, setName: "Salón", intExt: "INT.", timeOfDay: "DÍA" }, "7"), "ESC. 7 · Salón · INT. DÍA");
+  assert.equal(sceneCode(info), "ESC. 3B");
+});

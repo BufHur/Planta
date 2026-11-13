@@ -15,7 +15,7 @@ import {
   createStudioProject,
   nameKey,
   normalizeStudioProject,
-  sceneCode,
+  sceneLabel,
 } from "../../../core/shared-data/studioProject.js";
 
 const ARCHITECTURE = ["wall", "door", "window"];
@@ -290,7 +290,7 @@ export function removePlan(workspace, planId) {
 // Etiqueta corta de una planta: «ESC. 3B», o «Escena sin numerar».
 export function planLabel(workspace, plan) {
   const scene = sceneOfPlan(workspace, plan);
-  const code = scene ? sceneCode(workspace.studio, scene) : "";
+  const code = scene ? sceneLabel(workspace.studio, scene, "production") : "";
   return code ? `ESC. ${code}` : "Escena sin numerar";
 }
 

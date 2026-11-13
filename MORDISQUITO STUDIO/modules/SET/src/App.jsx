@@ -82,6 +82,7 @@ import { buildPlanPdf } from "./pdfExport";
 import { buildLegend, legendRows } from "./legend";
 import { createExampleProject } from "./exampleProject";
 import { activatePlan, addPlan, applyMetadata, commitWorkspace, duplicatePlan, groupPlans, metadataForPlan, planLabel, removePlan, sceneInfoLocks } from "./workspace";
+import { sceneLabel } from "../../../core/shared-data/studioProject.js";
 import { INT_EXT_OPTIONS, TIME_OF_DAY_OPTIONS, sceneCode, sceneHeading, sceneTimeLabel, sequenceLabel } from "./sceneInfo";
 import { isCurvedTrajectory, nextPositionPoint, positionChain } from "./positions";
 import { axesReport, charactersInFrame, framingLabel, normalizeActionAxes } from "./framing";
@@ -432,7 +433,7 @@ function Header({
   );
 }
 
-function ProjectInfoDialog({ scene, metadata, locks = {}, sceneCount = 1, onScene, onMetadata, onClose }) {
+function ProjectInfoDialog({ scene, metadata, sceneNumber, locks = {}, sceneCount = 1, onScene, onMetadata, onClose }) {
   // Lo que viene del guion de TRAMA es de TRAMA: aquí solo se muestra.
   const lockedKeys = new Set([
     ...(locks.scene ? ["sequenceNumber", "sceneLetter", "intExt", "timeOfDay"] : []),
@@ -440,7 +441,7 @@ function ProjectInfoDialog({ scene, metadata, locks = {}, sceneCount = 1, onScen
     ...(locks.location ? ["setName"] : []),
   ]);
   const field = (key) => ({ value: metadata[key] ?? "", disabled: lockedKeys.has(key), onChange: (event) => onMetadata({ [key]: event.target.value }) });
-  const heading = sceneHeading(metadata);
+  const heading = sceneHeading(metadata, sceneNumber);
   return (
     <div className="sheet-dialog-backdrop" role="presentation" onPointerDown={onClose}>
       <section className="sheet-dialog" role="dialog" aria-modal="true" aria-labelledby="project-info-title" onPointerDown={(event) => event.stopPropagation()}>
@@ -459,7 +460,7 @@ function ProjectInfoDialog({ scene, metadata, locks = {}, sceneCount = 1, onScen
           <label className="sheet-field sheet-field-narrow"><span>Secuencia n.º</span><input {...field("sequenceNumber")} placeholder="3" /></label>
           <label className="sheet-field"><span>Título de la secuencia</span><input {...field("sequenceTitle")} placeholder="El robo" /></label>
           <label className="sheet-field sheet-field-narrow"><span>Escena</span><input {...field("sceneLetter")} placeholder="B" maxLength={3} /></label>
-          <div className="sheet-field scene-code-preview" aria-live="polite"><span>Código</span><strong>{sceneCode(metadata) || "ESC. —"}</strong></div>
+          <div className="sheet-field scene-code-preview" aria-live="polite"><span>Código</span><strong>{sceneCode(metadata, sceneNumber) || "ESC. —"}</strong></div>
           <label className="sheet-field sheet-field-wide"><span>Escenario</span><input {...field("setName")} placeholder="Comisaría" />
             {sceneCount > 1 && <small className="sheet-field-hint">Cambiar el nombre renombra el escenario en sus {sceneCount} escenas. Para otro escenario, usa Escenas › Nuevo escenario.</small>}
           </label>
@@ -2280,6 +2281,14 @@ function hasStoredRecovery() {
   }
 }
 
+// Número de la escena activa de un espacio de trabajo (con los datos de escena ya aplicados).
+function sceneNumberOfView(view) {
+  if (!view) return null;
+  const plan = view.plans.find((item) => item.id === view.activePlanId);
+  const scene = view.studio.scenes.find((item) => item.id === plan?.sceneId);
+  return scene ? sceneLabel(view.studio, scene, "production") : null;
+}
+
 export default function App() {
   const canvasRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -2336,6 +2345,9 @@ export default function App() {
   const actionAxes = useMemo(() => normalizeActionAxes(project.actionAxes, objects, project.actionAxis), [project.actionAxes, project.actionAxis, objects]);
   // Espacio de trabajo con los datos de escena que se están editando, para listar las escenas.
   const workspaceView = useMemo(() => (project.workspace ? applyMetadata(project.workspace, project.workspace.activePlanId, metadata) : null), [project.workspace, metadata]);
+  // Número de la escena activa según la numeración que eligió TRAMA para el proyecto (sceneLabel
+  // «production»: nunca vacío con guion). Sin escena en el proyecto común, SET calcula el suyo.
+  const activeSceneNumber = useMemo(() => sceneNumberOfView(workspaceView), [workspaceView]);
   const visibleObjects = useMemo(() => objects.filter((object) => object.visible !== false), [objects]);
   const animatedObjects = useMemo(() => orientTrackedCameras(timelineOpen ? interpolateTimelineObjects(objects, timeline, currentTime) : objects), [objects, timeline, currentTime, timelineOpen]);
   const animatedVisibleObjects = useMemo(() => animatedObjects.filter((object) => object.visible !== false), [animatedObjects]);
@@ -4067,10 +4079,10 @@ export default function App() {
             // Dentro de la aplicación única la obra es la del proyecto, no el nombre de la planta.
             fileTitle: EMBEDDED ? "" : current.scene,
             sequence: sequenceLabel(info),
-            sceneCode: sceneCode(info),
+            sceneCode: sceneCode(info, sceneNumberOfView(current.workspace ? applyMetadata(current.workspace, current.workspace.activePlanId, info) : null)),
             setName: info.setName,
             timeLabel: sceneTimeLabel(info),
-            heading: [info.workTitle, sequenceLabel(info), sceneHeading(info)].filter(Boolean).join(" · "),
+            heading: [info.workTitle, sequenceLabel(info), sceneHeading(info, sceneNumberOfView(current.workspace ? applyMetadata(current.workspace, current.workspace.activePlanId, info) : null))].filter(Boolean).join(" · "),
             credits: [
               ["Producción", info.production],
               ["Dirección", info.author],
@@ -4198,7 +4210,7 @@ export default function App() {
         onRecover={recoverLastVersion}
         canRecover={hasRecovery}
         onProjectInfo={() => setActiveSheet("project-info")}
-        sceneTitle={sceneHeading(metadata)}
+        sceneTitle={sceneHeading(metadata, activeSceneNumber)}
         onExportSettings={() => setActiveSheet("export-settings")}
         onImportImage={() => requestImageImport()}
         onExport={exportPlan}
@@ -4409,6 +4421,7 @@ export default function App() {
       />
       {activeSheet === "project-info" && (
         <ProjectInfoDialog
+          sceneNumber={activeSceneNumber}
           scene={scene}
           metadata={metadata}
           locks={workspaceView ? sceneInfoLocks(workspaceView, workspaceView.plans.find((plan) => plan.id === workspaceView.activePlanId)) : {}}

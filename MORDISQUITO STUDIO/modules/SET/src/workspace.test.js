@@ -135,3 +135,14 @@ test("al abrir un archivo se comprueban también las escenas que no están activ
   other.objects = [{ id: "img", type: "image", name: "Foto", x: 0, y: 0, width: 10, height: 10, src: "https://example.com/foto.png" }];
   assert.throws(() => normalizeProject(saved), /imágenes del proyecto/);
 });
+
+test("la etiqueta de cada escena en la lista sigue la numeración elegida en TRAMA", () => {
+  const { workspace } = normalizeProject({ objects: [], metadata });
+  const withNumbering = (sceneNumbering) => ({ ...workspace, studio: { ...workspace.studio, work: { ...workspace.studio.work, sceneNumbering } } });
+  const label = (view) => planLabel(view, view.plans[0]);
+  // La escena guardada por dentro es 3B (secuencia 3, letra B).
+  assert.equal(label(withNumbering("sequences")), "ESC. 3B");
+  assert.equal(label(withNumbering("scenes")), "ESC. 3A");
+  // Sin numerar en el guion, SET y sus hojas siempre enseñan un número.
+  assert.equal(label(withNumbering("none")), "ESC. 3A");
+});

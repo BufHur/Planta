@@ -21,8 +21,11 @@ export function normalizeSceneInfo(input = {}) {
   return Object.fromEntries(Object.keys(EMPTY_SCENE_INFO).map((key) => [key, String(input?.[key] ?? "")]));
 }
 
-// «ESC. 3B»; sin secuencia ni letra no hay código.
-export function sceneCode(info) {
+// «ESC. 3B»; sin secuencia ni letra no hay código. Si la escena está en el proyecto común,
+// `label` es su número según la numeración elegida en TRAMA (sceneLabel de core, «production»)
+// y manda sobre el cálculo propio; una cadena vacía significa sin número.
+export function sceneCode(info, label) {
+  if (label !== undefined && label !== null) return clean(label) ? `ESC. ${clean(label)}` : "";
   const code = `${clean(info?.sequenceNumber)}${clean(info?.sceneLetter).toUpperCase()}`;
   return code ? `ESC. ${code}` : "";
 }
@@ -41,6 +44,6 @@ export function sceneTimeLabel(info) {
 }
 
 // Línea que identifica la escena en la cabecera y en cada hoja: «ESC. 3B · Comisaría · INT. DÍA».
-export function sceneHeading(info) {
-  return [sceneCode(info), clean(info?.setName), sceneTimeLabel(info)].filter(Boolean).join(" · ");
+export function sceneHeading(info, label) {
+  return [sceneCode(info, label), clean(info?.setName), sceneTimeLabel(info)].filter(Boolean).join(" · ");
 }
