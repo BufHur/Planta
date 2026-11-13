@@ -66,8 +66,13 @@ export function buildExample() {
 
   // La orden del día de cada jornada, rellena para que se vea completa en el ejemplo (H8).
   const days = plan.days;
-  const castOf = (day) => [...new Set(day.items.flatMap((item) => scenes.find((scene) => scene.id === item.sceneId)?.characterIds ?? []))]
-    .filter((id) => !/(V.?O.?)|^MADRE$/i.test(project.characters.find((item) => item.id === id)?.name ?? ""));
+  // Se cita a quien sale en las escenas del día, salvo a quien en todas ellas solo es una voz
+  // fuera de plano (voiceOnlyIds, lo marca TRAMA): la madre al teléfono no va al rodaje.
+  const castOf = (day) => {
+    const dayScenes = day.items.map((item) => scenes.find((scene) => scene.id === item.sceneId)).filter(Boolean);
+    const ids = [...new Set(dayScenes.flatMap((scene) => scene.characterIds ?? []))];
+    return ids.filter((id) => !dayScenes.filter((scene) => scene.characterIds.includes(id)).every((scene) => (scene.voiceOnlyIds ?? []).includes(id)));
+  };
   days.forEach((day, index) => {
     const indoor = index === 0;
     plan = updateCall(plan, day.id, {

@@ -50,6 +50,11 @@ test("ORDEN lo abre con dos jornadas, tiempos de SET, reparto y todas las escena
   assert.equal(suggestedMinutes(project, salon.id).minutes, 115);
   const lucia = active(project.characters).find((character) => character.name === "LUCÍA");
   assert.equal(actorOf(project, lucia.id), "Marta Pérez");
+  // La madre solo es una voz al teléfono en la 2A: TRAMA lo marca y ORDEN no la cita.
+  const madre = active(project.characters).find((character) => character.name === "MADRE");
+  const coche = active(project.scenes)[1];
+  assert.deepEqual(coche.voiceOnlyIds, [madre.id]);
+  assert.ok(plan.days.every((day) => !Object.keys(day.call?.castCalls ?? {}).includes(madre.id)));
 });
 
 test("el archivo está al día con el código de las apps (si falla: node examples/la-cena/build.mjs)", () => {
