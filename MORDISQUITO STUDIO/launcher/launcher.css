@@ -1,8 +1,4 @@
 /* Carcasa de MORDISQUITO STUDIO. Colores, letras y componentes: design-system. */
-@font-face { font-family: "Manrope"; font-weight: 400; font-display: swap; src: url("../modules/SET/node_modules/@fontsource/manrope/files/manrope-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Manrope"; font-weight: 600; font-display: swap; src: url("../modules/SET/node_modules/@fontsource/manrope/files/manrope-latin-600-normal.woff2") format("woff2"); }
-@font-face { font-family: "Cormorant Garamond"; font-weight: 600; font-display: swap; src: url("../modules/SET/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2") format("woff2"); }
-@font-face { font-family: "Cormorant Garamond"; font-weight: 400; font-style: italic; font-display: swap; src: url("../modules/SET/node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-400-italic.woff2") format("woff2"); }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -36,3 +32,4 @@ button, input { font: inherit; color: inherit; }
 .guide ol { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding-left: 18px; }
 .guide #guide-close { position: absolute; top: 4px; right: 8px; }
 .guide { grid-row: 2; } .stage { grid-row: 3; }
+a.ms-boton { text-decoration: none; }

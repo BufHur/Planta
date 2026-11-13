@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tu opinión · MORDISQUITO STUDIO</title>
+  <link rel="stylesheet" href="../design-system/fonts.css">
+  <link rel="stylesheet" href="../design-system/tokens.css">
+  <link rel="stylesheet" href="../design-system/components.css">
+  <link rel="stylesheet" href="opinion.css">
+</head>
+<body>
+  <header class="ms-cabecera">
+    <div class="ms-marca">
+      <div class="ms-marca-nombre">MORDISQUITO STUDIO <img class="ms-marca-mordisco" src="../design-system/icons/mordisquito-slashes-red.png" alt=""></div>
+      <div class="ms-marca-sub"><span>Tu opinión</span><small>por El Mordisquito Films</small></div>
+    </div>
+    <div class="ms-contexto"></div>
+    <div class="ms-acciones"><button class="ms-boton" type="button" onclick="window.close(); setTimeout(() => { location.href = 'index.html'; }, 300)">Cerrar</button></div>
+  </header>
+
+  <main class="opinion">
+    <p class="intro">Gracias por probarla. Son <b>2 minutos</b>: marca lo que te encaje y escribe solo si te apetece. Al final, un botón copia tus respuestas para que se las mandes a Juan por WhatsApp o por email.</p>
+
+    <form id="form">
+      <fieldset>
+        <legend>1. ¿Qué haces tú?</legend>
+        <div class="options" data-name="perfil">
+          <label><input type="radio" name="perfil" value="Estudiante de cine o audiovisual"> Estudio cine o audiovisual</label>
+          <label><input type="radio" name="perfil" value="Profesor/a"> Doy clase</label>
+          <label><input type="radio" name="perfil" value="Trabajo en audiovisual"> Trabajo en audiovisual</label>
+          <label><input type="radio" name="perfil" value="Aficionado/a"> Por afición</label>
+          <label><input type="radio" name="perfil" value="Nada de esto"> Nada de esto</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>2. ¿Qué has probado?</legend>
+        <div class="options">
+          <label><input type="checkbox" name="probado" value="El ejemplo «La cena»"> El ejemplo «La cena»</label>
+          <label><input type="checkbox" name="probado" value="Guion"> Guion</label>
+          <label><input type="checkbox" name="probado" value="Planta"> Planta</label>
+          <label><input type="checkbox" name="probado" value="Plan de rodaje"> Plan de rodaje</label>
+          <label><input type="checkbox" name="probado" value="Guardar y abrir un archivo"> Guardar y abrir un archivo</label>
+          <label><input type="checkbox" name="probado" value="Exportar un PDF"> Exportar un PDF</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>3. En general, ¿qué tal?</legend>
+        <div class="scale" data-name="nota">
+          <label><input type="radio" name="nota" value="1 · Mal"><span>1</span><small>Mal</small></label>
+          <label><input type="radio" name="nota" value="2"><span>2</span></label>
+          <label><input type="radio" name="nota" value="3 · Normal"><span>3</span><small>Normal</small></label>
+          <label><input type="radio" name="nota" value="4"><span>4</span></label>
+          <label><input type="radio" name="nota" value="5 · Muy bien"><span>5</span><small>Muy bien</small></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>4. ¿Has entendido qué hace cada parte sin que nadie te lo explique?</legend>
+        <div class="options inline">
+          <label><input type="radio" name="entendido" value="Sí"> Sí</label>
+          <label><input type="radio" name="entendido" value="Más o menos"> Más o menos</label>
+          <label><input type="radio" name="entendido" value="No"> No</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>5. ¿La usarías en un proyecto de verdad?</legend>
+        <div class="options inline">
+          <label><input type="radio" name="usaria" value="Sí"> Sí</label>
+          <label><input type="radio" name="usaria" value="Quizá"> Quizá</label>
+          <label><input type="radio" name="usaria" value="No"> No</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>6. Lo que más te ha gustado <small>(opcional)</small></legend>
+        <textarea name="gusta" rows="2" placeholder="Una frase basta"></textarea>
+      </fieldset>
+
+      <fieldset>
+        <legend>7. Lo que te ha confundido o ha fallado <small>(opcional)</small></legend>
+        <textarea name="falla" rows="3" placeholder="Qué hacías y qué pasó. Si algo se rompió, mejor una captura de pantalla."></textarea>
+      </fieldset>
+
+      <fieldset>
+        <legend>8. Lo que echas de menos <small>(opcional)</small></legend>
+        <textarea name="falta" rows="2" placeholder="Algo que esperabas encontrar"></textarea>
+      </fieldset>
+
+      <fieldset>
+        <legend>9. Tu nombre <small>(opcional)</small></legend>
+        <input type="text" name="nombre" autocomplete="name">
+      </fieldset>
+    </form>
+
+    <section class="send">
+      <div class="actions">
+        <button id="copy" class="ms-boton-principal" type="button">Copiar mis respuestas</button>
+        <button id="save" class="ms-boton" type="button">Guardar en un archivo</button>
+      </div>
+      <p id="message" class="ms-ayuda" role="status">Después, pégalas en un WhatsApp o un email para Juan.</p>
+      <textarea id="preview" class="preview" readonly rows="8" aria-label="Tus respuestas"></textarea>
+    </section>
+  </main>
+
+  <script type="module" src="opinion.js"></script>
+</body>
+</html>

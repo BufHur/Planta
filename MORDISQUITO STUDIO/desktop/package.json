@@ -1,0 +1,38 @@
+{
+  "name": "mordisquito-studio",
+  "productName": "MORDISQUITO STUDIO",
+  "version": "0.1.0",
+  "description": "Preproducción audiovisual: guion, planta de cámara y plan de rodaje en un mismo proyecto.",
+  "author": "El Mordisquito Films",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "prepare-app": "node prepare.mjs",
+    "start": "node prepare.mjs && electron .",
+    "dist": "node prepare.mjs && electron-builder --win portable && node -e \"require('fs').copyFileSync('LEEME.txt', 'release/LEEME - Cómo probar MORDISQUITO STUDIO.txt')\""
+  },
+  "devDependencies": {
+    "electron": "38.8.6",
+    "electron-builder": "26.0.20"
+  },
+  "build": {
+    "appId": "com.elmordisquito.studio",
+    "productName": "MORDISQUITO STUDIO",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "icon.png",
+      "app/**/*"
+    ],
+    "asar": true,
+    "win": {
+      "target": "portable",
+      "icon": "icon.png"
+    },
+    "portable": {
+      "artifactName": "MORDISQUITO STUDIO ${version}.exe"
+    }
+  }
+}

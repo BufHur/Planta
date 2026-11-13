@@ -142,7 +142,7 @@ function refreshStatus() {
   let text;
   if (name) text = `${name} · ${dirty ? "cambios sin guardar" : entry.savedAt ? `guardado ${hourOf(entry.savedAt)}` : "sin cambios"}`;
   else if (entry?.base) text = dirty ? "Cambios sin descargar" : `Descargado ${hourOf(entry.savedAt ?? Date.now())}`;
-  else text = "Solo en este navegador · sin archivo";
+  else text = "Solo en este equipo · sin guardar en archivo";
   $("status").textContent = text;
   $("status").classList.toggle("dirty", dirty && Boolean(entry?.base));
 }
@@ -170,7 +170,7 @@ async function importProject(text, handle = null) {
   // Si el contenido es el mismo, no hay nada que preguntar (el almacén pone la hora al guardar).
   const local = await store.getProject(project.id);
   if (local && contentSignature(local) !== contentSignature(project) && String(local.updatedAt) > String(project.updatedAt)
-    && !confirm(`En este navegador hay una versión de «${titleOf(local)}» más reciente que la del archivo (${dateOf(local)}). Si sigues, se sustituye por la del archivo. ¿Seguir?`)) {
+    && !confirm(`En este equipo hay una versión de «${titleOf(local)}» más reciente que la del archivo (${dateOf(local)}). Si sigues, se sustituye por la del archivo. ¿Seguir?`)) {
     // Se queda con la del navegador, y el archivo queda enlazado: su base es lo que hay en él.
     linkFile(local.id, link, project);
     return showProject(local.id);
@@ -344,7 +344,7 @@ $("stage").addEventListener("load", () => {
 });
 
 $("delete").onclick = async () => {
-  if (!confirm(`¿Borrar «${titleOf(current)}» de este navegador? No se puede deshacer. Si no lo has guardado en un archivo, guárdalo antes.`)) return;
+  if (!confirm(`¿Borrar «${titleOf(current)}» de este equipo? No se puede deshacer. Si no lo has guardado en un archivo, guárdalo antes.`)) return;
   await store.deleteProject(current.id);
   files.delete(current.id);
   forgetHandle(current.id);

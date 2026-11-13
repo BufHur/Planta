@@ -1,0 +1,37 @@
+MORDISQUITO STUDIO · versión de prueba
+=====================================
+
+Gracias por probarla. Es un programa para preparar un rodaje: el guion, la planta de
+cámara y el plan de rodaje, todo en un mismo proyecto. Te llevará unos 10 minutos.
+
+
+1. ABRIRLO
+----------
+Haz doble clic en «MORDISQUITO STUDIO 0.1.0.exe». No hace falta instalar nada.
+
+Windows puede enseñar un aviso azul («Windows protegió su PC»), porque el programa es
+nuevo y aún no está firmado. Pulsa «Más información» y después «Ejecutar de todas formas».
+
+Solo funciona en Windows de momento.
+
+
+2. PROBARLO (10 minutos)
+------------------------
+- Pulsa «Ver el ejemplo «La cena»». Arriba verás una guía de tres pasos.
+- GUION: lee la primera escena y cambia una frase.
+- PLANTA: es esa escena dibujada desde arriba. Mueve una cámara.
+- PLAN DE RODAJE: mira la jornada y la «Orden del día». Exporta un PDF.
+- Si te apetece, crea un «Nuevo proyecto» con una escena tuya.
+- Pulsa «Guardar»: se crea un archivo .mordi con todo el proyecto.
+
+No te preocupes por romper nada: es una prueba.
+
+
+3. DAR TU OPINIÓN (2 minutos)
+-----------------------------
+Pulsa «Dar mi opinión» (en la pantalla de inicio) u «Opinión» (dentro de un proyecto).
+Marca lo que te encaje, pulsa «Copiar mis respuestas» y pégalas en un WhatsApp o un
+email para Juan. Si algo ha fallado, una captura de pantalla ayuda mucho.
+
+¡Gracias!
+El Mordisquito Films

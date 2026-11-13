@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MORDISQUITO STUDIO</title>
+  <link rel="stylesheet" href="../design-system/fonts.css">
   <link rel="stylesheet" href="../design-system/tokens.css">
   <link rel="stylesheet" href="../design-system/components.css">
   <link rel="stylesheet" href="launcher.css">
@@ -18,6 +19,7 @@
       </div>
       <div class="ms-contexto"></div>
       <div class="ms-acciones">
+        <a class="ms-boton" href="opinion.html" target="_blank" title="Cuéntale a Juan qué te ha parecido (2 minutos)">Dar mi opinión</a>
         <button id="open-example" class="ms-boton" title="Un proyecto ya hecho, con guion, planta y plan de rodaje">Ver el ejemplo «La cena»</button>
         <button id="open-file" class="ms-boton">Abrir archivo</button>
         <button id="new-project" class="ms-boton-principal">Nuevo proyecto</button>
@@ -37,9 +39,10 @@
     <header class="bar">
       <button id="back" class="ms-boton" title="Volver a los proyectos">← Proyectos</button>
       <input id="title" class="bar-title" placeholder="Sin título" aria-label="Título de la obra">
-      <button id="delete" class="ms-boton bar-delete" title="Borrar este proyecto del navegador">Borrar</button>
+      <button id="delete" class="ms-boton bar-delete" title="Borrar este proyecto de este equipo">Borrar</button>
       <nav id="sections" class="ms-pestanas bar-sections" aria-label="Secciones"></nav>
       <span id="status" class="ms-estado-guardado"></span>
+      <a class="ms-boton bar-opinion" href="opinion.html" target="_blank" title="Cuéntale a Juan qué te ha parecido (2 minutos)">Opinión</a>
       <button id="save-as" class="ms-boton" title="Guardar una copia en otro archivo">Guardar como…</button>
       <button id="save-file" class="ms-boton-principal" title="Guardar en el archivo del proyecto">Guardar</button>
     </header>
