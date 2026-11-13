@@ -1,4 +1,4 @@
-import { sceneNumbering } from "../studioExport.js";
+import { needsInternalCode, sceneNumbering } from "../studioExport.js";
 import { downloadText } from "./download.js";
 
 // Exporta a Final Draft (.fdx), que también abren Celtx, WriterDuet, Fade In y Arc Studio.
@@ -12,19 +12,23 @@ const FDX_TYPES = {
   shot: "Shot",
 };
 
-export function blocksToFdx(blocks, title, author = "") {
-  const codes = sceneNumbering(blocks);
+// numbering: { mode, lock } — cómo se numera el guion (ver sceneNumbering); sin números, el encabezado va sin Number.
+export function blocksToFdx(blocks, title, author = "", numbering = {}) {
+  const codes = sceneNumbering(blocks, numbering);
   const items = blocks
     .filter((block) => String(block.text ?? "").trim())
     .map((block) => {
       const type = FDX_TYPES[block.type] ?? "Action";
-      const number = block.type === "scene-heading" && codes.has(block.id) ? ` Number="${escapeXml(codes.get(block.id).code)}"` : "";
+      const number = block.type === "scene-heading" && codes.get(block.id)?.label ? ` Number="${escapeXml(codes.get(block.id).label)}"` : "";
       // Lo propio de TRAMA (día de ficción, título de secuencia, «sigue») va en SceneProperties/Title.
       const parts = [];
       if (block.type === "scene-heading") {
         if (String(block.storyDay ?? "").trim()) parts.push(`día=${clean(block.storyDay)}`);
         if (String(block.sequenceTitle ?? "").trim()) parts.push(`secuencia=${clean(block.sequenceTitle)}`);
         if (block.joinPrevious) parts.push("sigue");
+        // El número interno (secuencia y letra), si lo que se enseña es otra cosa, para recuperarlo al importar.
+        const info = codes.get(block.id);
+        if (info && needsInternalCode(info)) parts.push(`codigo=${info.code}`);
       }
       const properties = parts.length ? `\n      <SceneProperties Title="${escapeXml(`TRAMA: ${parts.join("; ")}`)}"/>` : "";
       return { block, xml: `    <Paragraph Type="${type}"${number}>${properties}\n      <Text>${escapeXml(String(block.text).trim())}</Text>\n    </Paragraph>` };
@@ -77,8 +81,8 @@ export function blocksToFdx(blocks, title, author = "") {
   ].join("\n");
 }
 
-export function downloadFdx(blocks, title, author = "") {
-  downloadText(blocksToFdx(blocks, title, author), `${title || "guion"}.fdx`, "application/xml");
+export function downloadFdx(blocks, title, author = "", numbering = {}) {
+  downloadText(blocksToFdx(blocks, title, author, numbering), `${title || "guion"}.fdx`, "application/xml");
 }
 
 const clean = (value) => String(value ?? "").replace(/[;=]/g, " ").replace(/\s+/g, " ").trim();

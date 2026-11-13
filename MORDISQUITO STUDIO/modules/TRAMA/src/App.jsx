@@ -57,7 +57,7 @@ import { createProjectStore, projectIdFromUrl } from "../../../core/shared-data/
 import { EMBEDDED, saveScreenplayToStore } from "./embedded.js";
 import { nameKey } from "../../../core/shared-data/studioProject.js";
 import { detectCandidateNames, htmlToPlainText, renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
-import { adoptProjectScenes, bibleFromProject, characterIdsOf, emptySheet, screenplayExtrasFromProject } from "./studioExport.js";
+import { adoptProjectScenes, bibleFromProject, characterIdsOf, effectiveNumbering, emptySheet, screenplayExtrasFromProject } from "./studioExport.js";
 import CharacterSheets from "./CharacterSheets.jsx";
 import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
 import { MORE_TEXT, SCREENPLAY_PAGE, fragmentText, layoutScreenplay } from "./screenplayFormat.js";
@@ -136,6 +136,8 @@ function loadInitialDocument() {
     bible: {},
     knownCharacters: [],
     ignoredNames: [],
+    sceneNumbering: "none",
+    numberLock: null,
     language: "es",
     activeId: "b-1",
     blocks: STARTER_BLOCKS,
@@ -158,6 +160,8 @@ function signatureOf(blocks, title, author, bible, lists = {}) {
     bible ?? {},
     lists.knownCharacters ?? [],
     lists.ignoredNames ?? [],
+    lists.sceneNumbering ?? "",
+    lists.numberLock?.numbers ?? null,
   ]);
 }
 
@@ -298,12 +302,12 @@ function App() {
     savePending.current = false;
     const base = linkRef.current ? { project: linkRef.current.project, baseWork: linkRef.current.baseWork } : null;
     const blocks = getLiveBlocks();
-    const { author, bible, knownCharacters, ignoredNames } = docRef.current;
+    const { author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock } = docRef.current;
     const { characterIds, characterAliases } = renameExtras(base?.project, idOverridesRef.current);
     // El título de la obra es de la carcasa: TRAMA envía el que leyó, sin tocarlo.
     const title = base?.project?.work?.title || docRef.current.title;
     saving.current = saving.current
-      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [] }))
+      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [], sceneNumbering: numberingMode ?? "", numberLock: numberLock ?? null }))
       .then((saved) => {
         idOverridesRef.current = {};
         const next = { ...(linkRef.current ?? {}), project: saved, baseWork: saved.work, fileName: "", readOnly: false, savedAt: clock() };
@@ -352,7 +356,7 @@ function App() {
     savePending.current = true;
     const timer = window.setTimeout(() => saveNowRef.current?.(), 100);
     return () => window.clearTimeout(timer);
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, embedded.status]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, embedded.status]);
 
   useEffect(() => {
     const flush = () => {
@@ -399,7 +403,10 @@ function App() {
   const issues = useMemo(() => reviewFormat(doc.blocks), [doc.blocks]);
   const paginatedBlocks = useMemo(() => layoutScreenplay(doc.blocks), [doc.blocks]);
   const pageCount = paginatedBlocks.length;
-  const numbering = useMemo(() => sceneNumbering(doc.blocks), [doc.blocks]);
+  // Cómo se enseña la numeración (work.sceneNumbering; si no está elegido, el que infiere el contrato) y, con la numeración
+  // bloqueada, el número que cada escena tenía al bloquearla.
+  const numberingMode = useMemo(() => effectiveNumbering(doc.sceneNumbering, doc.blocks), [doc.sceneNumbering, doc.blocks]);
+  const numbering = useMemo(() => sceneNumbering(doc.blocks, { mode: numberingMode, lock: doc.numberLock }), [doc.blocks, numberingMode, doc.numberLock]);
   const measures = useMemo(() => sceneMeasures(doc.blocks), [doc.blocks]);
   const activeBlock = doc.blocks.find((block) => block.id === doc.activeId) || doc.blocks[0];
   const activeScene = [...scenes].reverse().find((scene) => {
@@ -419,7 +426,7 @@ function App() {
     });
     const payload = { ...doc, savedAt };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.language, doc.activeId]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.language, doc.activeId]);
 
   // La hoja se encoge para caber cuando la ventana es estrecha (nunca por debajo del 55 %).
   useLayoutEffect(() => {
@@ -998,13 +1005,13 @@ function App() {
     return doc.blocks.length <= 2 || window.confirm("Se cerrará el guion abierto. Si no lo has guardado, guárdalo antes. ¿Seguir?");
   }
 
-  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [] } = {}) {
+  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null } = {}) {
     idOverridesRef.current = {};
     storeRenames(null, {});
     const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
     historyRef.current = { undo: [], redo: [] };
-    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames });
-    setDoc({ title, author, bible, knownCharacters, ignoredNames, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
+    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock });
+    setDoc({ title, author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
   }
 
   // Editar un campo de una ficha (por nombre de personaje). No llena el historial de deshacer.
@@ -1063,8 +1070,9 @@ function App() {
   function exportAs(format) {
     setExportMenuOpen(false);
     const blocks = getLiveBlocks();
-    if (format === "fountain") downloadFountain(blocks, doc.title, doc.author);
-    else if (format === "fdx") downloadFdx(blocks, doc.title, doc.author);
+    const numberingOptions = { mode: numberingMode, lock: doc.numberLock };
+    if (format === "fountain") downloadFountain(blocks, doc.title, doc.author, numberingOptions);
+    else if (format === "fdx") downloadFdx(blocks, doc.title, doc.author, numberingOptions);
     else downloadTxt(blocks, doc.title, doc.author);
   }
 
@@ -1072,7 +1080,7 @@ function App() {
   function openExample() {
     if (!confirmReplace()) return;
     const example = createExampleScreenplay();
-    replaceDocument(example.title, example.blocks, example.author);
+    replaceDocument(example.title, example.blocks, example.author, {}, { sceneNumbering: "sequences" });
     fileHandleRef.current = null;
     setLink(null);
     setFileMessage("Ejemplo abierto: «La cena». Escribe encima o pulsa + para empezar el tuyo.");
@@ -1102,7 +1110,7 @@ function App() {
           // Con un proyecto abierto, el guion entra en él (sigue enlazado al archivo): las escenas con el
           // mismo encabezado conservan su id, y con él su planta y su plan.
           const adopted = adoptProjectScenes(blocks, open);
-          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [] });
+          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [], sceneNumbering: doc.sceneNumbering ?? "", numberLock: doc.numberLock ?? null });
           setFileMessage(
             `Guion importado dentro del proyecto «${doc.title}»: ${adopted.matched} escena${adopted.matched === 1 ? "" : "s"} conserva${adopted.matched === 1 ? "" : "n"} su planta y su plan` +
               (adopted.unmatched ? `; ${adopted.unmatched} del proyecto no tiene${adopted.unmatched === 1 ? "" : "n"} ya un encabezado igual.` : "."),
@@ -1139,6 +1147,8 @@ function App() {
         bible: doc.bible ?? {},
         knownCharacters: doc.knownCharacters ?? [],
         ignoredNames: doc.ignoredNames ?? [],
+        sceneNumbering: doc.sceneNumbering ?? "",
+        numberLock: doc.numberLock ?? null,
       });
       let handle = asCopy ? null : fileHandleRef.current;
       if (!handle && window.showSaveFilePicker) {
@@ -1200,6 +1210,24 @@ function App() {
     }
   }
 
+  // Cómo se numeran las escenas del proyecto. Solo cambia lo que se enseña: ids, secuencias y letras no se tocan.
+  function setSceneNumbering(mode) {
+    patchDocument((current) => ({ ...current, sceneNumbering: mode }));
+  }
+
+  // Bloqueada, cada escena conserva su número y una escena insertada toma la secuencia de la anterior con la letra
+  // siguiente. Al desbloquear, todo se renumera como al principio.
+  function toggleNumberLock() {
+    if (docRef.current.numberLock) {
+      if (!window.confirm("Al desbloquear la numeración, las escenas se renumerarán según su orden en el guion (y las que se insertaron con la numeración bloqueada pasarán a tener un número propio). ¿Desbloquear?")) return;
+      patchDocument((current) => ({ ...current, numberLock: null }));
+      return;
+    }
+    const numbers = {};
+    numbering.forEach((entry, id) => { numbers[id] = [entry.sequence, entry.letter]; });
+    patchDocument((current) => ({ ...current, numberLock: { numbers } }));
+  }
+
   function updateSceneMeta(sceneId, updates) {
     updateBlock(sceneId, updates);
   }
@@ -1217,6 +1245,8 @@ function App() {
       bible: {},
       knownCharacters: [],
       ignoredNames: [],
+      sceneNumbering: "none",
+      numberLock: null,
       language: doc.language,
       activeId: first.id,
       blocks: [first, createBlock("action", "")],
@@ -1462,6 +1492,8 @@ function App() {
                 author: doc.author,
                 production: link?.project?.work?.production,
                 language: doc.language,
+                sceneNumbering: numberingMode,
+                numberLock: doc.numberLock,
               })
             }
           >
@@ -1488,6 +1520,25 @@ function App() {
           />
           {!collapsedSections.scenes && (
             <>
+          <div className="numbering-box">
+            <label>
+              <span>Numeración</span>
+              <select value={numberingMode} onChange={(event) => setSceneNumbering(event.target.value)} aria-label="Numeración de las escenas">
+                <option value="none">Sin números</option>
+                <option value="scenes">Escenas (1, 2, 3…)</option>
+                <option value="sequences">Escenas y secuencias (1A, 1B…)</option>
+              </select>
+            </label>
+            <button
+              className={doc.numberLock ? "quiet-button numbering-lock locked" : "quiet-button numbering-lock"}
+              onClick={toggleNumberLock}
+              aria-pressed={Boolean(doc.numberLock)}
+              title={doc.numberLock ? "Las escenas conservan su número; una escena nueva toma la letra siguiente de la anterior." : "Fija los números actuales: al insertar una escena, las demás no cambian."}
+            >
+              {doc.numberLock ? "Numeración bloqueada" : "Bloquear numeración"}
+            </button>
+          </div>
+
           <label className="search-field">
             <Search size={15} />
             <input
@@ -1500,14 +1551,14 @@ function App() {
           <div className="scene-list">
             {filteredScenes.map((scene) => (
               <Fragment key={scene.id}>
-                {sequenceLabel(numbering.get(scene.id)) && (
-                  <div className="sequence-header">{sequenceLabel(numbering.get(scene.id))}</div>
+                {sequenceLabel(numbering.get(scene.id), numberingMode) && (
+                  <div className="sequence-header">{sequenceLabel(numbering.get(scene.id), numberingMode)}</div>
                 )}
                 <button
                   className={`scene-row ${scene.id === activeScene?.id ? "active" : ""}`}
                   onClick={() => focusScene(scene.id)}
                 >
-                  <span className="scene-number">{numbering.get(scene.id)?.code ?? scene.number}</span>
+                  <span className="scene-number">{numbering.get(scene.id)?.label ?? scene.number}</span>
                   <span>
                     <strong>{scene.title}</strong>
                     <small>
@@ -1603,8 +1654,8 @@ function App() {
                 const summary = firstAction(doc.blocks, scene.id);
                 return (
                   <li key={scene.id}>
-                    {sequenceLabel(numbering.get(scene.id)) && (
-                      <div className="sequence-header outline">{sequenceLabel(numbering.get(scene.id))}</div>
+                    {sequenceLabel(numbering.get(scene.id), numberingMode) && (
+                      <div className="sequence-header outline">{sequenceLabel(numbering.get(scene.id), numberingMode)}</div>
                     )}
                     <button
                       className="outline-row"
@@ -1613,7 +1664,7 @@ function App() {
                         focusScene(scene.id);
                       }}
                     >
-                      <span className="outline-code">{numbering.get(scene.id)?.code}</span>
+                      <span className="outline-code">{numbering.get(scene.id)?.label}</span>
                       <span className="outline-body">
                         <strong>{scene.title}</strong>
                         <span className={summary ? "outline-summary" : "outline-summary empty"}>{summary || "Sin acción todavía"}</span>
@@ -1688,7 +1739,7 @@ function App() {
                       block={block}
                       before={before}
                       fragment={{ from, to, more, contCue }}
-                      sceneCode={block.type === "scene-heading" ? numbering.get(block.id)?.code : null}
+                      sceneCode={block.type === "scene-heading" ? numbering.get(block.id)?.label : null}
                       label={block.dual && block.type === "character" ? `${labels[block.type]} ⇄ doble` : labels[block.type]}
                       active={block.id === doc.activeId}
                       suggestion={suggest?.blockId === block.id ? suggest : null}
@@ -1733,20 +1784,23 @@ function App() {
 
           <PanelHeader title={copy.metadata} number="04" compact />
           <div className="metadata-box">
-            <strong>{activeScene ? `ESC. ${numbering.get(activeScene.id)?.code} · ${activeScene.title}` : "Sin escena"}</strong>
+            <strong>{activeScene ? `${numbering.get(activeScene.id)?.label ? `ESC. ${numbering.get(activeScene.id).label} · ` : ""}${activeScene.title}` : "Sin escena"}</strong>
             {activeHeading && (
               <div className="scene-meta-fields">
+                {numberingMode === "sequences" && (
                 <label className="sequence-join" title="Agrupa esta escena con la anterior en una misma secuencia: 2A, 2B, 2C…">
                   <input
                     type="checkbox"
                     checked={!activeNumber?.startsSequence}
-                    disabled={activeSceneIndex <= 0}
+                    disabled={activeSceneIndex <= 0 || Boolean(doc.numberLock)}
                     onChange={(event) =>
                       updateSceneMeta(activeHeading.id, { joinPrevious: event.target.checked, sequence: "", letter: "" })
                     }
                   />
                   <span>Sigue la secuencia anterior</span>
                 </label>
+                )}
+                {numberingMode === "sequences" && (
                 <label className="wide">
                   <span>{activeNumber ? `Título de la secuencia ${activeNumber.sequence}` : "Título de la secuencia"}</span>
                   <input
@@ -1755,6 +1809,7 @@ function App() {
                     onChange={(event) => updateSceneMeta(activeNumber?.firstSceneId ?? activeHeading.id, { sequenceTitle: event.target.value })}
                   />
                 </label>
+                )}
                 <label>
                   <span>Día de ficción</span>
                   <input
@@ -1763,6 +1818,7 @@ function App() {
                     onChange={(event) => updateSceneMeta(activeHeading.id, { storyDay: event.target.value })}
                   />
                 </label>
+                {numberingMode === "sequences" && !doc.numberLock && (
                 <details className="wide manual-numbering">
                   <summary>Numeración a mano</summary>
                   <div className="manual-fields">
@@ -1786,6 +1842,7 @@ function App() {
                     </label>
                   </div>
                 </details>
+                )}
               </div>
             )}
             <dl>
@@ -1865,8 +1922,8 @@ function App() {
 }
 
 // Cabecera de secuencia en la lista de escenas: solo si agrupa varias escenas o tiene título.
-function sequenceLabel(info) {
-  if (!info?.startsSequence || (info.sequenceSize <= 1 && !info.sequenceTitle)) return "";
+function sequenceLabel(info, mode = "sequences") {
+  if (mode !== "sequences" || !info?.startsSequence || (info.sequenceSize <= 1 && !info.sequenceTitle)) return "";
   return info.sequenceTitle ? `SEC. ${info.sequence} · ${info.sequenceTitle}` : `SEC. ${info.sequence}`;
 }
 
@@ -2254,6 +2311,8 @@ function createDocSnapshot(doc) {
     bible: doc.bible ?? {},
     knownCharacters: doc.knownCharacters ?? [],
     ignoredNames: doc.ignoredNames ?? [],
+    sceneNumbering: doc.sceneNumbering ?? "",
+    numberLock: doc.numberLock ?? null,
     language: doc.language,
     activeId: doc.activeId,
     blocks: doc.blocks.map((block) => ({ ...block })),
@@ -2261,7 +2320,7 @@ function createDocSnapshot(doc) {
 }
 
 function hasMeaningfulDocumentChange(current, next) {
-  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames) return true;
+  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames || (current.sceneNumbering ?? "") !== (next.sceneNumbering ?? "") || current.numberLock !== next.numberLock) return true;
   if (current.blocks.length !== next.blocks.length) return true;
   return current.blocks.some((block, index) => {
     const nextBlock = next.blocks[index];

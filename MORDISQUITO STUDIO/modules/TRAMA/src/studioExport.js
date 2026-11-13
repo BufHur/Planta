@@ -1,7 +1,9 @@
 import {
+  SCENE_NUMBERING,
   createStudioProject,
   importModuleData,
   nameKey,
+  sceneLabel,
 } from "../../../core/shared-data/studioProject.js";
 import { SCREENPLAY_PAGE, layoutScreenplay } from "./screenplayFormat.js";
 import {
@@ -49,9 +51,9 @@ export function bibleFromProject(project) {
   return bible;
 }
 
-export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {}, knownCharacters = [], ignoredNames = [] } = {}) {
+export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {}, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null } = {}) {
   const scenes = deriveScenes(blocks, { knownCharacters });
-  const numbering = sceneNumbering(blocks);
+  const numbering = sceneNumbering(blocks, { lock: numberLock });
   const measures = sceneMeasures(blocks);
   const locations = new Map();
   const sequences = new Map();
@@ -90,7 +92,7 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
   });
   return {
     // writer: el guionista de la portada (work.writer). Vacío no borra el que ya tenga el proyecto.
-    work: { title, writer: String(author ?? "").trim() },
+    work: { title, writer: String(author ?? "").trim(), ...(SCENE_NUMBERING.includes(numberingMode) ? { sceneNumbering: numberingMode } : {}) },
     sequences: [...sequences.values()],
     characters: deriveCharacters(blocks, { knownCharacters }).map((character) => {
       const ref = nameKey(character.name);
@@ -122,6 +124,8 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
         // Nombres que la persona ha confirmado como personajes aunque nunca hablen, y los que ha descartado.
         ...(knownCharacters.length ? { knownCharacters } : {}),
         ...(ignoredNames.length ? { ignoredNames } : {}),
+        // Numeración bloqueada: el número (secuencia y letra) de cada escena en el momento de bloquearla.
+        ...(numberLock?.numbers && Object.keys(numberLock.numbers).length ? { numberLock: { numbers: numberLock.numbers } } : {}),
       },
     },
   };
@@ -131,7 +135,15 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
 export function screenplayExtrasFromProject(project) {
   const saved = project?.modules?.TRAMA?.screenplay ?? {};
   const list = (value) => (Array.isArray(value) ? value.map((item) => String(item)).filter(Boolean) : []);
-  return { knownCharacters: list(saved.knownCharacters), ignoredNames: list(saved.ignoredNames) };
+  const chosen = project?.work?.sceneNumbering;
+  const numbers = saved.numberLock?.numbers;
+  return {
+    knownCharacters: list(saved.knownCharacters),
+    ignoredNames: list(saved.ignoredNames),
+    // Cómo se numera (work.sceneNumbering; vacío = sin elegir) y los números bloqueados, si los hay.
+    sceneNumbering: SCENE_NUMBERING.includes(chosen) ? chosen : "",
+    numberLock: numbers && typeof numbers === "object" && Object.keys(numbers).length ? { numbers } : null,
+  };
 }
 
 // Proyecto común con el guion. Si se pasa un proyecto existente, el guion se reimporta en
@@ -180,26 +192,47 @@ export function nextLetter(letter) {
 // 3. Si no, abre la secuencia siguiente a la mayor vista hasta ahí, con la letra A. Es lo de antes:
 //    un guion sin marcar sigue numerado 1A, 2A, 3A…
 // Devuelve por escena { sequence, letter, explicit, code, startsSequence, sequenceTitle, sequenceSize, firstSceneId }.
-export function sceneNumbering(blocks) {
+//
+// opciones: { mode, lock }. `lock` = { numbers: { idDelEncabezado: [secuencia, letra] } } (numeración bloqueada):
+// las escenas que ya estaban conservan su número; una escena insertada después toma la secuencia de la anterior
+// con la primera letra libre (en «Escenas» se enseña 2A; en «Escenas y secuencias», 2B). Cada entrada lleva además
+// `label`: el número tal como se enseña en el guion según `mode` (sceneLabel del contrato; vacío si va sin números).
+export function sceneNumbering(blocks, { mode = "sequences", lock = null } = {}) {
   const result = new Map();
+  const locked = lock?.numbers ?? null;
+  const taken = new Set();
+  if (locked) {
+    blocks.forEach((block) => {
+      const pair = block.type === "scene-heading" ? locked[block.id] : null;
+      if (pair) taken.add(`${pair[0]}|${String(pair[1]).toUpperCase()}`);
+    });
+  }
   const headings = blocks.filter((block) => block.type === "scene-heading");
   let highest = 0;
   let previous = null;
   headings.forEach((block) => {
-    const typedSequence = String(block.sequence ?? "").trim();
-    const typedLetter = String(block.letter ?? "").trim().toUpperCase();
-    const joins = !typedSequence && Boolean(block.joinPrevious) && previous;
+    const pair = locked?.[block.id];
+    const inserted = Boolean(locked) && !pair && !String(block.sequence ?? "").trim();
+    const typedSequence = pair ? String(pair[0]) : String(block.sequence ?? "").trim();
+    const typedLetter = pair ? String(pair[1]).toUpperCase() : String(block.letter ?? "").trim().toUpperCase();
+    const joins = !typedSequence && (Boolean(block.joinPrevious) || inserted) && previous;
     const sequence = typedSequence || (joins ? previous.sequence : String(highest + 1));
     const numeric = Number.parseInt(sequence, 10);
     if (Number.isFinite(numeric)) highest = Math.max(highest, numeric);
     const sameAsPrevious = previous?.sequence === sequence;
-    const letter = typedLetter || (sameAsPrevious ? nextLetter(previous.letter) : "A");
+    let letter = typedLetter || (sameAsPrevious ? nextLetter(previous.letter) : "A");
+    if (inserted && sameAsPrevious) {
+      // Con la numeración bloqueada, la letra libre siguiente: no pisa a una escena que ya tenía la suya.
+      while (taken.has(`${sequence}|${letter}`)) letter = nextLetter(letter);
+      taken.add(`${sequence}|${letter}`);
+    }
     const entry = {
       sequence,
       letter,
       explicit: Boolean(typedSequence) || Boolean(joins),
       code: `${sequence}${letter}`,
       startsSequence: !sameAsPrevious,
+      inserted,
     };
     result.set(block.id, entry);
     previous = entry;
@@ -218,11 +251,38 @@ export function sceneNumbering(blocks) {
     }
   });
   result.forEach((entry) => {
+    entry.label = numberLabel(mode, entry);
     entry.sequenceSize = sizes.get(entry.sequence);
     entry.sequenceTitle = titles.get(entry.sequence) ?? "";
     entry.firstSceneId = firstOf.get(entry.sequence);
   });
   return result;
+}
+
+// El número de una escena tal como se enseña (sceneLabel del contrato), a partir de su secuencia y letra.
+// `where`: "script" (puede ir vacío si el guion va sin números) o "production" (siempre con número).
+export function numberLabel(mode, entry, where = "script") {
+  const project = {
+    work: { sceneNumbering: SCENE_NUMBERING.includes(mode) ? mode : "sequences" },
+    sequences: [{ id: "s", number: entry.sequence }],
+  };
+  return sceneLabel(project, { sequenceId: "s", letter: entry.letter }, where);
+}
+
+// ¿Hace falta guardar el número interno (secuencia y letra) junto al encabezado al exportar? Solo si el que se
+// enseña no lo devuelve al importar (p. ej. «1A» para la escena 1B interna, o sin números y con letra).
+export function needsInternalCode(entry) {
+  const shown = String(entry.label ?? "").match(/^(\d+)([A-Z]*)$/);
+  if (!shown) return entry.letter !== "A";
+  return shown[1] !== entry.sequence || (shown[2] || "A") !== entry.letter;
+}
+
+// El modo de numeración que vale para un documento: el elegido o, si no hay, el que infiere el contrato.
+export function effectiveNumbering(chosen, blocks) {
+  if (SCENE_NUMBERING.includes(chosen)) return chosen;
+  const info = sceneNumbering(blocks);
+  const grouped = [...info.values()].some((entry) => entry.letter !== "A" || entry.sequenceTitle);
+  return grouped ? "sequences" : "scenes";
 }
 
 // Extensión de cada escena en octavos de página (10 = 1 2/8) y páginas que ocupa («3-4»).

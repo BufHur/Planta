@@ -36,7 +36,7 @@ export function downloadPdf(blocks, title, options = {}) {
 
   addCoverPage(doc, title, options);
 
-  const codes = sceneNumbering(blocks);
+  const codes = sceneNumbering(blocks, { mode: options.sceneNumbering, lock: options.numberLock });
   layoutScreenplay(blocks).forEach((page, pageIndex) => {
     doc.addPage();
     doc.setFont("courier", "normal");
@@ -64,8 +64,8 @@ export function downloadPdf(blocks, title, options = {}) {
         const y = PAGE.top + line * SCREENPLAY_PAGE.lineMm;
         if (format.align === "right") doc.text(value, format.x + format.width, y, { align: "right" });
         else doc.text(value, format.x, y);
-        if (block.type === "scene-heading" && from === 0 && lineIndex === 0 && codes.has(block.id)) {
-          const code = codes.get(block.id).code;
+        if (block.type === "scene-heading" && from === 0 && lineIndex === 0 && codes.get(block.id)?.label) {
+          const code = codes.get(block.id).label;
           doc.text(code, SCENE_NUMBER_X.left, y);
           doc.text(code, SCENE_NUMBER_X.right, y);
         }

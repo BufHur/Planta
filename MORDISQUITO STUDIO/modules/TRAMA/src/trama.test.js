@@ -973,7 +973,7 @@ test("posibles personajes: casos reales (nombre con edad, SILENCIO, letrero, nom
   assert.ok(lucia && lucia.id);
   const barScene = first.scenes.find((scene) => scene.heading === "INT. BAR - NOCHE");
   assert.deepEqual(barScene.characterIds, [lucia.id]);
-  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"] });
+  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], sceneNumbering: "", numberLock: null });
   assert.equal(first.modules.TRAMA.screenplay.blocks.filter((b) => b.type === "character").length, 1);
   // Al volver a guardar o reabrir, el personaje conserva su id; y si empieza a hablar, no se duplica.
   const second = buildStudioProjectFromTrama(blocks, "Obra", first, "", { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], characterIds: { lucia: lucia.id } });
@@ -1039,4 +1039,58 @@ test("H6: no se sugieren números, lugares ya usados ni términos técnicos de g
     action("LUCÍA, 30, entra. Detrás, MARTA (28) la mira."),
   ]).map((c) => [c.name, c.age]);
   assert.deepEqual(found, [["LUCÍA", 30], ["MARTA", 28]]);
+});
+
+test("Numeración: sin números, escenas y secuencias; bloqueada, la escena insertada toma la letra siguiente", async () => {
+  const { effectiveNumbering, screenplayExtrasFromProject } = await import("./studioExport.js");
+  const { importScreenplay } = await import("./importers.js");
+  const { blocksToFountain } = await import("./exporters/fountainExporter.js");
+  const { blocksToFdx } = await import("./exporters/fdxExporter.js");
+  const head = (id, text) => ({ id, type: "scene-heading", text });
+  const base = [head("h1", "INT. A - DÍA"), head("h2", "INT. B - DÍA"), head("h3", "INT. C - DÍA")];
+  const labels = (blocks, options) => [...sceneNumbering(blocks, options).values()].map((entry) => entry.label);
+
+  // Cómo se enseña
+  assert.deepEqual(labels(base, { mode: "sequences" }), ["1A", "2A", "3A"]);
+  assert.deepEqual(labels(base, { mode: "scenes" }), ["1", "2", "3"]);
+  assert.deepEqual(labels(base, { mode: "none" }), ["", "", ""]);
+  assert.equal(effectiveNumbering("", base), "scenes");
+  assert.equal(effectiveNumbering("", [{ ...base[0], sequenceTitle: "El robo" }]), "sequences");
+  assert.equal(effectiveNumbering("none", base), "none");
+
+  // Sin bloquear, al insertar una escena en medio todo se renumera como hoy
+  const inserted = [base[0], head("nueva", "INT. N - DÍA"), base[1], base[2]];
+  assert.deepEqual(labels(inserted, { mode: "scenes" }), ["1", "2", "3", "4"]);
+
+  // Bloqueada: las demás conservan su número; la nueva toma la secuencia de la anterior con la letra siguiente
+  const lock = { numbers: Object.fromEntries([...sceneNumbering(base).entries()].map(([id, entry]) => [id, [entry.sequence, entry.letter]])) };
+  assert.deepEqual(labels(inserted, { mode: "scenes", lock }), ["1", "1A", "2", "3"]);
+  assert.deepEqual(labels(inserted, { mode: "sequences", lock }), ["1A", "1B", "2A", "3A"]);
+  // Dos inserciones seguidas no repiten letra, y una que cae junto a otra con letra no la pisa
+  const twice = [base[0], head("n1", "INT. N1 - DÍA"), head("n2", "INT. N2 - DÍA"), base[1], base[2]];
+  assert.deepEqual(labels(twice, { mode: "sequences", lock }), ["1A", "1B", "1C", "2A", "3A"]);
+  const afterB = [base[0], base[1], head("n3", "INT. N3 - DÍA"), base[2]];
+  assert.deepEqual(labels(afterB, { mode: "sequences", lock }), ["1A", "2A", "2B", "3A"]);
+  // El código interno (secuencia y letra) no cambia con el modo
+  assert.deepEqual([...sceneNumbering(inserted, { mode: "none", lock }).values()].map((e) => e.code), ["1A", "1B", "2A", "3A"]);
+
+  // Exportación al contrato: work.sceneNumbering y la numeración bloqueada se guardan y se recuperan
+  const project = buildStudioProjectFromTrama(inserted, "Obra", undefined, "", { sceneNumbering: "scenes", numberLock: lock });
+  assert.equal(project.work.sceneNumbering, "scenes");
+  const extras = screenplayExtrasFromProject(project);
+  assert.equal(extras.sceneNumbering, "scenes");
+  assert.deepEqual(extras.numberLock, lock);
+  const letters = project.scenes.slice().sort((a, b) => a.order - b.order).map((scene) => scene.letter);
+  assert.deepEqual(letters, ["A", "B", "A", "A"]);
+
+  // Fountain y .fdx: el número como se enseña; sin números, ninguno; y el número interno vuelve al importar
+  const fountain = blocksToFountain(inserted, "Obra", "", { mode: "scenes", lock });
+  assert.match(fountain, /INT\. N - DÍA[^\n]*codigo=1B[^\n]* #1A#/);
+  assert.match(fountain, /INT\. A - DÍA #1#/);
+  assert.doesNotMatch(blocksToFountain(inserted, "Obra", "", { mode: "none", lock }), /#\w+#/);
+  assert.doesNotMatch(blocksToFdx(inserted, "Obra", "", { mode: "none", lock }), /Number=/);
+  const back = importScreenplay("x.fountain", fountain).blocks.filter((b) => b.type === "scene-heading");
+  assert.deepEqual([...sceneNumbering(back).values()].map((e) => e.code), ["1A", "1B", "2A", "3A"]);
+  const backFdx = importScreenplay("x.fdx", blocksToFdx(inserted, "Obra", "", { mode: "scenes", lock })).blocks.filter((b) => b.type === "scene-heading");
+  assert.deepEqual([...sceneNumbering(backFdx).values()].map((e) => e.code), ["1A", "1B", "2A", "3A"]);
 });

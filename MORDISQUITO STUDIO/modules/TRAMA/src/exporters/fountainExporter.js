@@ -1,4 +1,4 @@
-import { sceneNumbering } from "../studioExport.js";
+import { needsInternalCode, sceneNumbering } from "../studioExport.js";
 import { downloadText } from "./download.js";
 
 // Exporta a Fountain (texto plano que abren Highland, Slugline, Beat, Fade In…).
@@ -15,8 +15,9 @@ function tramaNote(parts) {
 }
 const clean = (value) => String(value ?? "").replace(/[;=\[\]]/g, " ").replace(/\s+/g, " ").trim();
 
-export function blocksToFountain(blocks, title, author = "") {
-  const codes = sceneNumbering(blocks);
+// numbering: { mode, lock } — cómo se numera el guion (ver sceneNumbering); sin números, el encabezado va sin #número#.
+export function blocksToFountain(blocks, title, author = "", numbering = {}) {
+  const codes = sceneNumbering(blocks, numbering);
   const lines = [`Title: ${oneLine(title) || "Sin título"}`];
   if (oneLine(author)) {
     lines.push("Credit: Escrito por", `Author: ${oneLine(author)}`);
@@ -34,11 +35,14 @@ export function blocksToFountain(blocks, title, author = "") {
     switch (block.type) {
       case "scene-heading": {
         const heading = text.toUpperCase();
-        const code = codes.get(block.id)?.code;
+        const info = codes.get(block.id);
+        const code = info?.label;
         const parts = [];
         if (clean(block.storyDay)) parts.push(`día=${clean(block.storyDay)}`);
         if (clean(block.sequenceTitle)) parts.push(`secuencia=${clean(block.sequenceTitle)}`);
         if (block.joinPrevious) parts.push("sigue");
+        // El número interno (secuencia y letra), si lo que se enseña es otra cosa, para recuperarlo al importar.
+        if (info && needsInternalCode(info)) parts.push(`codigo=${info.code}`);
         out.push(`${SCENE_START.test(heading) ? "" : "."}${heading}${tramaNote(parts)}${code ? ` #${code}#` : ""}`);
         break;
       }
@@ -74,8 +78,8 @@ export function blocksToFountain(blocks, title, author = "") {
   return `${lines.join("\n")}${out.join("\n")}\n`;
 }
 
-export function downloadFountain(blocks, title, author = "") {
-  downloadText(blocksToFountain(blocks, title, author), `${title || "guion"}.fountain`, "text/plain");
+export function downloadFountain(blocks, title, author = "", numbering = {}) {
+  downloadText(blocksToFountain(blocks, title, author, numbering), `${title || "guion"}.fountain`, "text/plain");
 }
 
 function oneLine(value) {

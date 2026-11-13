@@ -38,6 +38,12 @@ function sceneFields(code, meta) {
     fields.sequence = match[1];
     fields.letter = match[2].toUpperCase();
   }
+  // El número interno que guardó TRAMA, cuando lo que se enseñaba era otro (p. ej. «2» o «2A» para la 2B).
+  const internal = typeof meta?.codigo === "string" ? meta.codigo.trim().match(/^(\d+)([A-Za-z]+)$/) : null;
+  if (internal) {
+    fields.sequence = internal[1];
+    fields.letter = internal[2].toUpperCase();
+  }
   if (meta?.dia) fields.storyDay = String(meta.dia);
   if (meta?.secuencia) fields.sequenceTitle = String(meta.secuencia);
   if (meta?.sigue) fields.joinPrevious = true;

@@ -228,7 +228,7 @@ export default function CharacterSheets({
             {appearsIn.map((scene) => (
               <li key={scene.id}>
                 <button onClick={() => onOpenScene(scene.id)} title="Ir a esta escena en el guion">
-                  <b>{numbering.get(scene.id)?.code}</b>
+                  <b>{numbering.get(scene.id)?.label}</b>
                   <span>{scene.title}</span>
                 </button>
               </li>

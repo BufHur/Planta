@@ -1219,3 +1219,11 @@ button {
 .ignored-names li button { min-height: 28px; padding: 0 8px; font-size: 11px; }
 .known-only { margin: 0; padding: 8px 10px; background: var(--papel-hondo); color: var(--piedra); font-size: 12px; }
 .known-only button { min-height: 26px; padding: 0 8px; font-size: 11px; margin-left: 6px; }
+
+/* Numeración de las escenas: selector y bloqueo */
+.numbering-box { display: grid; gap: 6px; margin-bottom: 8px; }
+.numbering-box label { display: grid; gap: 3px; }
+.numbering-box label span { color: var(--piedra); font-size: var(--texto-xs); font-weight: 600; letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; }
+.numbering-box select { width: 100%; min-height: 32px; }
+.numbering-lock { justify-self: start; min-height: 30px; font-size: 11.5px; }
+.numbering-lock.locked { border-color: var(--mordisco); color: var(--mordisco); }
