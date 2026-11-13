@@ -1094,3 +1094,38 @@ test("Numeración: sin números, escenas y secuencias; bloqueada, la escena inse
   const backFdx = importScreenplay("x.fdx", blocksToFdx(inserted, "Obra", "", { mode: "scenes", lock })).blocks.filter((b) => b.type === "scene-heading");
   assert.deepEqual([...sceneNumbering(backFdx).values()].map((e) => e.code), ["1A", "1B", "2A", "3A"]);
 });
+
+test("voiceOnlyRefs: quien en una escena solo habla en off (V.O., O.S.) no cuenta como presente", async () => {
+  const { deriveScenes } = await import("./screenplayRules.js");
+  const { createExampleScreenplay } = await import("./exampleScreenplay.js");
+  const b = (type, text, id) => ({ id: id ?? `${type}-${text}`, type, text });
+  const blocks = [
+    b("scene-heading", "INT. SALÓN - NOCHE", "s1"),
+    b("action", "Lucía come. Toni mira el móvil."),
+    b("character", "LUCÍA", "c1"), b("dialogue", "Hola.", "d1"),
+    b("character", "MADRE (V.O.)", "c2"), b("dialogue", "Hijo, ven.", "d2"),
+    b("character", "TONI (O.S.)", "c3"), b("dialogue", "Voy.", "d3"),
+    b("scene-heading", "EXT. CALLE - DÍA", "s2"),
+    b("character", "MADRE", "c4"), b("dialogue", "Aquí estoy.", "d4"),
+    b("character", "MADRE (V.O.)", "c5"), b("dialogue", "Y también oigo.", "d5"),
+    b("character", "TONI (V.O.)", "c6"), b("dialogue", "Soy yo.", "d6"),
+  ];
+  const [one, two] = deriveScenes(blocks);
+  // En la 1: MADRE solo en off; TONI, nombrado en la acción, está aunque su réplica sea O.S.
+  assert.deepEqual(one.voiceOnly, ["MADRE"]);
+  // En la 2: MADRE habla con y sin off (está); TONI solo en off y sin nombrarse
+  assert.deepEqual(two.voiceOnly, ["TONI"]);
+
+  const project = buildStudioProjectFromTrama(blocks, "Obra");
+  const idOf = (name) => project.characters.find((c) => c.name === name).id;
+  const scenes = project.scenes.slice().sort((x, y) => x.order - y.order);
+  assert.deepEqual(scenes[0].voiceOnlyIds, [idOf("MADRE")]);
+  assert.deepEqual(scenes[1].voiceOnlyIds, [idOf("TONI")]);
+
+  // Ejemplo común: MADRE (V.O.) en la 2A
+  const example = createExampleScreenplay();
+  const built = buildStudioProjectFromTrama(example.blocks, example.title);
+  const madre = built.characters.find((c) => c.name === "MADRE").id;
+  const second = built.scenes.slice().sort((x, y) => x.order - y.order)[1];
+  assert.ok(second.voiceOnlyIds.includes(madre));
+});

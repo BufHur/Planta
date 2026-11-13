@@ -84,6 +84,8 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
       intExt: parsed.setting || "",
       timeOfDay: parsed.time || "",
       characterRefs: scene.characters.map((name) => nameKey(name)),
+      // Quién solo suena fuera de plano en esta escena (V.O., O.S.): ORDEN no lo cita por defecto.
+      voiceOnlyRefs: (scene.voiceOnly ?? []).map((name) => nameKey(name)),
       summary: firstActionAfterScene(blocks, scene.id),
       storyDay: String(heading?.storyDay ?? "").trim(),
       pageEighths: measure.pageEighths,

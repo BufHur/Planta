@@ -206,6 +206,8 @@ export function parseSceneHeading(text) {
   };
 }
 
+const VOICE_OFF = /\((?:V\.O\.|O\.S\.|OFF)\)/i;
+
 // `extras.knownCharacters`: nombres que la persona ha confirmado como personajes aunque nunca hablen.
 export function deriveScenes(blocks, extras = {}) {
   let currentScene = null;
@@ -223,6 +225,7 @@ export function deriveScenes(blocks, extras = {}) {
         time: parsed.time,
         valid: parsed.valid,
         characters: new Set(),
+        cues: new Map(),
         actionText: "",
         blockCount: 1,
       };
@@ -233,7 +236,12 @@ export function deriveScenes(blocks, extras = {}) {
     if (!currentScene) return;
     currentScene.blockCount += 1;
     if (block.type === "character" && normalizeCharacterName(block.text)) {
-      currentScene.characters.add(normalizeCharacterName(block.text));
+      const name = normalizeCharacterName(block.text);
+      currentScene.characters.add(name);
+      // Cada réplica es «en off» (V.O., O.S.) o normal: quien solo habla en off no está en la escena (voiceOnly).
+      const cue = currentScene.cues.get(name) ?? { off: 0, normal: 0 };
+      cue[VOICE_OFF.test(String(block.text)) ? "off" : "normal"] += 1;
+      currentScene.cues.set(name, cue);
     }
     if (block.type === "action") currentScene.actionText += `\n${block.text}`;
   });
@@ -241,10 +249,13 @@ export function deriveScenes(blocks, extras = {}) {
   // Un personaje que sale en la acción sin hablar también está en la escena (M11, X14): se reconoce por
   // su nombre o su nombre de pila entre los personajes del guion, sin importar las tildes.
   const matchers = characterMatchers(blocks, extras);
-  return scenes.map(({ actionText, ...scene }) => {
+  return scenes.map(({ actionText, cues, ...scene }) => {
     const present = new Set(scene.characters);
-    charactersInText(actionText, matchers).forEach((name) => present.add(name));
-    return { ...scene, characters: Array.from(present) };
+    const named = charactersInText(actionText, matchers);
+    named.forEach((name) => present.add(name));
+    // Los que en ESTA escena solo hablan en off (V.O., O.S.): ni una réplica normal ni nombrados en la acción.
+    const voiceOnly = [...cues].filter(([name, cue]) => cue.off > 0 && cue.normal === 0 && !named.has(name)).map(([name]) => name);
+    return { ...scene, characters: Array.from(present), voiceOnly };
   });
 }
 
