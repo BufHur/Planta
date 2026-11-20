@@ -1171,7 +1171,7 @@ function trajectoryGeometry(object, frames) {
   return { d, end, from, stops: points.map((frame) => frame.values) };
 }
 
-function TrajectoryLayer({ objects, timeline }) {
+function TrajectoryLayer({ objects, timeline, onSelectOwner }) {
   return <g className="trajectory-layer" pointerEvents="none">{objects.map((object) => {
     if (!["person", "camera"].includes(object.type) || object.showTrajectory === false) return null;
     const geometry = trajectoryGeometry(object, timeline?.tracks?.[object.id]);
@@ -1186,6 +1186,8 @@ function TrajectoryLayer({ objects, timeline }) {
     return (
       <g key={`trajectory-${object.id}`} className={`trajectory trajectory-${object.type}`} style={{ "--trajectory-color": color }}>
         <path className="trajectory-line" d={geometry.d} strokeDasharray={dash} />
+        {/* Zona de clic más ancha: pinchar la línea selecciona al elemento al que pertenece. */}
+        {onSelectOwner && <path className="trajectory-hit" d={geometry.d} onPointerDown={(event) => { event.stopPropagation(); onSelectOwner(object.id); }}><title>{`Recorrido de ${object.name}: clic para seleccionarlo`}</title></path>}
         <path className="trajectory-arrow" d={`M ${left.x} ${left.y} L ${tip.x} ${tip.y} L ${right.x} ${right.y} Z`} />
         {geometry.stops.length > 1 && geometry.stops.map((stop, index) => (
           <g key={index} className="trajectory-stop" transform={`translate(${stop.x} ${stop.y})`}>
@@ -2886,7 +2888,7 @@ export default function EditorCanvas({
               const target = objects.find((object) => object.id === camera.trackingTargetId && object.type !== "wall" && object.visible !== false);
               return target ? <CameraTrackingLine key={`tracking-${camera.id}`} camera={camera} target={target} selected={camera.id === selectedId} /> : null;
             })}
-            {!animationMode && <TrajectoryLayer objects={objects} timeline={timeline} />}
+            {!animationMode && <TrajectoryLayer objects={objects} timeline={timeline} onSelectOwner={(id) => onSelectionChange([id])} />}
             {!animationMode && <PositionGhosts objects={objects} selectedId={selectedId} onPositionDown={startPositionInteraction} onPositionDoubleClick={togglePositionCorner} />}
             {renderObjects.map((object) => object.type === "wall" ? (
               <WallGraphic

@@ -1182,6 +1182,7 @@ button { border: 0; cursor: pointer; }
 
 /* Trayectorias, número de plano y símbolo de altura/angulación (convención de plantas). */
 .trajectory-line { fill: none; stroke: var(--trajectory-color, var(--tinta)); stroke-width: 1.8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.trajectory-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; vector-effect: non-scaling-stroke; }
 .trajectory-person .trajectory-line { stroke-width: 1.6; }
 .trajectory-arrow { fill: var(--trajectory-color, var(--tinta)); stroke: none; }
 .trajectory-stop circle { fill: var(--papel-claro); stroke: var(--trajectory-color, var(--tinta)); stroke-width: 1.4; vector-effect: non-scaling-stroke; }

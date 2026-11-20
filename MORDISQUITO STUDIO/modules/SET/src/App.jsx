@@ -1842,6 +1842,7 @@ function Inspector({ object, objects = [], sceneObjects = objects, actionAxes = 
                 <>
                   <ToggleField label="Mostrar trayectoria" checked={object.showTrajectory !== false} onChange={(showTrajectory) => onUpdate({ showTrajectory })} />
                   <p className="property-hint">Las trayectorias existentes se conservan. Los nuevos recorridos se crearán desde un trazado vectorial de Dibujo.</p>
+                  <button type="button" className="save-copy" title="Borra la línea de recorrido de este elemento" onClick={() => onUpdate({ movementMode: "fixed", showTrajectory: false, positionPath: null })}>Quitar trayectoria</button>
                 </>
               )}
             </section>
