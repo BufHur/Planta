@@ -34,3 +34,11 @@ const size = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((sum, 
   return sum + (entry.isDirectory() ? size(file) : fs.statSync(file).size);
 }, 0);
 console.log(`Aplicación preparada en ${OUT} (${Math.round(size(OUT) / 1024)} KB)`);
+
+// Página de entrada: la misma carpeta sirve también como web (cualquier alojamiento de archivos
+// estáticos); quien abra la raíz va a la aplicación única.
+fs.writeFileSync(path.join(OUT, "index.html"), `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>MORDISQUITO STUDIO</title>
+<meta http-equiv="refresh" content="0; url=launcher/index.html"></head>
+<body><a href="launcher/index.html">Abrir MORDISQUITO STUDIO</a></body></html>
+`);
