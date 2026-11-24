@@ -198,3 +198,56 @@ export const patchShot = (continuity, sceneId, ref, patch) => patchScene(continu
   ...scene,
   shots: { ...scene.shots, [ref]: { ...(scene.shots[ref] ?? { notes: "", photos: [] }), ...patch } },
 }));
+
+// ---- Avisos (sugerir, nunca bloquear) -----------------------------------------------------
+
+const same = (a, b) => text(a).toLocaleLowerCase("es-ES") === text(b).toLocaleLowerCase("es-ES");
+
+// Avisos de la escena. Cada uno tiene una clave estable (`key`) para poder darlo por bueno
+// («cambio intencionado»); `accepted` dice si ya lo está.
+// - wardrobe: mismo personaje, mismo día de ficción, la escena anterior donde sale en la historia
+//   y vestuario distinto → «¿Seguro? En la 1A llevaba camisa azul».
+// - missing: un personaje del guion de la escena sin ficha de continuidad (aviso suave).
+export function continuityWarnings(studio, continuity, sceneId) {
+  const scene = studio.scenes.find((item) => item.id === sceneId);
+  if (!scene) return [];
+  const data = sceneData(continuity, sceneId);
+  const order = storyOrder(studio);
+  const index = order.findIndex((item) => item.id === sceneId);
+  const day = text(scene.storyDay);
+  const warnings = [];
+  (scene.characterIds ?? []).forEach((characterId) => {
+    const character = studio.characters.find((item) => item.id === characterId);
+    if (!character || character.status === "missing") return;
+    const ficha = data.characters[characterId];
+    if (!hasContent(ficha)) {
+      warnings.push({ key: `missing:${characterId}`, kind: "missing", characterId, message: `${character.name} no tiene ficha de continuidad en esta escena.` });
+      return;
+    }
+    if (!day || !text(ficha.wardrobe)) return;
+    // Escena anterior en la historia donde sale el personaje y tiene vestuario anotado.
+    const previous = order.slice(0, Math.max(index, 0)).reverse()
+      .find((other) => other.characterIds.includes(characterId) && text(characterData(continuity, other.id, characterId).wardrobe));
+    if (!previous || text(previous.storyDay) !== day) return;
+    const before = characterData(continuity, previous.id, characterId).wardrobe;
+    if (same(before, ficha.wardrobe)) return;
+    warnings.push({
+      key: `wardrobe:${previous.id}:${characterId}`,
+      kind: "wardrobe",
+      characterId,
+      sceneId: previous.id,
+      message: `¿Seguro? En la ${sceneName(studio, previous).replace(/^ESC\. /, "")} ${character.name} llevaba ${text(before)}.`,
+    });
+  });
+  return warnings.map((warning) => ({ ...warning, accepted: data.accepted.includes(warning.key) }));
+}
+
+export const acceptWarning = (continuity, sceneId, key) => patchScene(continuity, sceneId, (scene) => ({
+  ...scene,
+  accepted: scene.accepted.includes(key) ? scene.accepted : [...scene.accepted, key],
+}));
+
+export const unacceptWarning = (continuity, sceneId, key) => patchScene(continuity, sceneId, (scene) => ({
+  ...scene,
+  accepted: scene.accepted.filter((item) => item !== key),
+}));

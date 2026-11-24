@@ -121,3 +121,30 @@ test("cada plano (cámara) guarda su nota de raccord y sus fotos por su ref", as
   // Otro plano no se mezcla.
   assert.equal(shotData(continuity, a1.id, shotRefOf("pln_1", "cam_2")).notes, "");
 });
+
+test("avisos: vestuario distinto el mismo día, ficha que falta y «cambio intencionado»", async () => {
+  const { continuityWarnings, acceptWarning, unacceptWarning } = await import("./continuity.js");
+  const { studio, toni, lucia, a1, a2, a3 } = story();
+  // Toni lleva camisa azul en la 1A y en la 2A (mismo día): sin aviso.
+  let continuity = patchCharacter(emptyContinuity(), a1.id, toni.id, { wardrobe: "Camisa azul" });
+  continuity = patchCharacter(continuity, a2.id, toni.id, { wardrobe: "camisa AZUL" });
+  assert.deepEqual(continuityWarnings(studio, continuity, a2.id).filter((warning) => warning.kind === "wardrobe"), []);
+  // Cambia la camisa en la 2A: aviso con la escena anterior y la prenda.
+  continuity = patchCharacter(continuity, a2.id, toni.id, { wardrobe: "Camisa roja" });
+  const [warning] = continuityWarnings(studio, continuity, a2.id).filter((item) => item.kind === "wardrobe");
+  assert.equal(warning.message, "¿Seguro? En la 1 Toni llevaba Camisa azul.");
+  assert.equal(warning.accepted, false);
+  // «Cambio intencionado» lo da por bueno; se puede volver a avisar.
+  continuity = acceptWarning(continuity, a2.id, warning.key);
+  assert.equal(continuityWarnings(studio, continuity, a2.id).find((item) => item.key === warning.key).accepted, true);
+  assert.equal(acceptWarning(continuity, a2.id, warning.key).scenes[a2.id].accepted.length, 1); // darlo por bueno dos veces no lo duplica
+  continuity = unacceptWarning(continuity, a2.id, warning.key);
+  assert.equal(continuityWarnings(studio, continuity, a2.id).find((item) => item.key === warning.key).accepted, false);
+  // Otro día de ficción: no hay aviso aunque cambie (Lucía en 3A, día 2, no compara con la 2A, día 1).
+  let other = patchCharacter(emptyContinuity(), a2.id, lucia.id, { wardrobe: "Vestido rojo" });
+  other = patchCharacter(other, a3.id, lucia.id, { wardrobe: "Pijama" });
+  assert.deepEqual(continuityWarnings(studio, other, a3.id).filter((item) => item.kind === "wardrobe"), []);
+  // Un personaje del guion sin ficha: aviso suave.
+  const missing = continuityWarnings(studio, emptyContinuity(), a2.id).filter((item) => item.kind === "missing").map((item) => item.characterId).sort();
+  assert.deepEqual(missing, [toni.id, lucia.id].sort());
+});

@@ -1,7 +1,7 @@
 import React, { useRef } from "react";
 import { ImagePlus, X } from "lucide-react";
 import {
-  patchShot, shotData, shotRefOf, addAsset, addManualProp, addPlanProps, characterData, copyCharacter, missingPlanProps, patchProp, propIsOnPlan, removeProp, copySources, ordenSuggestions, overBudget, patchCharacter, patchScene,
+  acceptWarning, continuityWarnings, unacceptWarning, patchShot, shotData, shotRefOf, addAsset, addManualProp, addPlanProps, characterData, copyCharacter, missingPlanProps, patchProp, propIsOnPlan, removeProp, copySources, ordenSuggestions, overBudget, patchCharacter, patchScene,
   pruneAssets, sceneData, sceneName, continuityBytes,
 } from "./continuity";
 import { reducePhoto } from "./continuityPhoto";
@@ -54,6 +54,10 @@ export default function ContinuityPanel({ studio, continuity, sceneId, planId, o
     return next;
   });
   const shotRows = shotListRows(objects, []);
+  const warnings = continuityWarnings(studio, continuity, sceneId);
+  const open = warnings.filter((warning) => !warning.accepted);
+  const accepted = warnings.filter((warning) => warning.accepted);
+  const warningsOf = (characterId) => open.filter((warning) => warning.characterId === characterId);
   const when = [scene.intExt, scene.timeOfDay].filter(Boolean).join(" ");
 
   return (
@@ -63,6 +67,27 @@ export default function ContinuityPanel({ studio, continuity, sceneId, planId, o
         <span>{scene.storyDay ? `Día ${scene.storyDay}` : "Sin día de ficción"}{when ? ` · ${when}` : ""}</span>
         {!scene.storyDay && <small className="property-hint">El día de ficción lo pone TRAMA en el guion; sin él, SET no sabe qué escenas son seguidas.</small>}
       </header>
+      {(open.length > 0 || accepted.length > 0) && (
+        <section className="continuity-warnings" aria-label="Avisos de continuidad">
+          {open.map((warning) => (
+            <div key={warning.key} className={`continuity-warning is-${warning.kind}`}>
+              <span>{warning.message}</span>
+              <button type="button" onClick={() => update((current) => acceptWarning(current, sceneId, warning.key))}>{warning.kind === "missing" ? "No hace falta" : "Cambio intencionado"}</button>
+            </div>
+          ))}
+          {accepted.length > 0 && (
+            <details>
+              <summary>{accepted.length} {accepted.length === 1 ? "aviso dado por bueno" : "avisos dados por buenos"}</summary>
+              {accepted.map((warning) => (
+                <div key={warning.key} className="continuity-warning is-accepted">
+                  <span>{warning.message}</span>
+                  <button type="button" onClick={() => update((current) => unacceptWarning(current, sceneId, warning.key))}>Volver a avisar</button>
+                </div>
+              ))}
+            </details>
+          )}
+        </section>
+      )}
       <label className="field full">
         <span>Notas de la escena</span>
         <div><textarea rows={2} value={data.notes} placeholder="Lo que hay que tener en cuenta en toda la escena" onChange={(event) => update((current) => patchScene(current, sceneId, { notes: event.target.value }))} /></div>
@@ -77,7 +102,7 @@ export default function ContinuityPanel({ studio, continuity, sceneId, planId, o
         const source = ficha.sameAs ? studio.scenes.find((item) => item.id === ficha.sameAs) : null;
         return (
           <section key={character.id} className="continuity-card">
-            <h4>{character.name}</h4>
+            <h4>{character.name}{warningsOf(character.id).length > 0 && <span className="continuity-flag" title="Hay un aviso para este personaje">●</span>}</h4>
             {sources.length > 0 && (
               <label className="field full">
                 <span>Igual que en…</span>

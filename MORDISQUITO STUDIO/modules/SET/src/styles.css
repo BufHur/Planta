@@ -1319,3 +1319,10 @@ button { border: 0; cursor: pointer; }
 .continuity-prop-states label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--piedra); }
 .continuity-prop-states input { width: 100%; }
 .continuity-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.continuity-warnings { display: flex; flex-direction: column; gap: 6px; }
+.continuity-warning { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; border-left: 3px solid var(--mordisco, #b3261e); background: rgba(179, 38, 30, .07); padding: 6px 8px; border-radius: 3px; font-size: 12px; }
+.continuity-warning.is-missing { border-left-color: var(--piedra, #888); background: rgba(0, 0, 0, .04); }
+.continuity-warning.is-accepted { border-left-color: var(--piedra, #888); background: transparent; opacity: .8; }
+.continuity-warning button { flex: none; font-size: 11px; border: 1px solid var(--piedra, #888); background: transparent; border-radius: 10px; padding: 2px 8px; cursor: pointer; }
+.continuity-warnings details summary { font-size: 11px; color: var(--piedra); cursor: pointer; }
+.continuity-flag { color: var(--mordisco, #b3261e); margin-left: 6px; font-size: 10px; }
