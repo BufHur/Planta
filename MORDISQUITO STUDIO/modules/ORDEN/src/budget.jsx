@@ -1,5 +1,6 @@
 import React from "react";
 import { CHAPTERS, FUNDING_KINDS, FUNDING_STATUS, UNITS, addFunding, addLine, budgetOf, budgetTotals, euro, fundingBalance, lineEstimate, lineTotal, removeFunding, setLineFree, updateBudgetSettings, updateFunding } from "./budget.js";
+import { IcaaView } from "./icaaView.jsx";
 import { budgetLines, dismissLine, dismissedLines, editLine, restoreAuto, restoreDismissed } from "./budgetAuto.js";
 
 // Presupuesto: partidas sencillas, cada una con sus líneas (concepto, cantidad, unidad, precio).
@@ -11,10 +12,17 @@ export function BudgetView({ project, plan, onChange }) {
   const dismissed = dismissedLines(plan);
   return (
     <div className="sheet presupuesto-vista">
-      <Summary plan={plan} lines={lines} onChange={onChange} />
-      {CHAPTERS.map((chapter) => (
-        <ChapterSection key={chapter.id} chapter={chapter} lines={lines.filter((line) => line.chapter === chapter.id)} plan={plan} onChange={onChange} />
-      ))}
+      <label className="interruptor-icaa" title="Reordena las mismas líneas en las cuentas del modelo oficial del ICAA, sin duplicar datos">
+        <input type="checkbox" checked={budgetOf(plan).icaaView} onChange={(event) => onChange(updateBudgetSettings(plan, { icaaView: event.target.checked }))} /> Ver como modelo ICAA
+      </label>
+      {budgetOf(plan).icaaView ? <IcaaView project={project} plan={plan} onChange={onChange} /> : (
+        <>
+          <Summary plan={plan} lines={lines} onChange={onChange} />
+          {CHAPTERS.map((chapter) => (
+            <ChapterSection key={chapter.id} chapter={chapter} lines={lines.filter((line) => line.chapter === chapter.id)} plan={plan} onChange={onChange} />
+          ))}
+        </>
+      )}
       <Funding plan={plan} total={budgetTotals(budgetOf(plan), lines).total} onChange={onChange} />
       <p className="hint">
         Las líneas «auto» salen del plan (equipo y reparto citados, jornadas, localizaciones, desglose y planos de SET); pon el precio y el resto se calcula.

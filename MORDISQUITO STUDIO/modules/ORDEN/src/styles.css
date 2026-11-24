@@ -329,3 +329,10 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .presupuesto-vista summary h2 { display: inline-block; margin: 0 0 8px; }
 .presupuesto-vista summary h2::before { content: "▸ "; }
 .presupuesto-vista details[open] > summary h2::before { content: "▾ "; }
+.presupuesto-vista .interruptor-icaa { font-weight: 600; }
+.presupuesto-vista table.icaa td.cuenta { white-space: nowrap; color: var(--piedra); width: 64px; }
+.presupuesto-vista table.icaa tr.cuenta-vacia td { color: var(--piedra); }
+.presupuesto-vista table.icaa tr.detalle td { color: var(--piedra); font-size: 0.92em; }
+.presupuesto-vista table.icaa select { max-width: 220px; }
+.presupuesto-vista tr.aviso-fila td { background: #f6e6d4; }
+.presupuesto-vista details.portada { margin-top: 8px; }

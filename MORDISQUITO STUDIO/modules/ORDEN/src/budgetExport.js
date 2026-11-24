@@ -5,6 +5,7 @@ import { jsPDF } from "jspdf";
 import { drawFrame } from "./pdfFrame.js";
 import { budgetOf, budgetTotals, euro, fundingBalance, lineEstimate, lineTotal } from "./budget.js";
 import { budgetLines } from "./budgetAuto.js";
+import { exportIcaaCsv, exportIcaaPdf } from "./icaaExport.js";
 
 const INK = [17, 17, 17];
 const MUTED = [111, 111, 111];
@@ -52,6 +53,7 @@ export function budgetCsv(project, plan) {
 }
 
 export function exportBudgetCsv(project, plan) {
+  if (budgetOf(plan).icaaView) return exportIcaaCsv(project, plan);
   const title = project.work.title || "Sin título";
   const blob = new Blob([budgetCsv(project, plan)], { type: "text/csv;charset=utf-8" });
   const link = document.createElement("a");
@@ -62,6 +64,7 @@ export function exportBudgetCsv(project, plan) {
 }
 
 export function exportBudgetPdf(project, plan) {
+  if (budgetOf(plan).icaaView) return exportIcaaPdf(project, plan);
   const { budget, lines, totals, balance } = budgetSheet(project, plan);
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const width = doc.internal.pageSize.getWidth();

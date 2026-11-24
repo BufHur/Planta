@@ -118,4 +118,13 @@ precio que escribe la persona. Si cambia su concepto, cantidad o unidad pasan a 
 recalculan («Volver a automática»). Cualquier línea puede marcarse «cedido»: cuenta 0 € y guarda
 su valor estimado. Financiación plegada (fuentes con estado previsto, pedido o conseguido y
 balance). «Exportar PDF» y «Hoja de cálculo» (CSV con `;` y coma decimal, para Excel). Va en
-`modules.ORDEN.budget`. Pendiente: el «modelo ICAA» (necesita el modelo oficial vigente).
+`modules.ORDEN.budget`.
+
+**Ver como modelo ICAA**: el interruptor reordena las mismas líneas en las cuentas del modelo oficial
+del ICAA (presupuesto/coste 2025, `src/icaaModel.js`, copia de `docs/icaa/`). Cada línea guarda en
+`icaa` una cuenta o un subcapítulo (se sugiere sola y se cambia con un selector; con un subcapítulo
+se numera seguida, 02.02.01, 02.02.02…). Imprevistos e IVA quedan fuera del total del modelo; lo
+cedido cuenta 0 €; remuneración bruta en los capítulos 01 a 03 (IRPF y Seguridad Social, a mano).
+Incluye portada, resumen complementario con avisos (productor ejecutivo 5 %, generales 7 %,
+publicidad 40 %, intereses 20 %) y exporta en PDF y hoja de cálculo. Es una ayuda para rellenar el
+modelo oficial, no lo sustituye.

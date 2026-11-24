@@ -25,7 +25,7 @@ export const FUNDING_KINDS = ["Fondos propios", "Micromecenazgo", "Subvención o
 export const FUNDING_STATUS = ["previsto", "pedido", "conseguido"];
 
 export function emptyBudget() {
-  return { currency: "EUR", vat: false, vatRate: 21, contingency: 10, lines: [], funding: [] };
+  return { currency: "EUR", vat: false, vatRate: 21, contingency: 10, lines: [], funding: [], icaaView: false, icaaInfo: emptyIcaaInfo() };
 }
 
 const number = (value, fallback = 0) => {
@@ -45,6 +45,8 @@ export function normalizeBudget(input) {
     ...budget,
     currency: "EUR",
     vat: Boolean(budget.vat),
+    icaaView: Boolean(budget.icaaView),
+    icaaInfo: { ...emptyIcaaInfo(), ...(budget.icaaInfo ?? {}) },
     vatRate: number(budget.vatRate, base.vatRate),
     contingency: number(budget.contingency, base.contingency),
     lines: (budget.lines ?? []).map((line) => ({ ...createLine(), ...line })),
@@ -130,3 +132,6 @@ export function fundingBalance(budget, total) {
   const expected = round(secured + asked + planned);
   return { secured, asked, planned, expected, missingSecured: round(total - secured), missingExpected: round(total - expected) };
 }
+
+// Portada del modelo ICAA: lo que no está ya en la obra (work) ni en el equipo (people).
+export const emptyIcaaInfo = () => ({ format: "", color: "", companies: "", countries: "" });
