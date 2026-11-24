@@ -17,6 +17,7 @@ import {
   normalizeStudioProject,
   sceneLabel,
 } from "../../../core/shared-data/studioProject.js";
+import { emptyContinuity, normalizeContinuity } from "./continuity.js";
 
 const ARCHITECTURE = ["wall", "door", "window"];
 
@@ -86,6 +87,7 @@ export function createWorkspace({ objects = [], timeline, actionAxes = [], layer
     activePlanId: plan.id,
     plans: [plan],
     sets: [{ locationId: located.location.id, objects: objects.filter((object) => objectScope(object) === "set") }],
+    continuity: emptyContinuity(),
   };
 }
 
@@ -105,7 +107,7 @@ export function workspaceForStudio(input, saved = null) {
     studio = created.studio;
     plans.push(emptyPlan(created.scene.id));
   }
-  return { studio, activePlanId: saved?.activePlanId ?? plans[0].id, plans, sets: saved?.sets ?? [] };
+  return { studio, activePlanId: saved?.activePlanId ?? plans[0].id, plans, sets: saved?.sets ?? [], continuity: normalizeContinuity(saved?.continuity) };
 }
 
 export function normalizeWorkspace(input) {
@@ -118,6 +120,7 @@ export function normalizeWorkspace(input) {
     activePlanId: plans.some((plan) => plan.id === input.activePlanId) ? input.activePlanId : plans[0].id,
     plans,
     sets: (input.sets ?? []).filter((set) => set?.locationId).map((set) => ({ locationId: set.locationId, objects: Array.isArray(set.objects) ? set.objects : [] })),
+    continuity: normalizeContinuity(input.continuity),
   };
 }
 

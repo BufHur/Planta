@@ -1,0 +1,152 @@
+// Continuidad (raccord) dentro de SET: docs/RACCORD-EN-SET.md.
+//
+// Todo vive en modules.SET.continuity (SET es la única que lo escribe) y se enlaza por id,
+// nunca por nombre. Este módulo no toca la interfaz: son funciones puras para que se puedan
+// probar. SET sugiere y avisa; la persona decide.
+//
+//   continuity = {
+//     scenes: { [sceneId]: { notes, characters: { [characterId]: ficha }, props: [...], shots: { [shotRef]: {...} }, accepted: [clave] } },
+//     assets: { [assetId]: "data:image/jpeg;base64,…" },
+//   }
+import { createId, sceneLabel } from "../../../core/shared-data/studioProject.js";
+
+export const MAX_PROJECT_BYTES = 20 * 1024 * 1024;
+
+export const emptyContinuity = () => ({ scenes: {}, assets: {} });
+
+const text = (value) => String(value ?? "").trim();
+const list = (value) => (Array.isArray(value) ? value : []);
+
+export const emptyCharacter = () => ({ wardrobe: "", hair: "", makeup: "", props: "", state: "", photos: [], sameAs: null });
+export const emptySceneData = () => ({ notes: "", characters: {}, props: [], shots: {}, accepted: [] });
+
+function normalizeCharacter(input) {
+  const base = emptyCharacter();
+  return {
+    wardrobe: String(input?.wardrobe ?? base.wardrobe),
+    hair: String(input?.hair ?? base.hair),
+    makeup: String(input?.makeup ?? base.makeup),
+    props: String(input?.props ?? base.props),
+    state: String(input?.state ?? base.state),
+    photos: list(input?.photos).filter((id) => typeof id === "string"),
+    sameAs: typeof input?.sameAs === "string" && input.sameAs ? input.sameAs : null,
+  };
+}
+
+function normalizeScene(input) {
+  return {
+    notes: String(input?.notes ?? ""),
+    characters: Object.fromEntries(Object.entries(input?.characters ?? {}).map(([id, ficha]) => [id, normalizeCharacter(ficha)])),
+    props: list(input?.props).map((prop) => ({
+      id: typeof prop?.id === "string" && prop.id ? prop.id : createId("prp"),
+      objectId: typeof prop?.objectId === "string" && prop.objectId ? prop.objectId : null,
+      name: String(prop?.name ?? ""),
+      start: String(prop?.start ?? ""),
+      end: String(prop?.end ?? ""),
+    })),
+    shots: Object.fromEntries(Object.entries(input?.shots ?? {}).map(([ref, shot]) => [ref, { notes: String(shot?.notes ?? ""), photos: list(shot?.photos).filter((id) => typeof id === "string") }])),
+    accepted: list(input?.accepted).filter((key) => typeof key === "string"),
+  };
+}
+
+export function normalizeContinuity(input) {
+  if (!input || typeof input !== "object") return emptyContinuity();
+  return {
+    scenes: Object.fromEntries(Object.entries(input.scenes ?? {}).map(([id, data]) => [id, normalizeScene(data)])),
+    assets: Object.fromEntries(Object.entries(input.assets ?? {}).filter(([, value]) => typeof value === "string")),
+  };
+}
+
+export const sceneData = (continuity, sceneId) => continuity?.scenes?.[sceneId] ?? emptySceneData();
+export const characterData = (continuity, sceneId, characterId) => sceneData(continuity, sceneId).characters[characterId] ?? emptyCharacter();
+
+export function patchScene(continuity, sceneId, patch) {
+  const current = sceneData(continuity, sceneId);
+  const next = typeof patch === "function" ? patch(current) : { ...current, ...patch };
+  return { ...continuity, scenes: { ...continuity.scenes, [sceneId]: next } };
+}
+
+export function patchCharacter(continuity, sceneId, characterId, patch) {
+  return patchScene(continuity, sceneId, (scene) => ({
+    ...scene,
+    characters: { ...scene.characters, [characterId]: { ...(scene.characters[characterId] ?? emptyCharacter()), ...patch } },
+  }));
+}
+
+export const hasContent = (ficha) => Boolean(ficha && (text(ficha.wardrobe) || text(ficha.hair) || text(ficha.makeup) || text(ficha.props) || text(ficha.state) || ficha.photos?.length));
+
+// Orden de la historia: secuencia, escena y letra (como el guion).
+function storyKey(studio, scene) {
+  const sequence = studio.sequences.find((item) => item.id === scene.sequenceId);
+  return [sequence?.order ?? 0, Number.parseFloat(sequence?.number) || 0, scene.order ?? 0, text(scene.letter)];
+}
+export function storyOrder(studio) {
+  const compare = (a, b) => {
+    const left = storyKey(studio, a);
+    const right = storyKey(studio, b);
+    for (let i = 0; i < left.length; i += 1) {
+      if (left[i] < right[i]) return -1;
+      if (left[i] > right[i]) return 1;
+    }
+    return 0;
+  };
+  return studio.scenes.filter((scene) => scene.status !== "missing").slice().sort(compare);
+}
+
+export const sceneName = (studio, scene) => {
+  const label = sceneLabel(studio, scene, "production");
+  return label ? `ESC. ${label}` : "Escena sin numerar";
+};
+
+// Otras escenas del mismo día de ficción en las que sale el personaje: de ahí se puede copiar
+// («Igual que en…»). Sin día de ficción no se ofrece nada: no hay forma de saber que son seguidas.
+export function copySources(studio, continuity, sceneId, characterId) {
+  const scene = studio.scenes.find((item) => item.id === sceneId);
+  const day = text(scene?.storyDay);
+  if (!day) return [];
+  return storyOrder(studio).filter((other) => other.id !== sceneId
+    && text(other.storyDay) === day
+    && other.characterIds.includes(characterId)
+    && hasContent(characterData(continuity, other.id, characterId)));
+}
+
+// «Igual que en…»: copia la ficha (las fotos se comparten por id) y deja anotado de dónde viene.
+export function copyCharacter(continuity, toSceneId, characterId, fromSceneId) {
+  const source = characterData(continuity, fromSceneId, characterId);
+  return patchCharacter(continuity, toSceneId, characterId, { ...source, photos: [...source.photos], sameAs: fromSceneId });
+}
+
+// Vestuario, peluquería y maquillaje que el desglose de ORDEN ya tiene para el personaje en la
+// escena. Solo lectura: se ofrece como sugerencia.
+export function ordenSuggestions(studio, sceneId, characterId) {
+  const elements = studio.modules?.ORDEN?.scenes?.[sceneId]?.elements;
+  const forCharacter = (categories) => list(elements)
+    .filter((element) => categories.includes(element?.category) && element.characterId === characterId && text(element.name))
+    .map((element) => text(element.name));
+  return { wardrobe: forCharacter(["wardrobe"]), makeup: forCharacter(["makeup", "hair"]) };
+}
+
+// ---- Fotos -------------------------------------------------------------------------------
+
+export function addAsset(continuity, dataUrl) {
+  const id = createId("img");
+  return { continuity: { ...continuity, assets: { ...continuity.assets, [id]: dataUrl } }, id };
+}
+
+function usedAssets(continuity) {
+  const used = new Set();
+  Object.values(continuity.scenes).forEach((scene) => {
+    Object.values(scene.characters).forEach((ficha) => ficha.photos.forEach((id) => used.add(id)));
+    Object.values(scene.shots).forEach((shot) => shot.photos.forEach((id) => used.add(id)));
+  });
+  return used;
+}
+
+// Quita las fotos que ya no usa nadie (al borrar una foto o una ficha).
+export function pruneAssets(continuity) {
+  const used = usedAssets(continuity);
+  return { ...continuity, assets: Object.fromEntries(Object.entries(continuity.assets).filter(([id]) => used.has(id))) };
+}
+
+export const continuityBytes = (continuity) => Object.values(continuity?.assets ?? {}).reduce((sum, value) => sum + value.length, 0);
+export const overBudget = (continuity) => continuityBytes(continuity) > MAX_PROJECT_BYTES;

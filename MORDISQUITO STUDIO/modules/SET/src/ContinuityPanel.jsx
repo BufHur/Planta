@@ -1,0 +1,117 @@
+import React, { useRef } from "react";
+import { ImagePlus, X } from "lucide-react";
+import {
+  addAsset, characterData, copyCharacter, copySources, ordenSuggestions, overBudget, patchCharacter, patchScene,
+  pruneAssets, sceneData, sceneName, continuityBytes,
+} from "./continuity";
+import { reducePhoto } from "./continuityPhoto";
+
+// Pestaña «Continuidad» (raccord) de la escena abierta: docs/RACCORD-EN-SET.md. Sencillo por
+// defecto: una ficha por personaje con lo que cambia entre planos. SET sugiere; la persona decide.
+const FIELDS = [
+  ["wardrobe", "Vestuario", "Camisa azul, vaquero"],
+  ["hair", "Peinado", "Pelo recogido"],
+  ["makeup", "Maquillaje", "Herida en la ceja izquierda"],
+  ["props", "En las manos", "Vaso medio lleno"],
+  ["state", "Estado", "Mojado, cansado…"],
+];
+
+export function PhotoStrip({ ids, assets, onAdd, onRemove, label = "Añadir foto" }) {
+  const input = useRef(null);
+  return (
+    <div className="continuity-photos">
+      {ids.map((id) => assets[id] && (
+        <span key={id} className="continuity-photo">
+          <img src={assets[id]} alt="Foto de referencia" />
+          <button type="button" aria-label="Quitar foto" onClick={() => onRemove(id)}><X size={11} /></button>
+        </span>
+      ))}
+      <button type="button" className="continuity-add-photo" onClick={() => input.current?.click()}><ImagePlus size={14} /> {label}</button>
+      <input ref={input} className="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple onChange={async (event) => {
+        const files = [...(event.target.files ?? [])];
+        event.target.value = "";
+        for (const file of files) {
+          try { onAdd(await reducePhoto(file)); } catch { /* una foto que no se puede leer se ignora */ }
+        }
+      }} />
+    </div>
+  );
+}
+
+export default function ContinuityPanel({ studio, continuity, sceneId, onChange, onNotice }) {
+  const scene = studio.scenes.find((item) => item.id === sceneId);
+  if (!scene) return <div className="continuity-panel"><p className="property-hint">Esta escena aún no está en el proyecto.</p></div>;
+  const data = sceneData(continuity, sceneId);
+  const characters = (scene.characterIds ?? [])
+    .map((id) => studio.characters.find((character) => character.id === id))
+    .filter((character) => character && character.status !== "missing");
+  const update = (updater) => onChange((current) => pruneAssets(updater(current)));
+  const addPhoto = (target, dataUrl) => onChange((current) => {
+    const { continuity: withAsset, id } = addAsset(current, dataUrl);
+    const next = target(withAsset, id);
+    if (overBudget(next)) onNotice?.("El proyecto pasa de 20 MB por las fotos de continuidad: quita alguna o redúcelas.");
+    return next;
+  });
+  const when = [scene.intExt, scene.timeOfDay].filter(Boolean).join(" ");
+
+  return (
+    <div className="continuity-panel">
+      <header className="continuity-head">
+        <strong>{sceneName(studio, scene)}</strong>
+        <span>{scene.storyDay ? `Día ${scene.storyDay}` : "Sin día de ficción"}{when ? ` · ${when}` : ""}</span>
+        {!scene.storyDay && <small className="property-hint">El día de ficción lo pone TRAMA en el guion; sin él, SET no sabe qué escenas son seguidas.</small>}
+      </header>
+      <label className="field full">
+        <span>Notas de la escena</span>
+        <div><textarea rows={2} value={data.notes} placeholder="Lo que hay que tener en cuenta en toda la escena" onChange={(event) => update((current) => patchScene(current, sceneId, { notes: event.target.value }))} /></div>
+      </label>
+
+      <h3 className="continuity-title">Personajes</h3>
+      {!characters.length && <p className="property-hint">Esta escena no tiene personajes en el guion.</p>}
+      {characters.map((character) => {
+        const ficha = characterData(continuity, sceneId, character.id);
+        const sources = copySources(studio, continuity, sceneId, character.id);
+        const suggestions = ordenSuggestions(studio, sceneId, character.id);
+        const source = ficha.sameAs ? studio.scenes.find((item) => item.id === ficha.sameAs) : null;
+        return (
+          <section key={character.id} className="continuity-card">
+            <h4>{character.name}</h4>
+            {sources.length > 0 && (
+              <label className="field full">
+                <span>Igual que en…</span>
+                <div>
+                  <select value="" onChange={(event) => { if (event.target.value) update((current) => copyCharacter(current, sceneId, character.id, event.target.value)); }}>
+                    <option value="">Copiar de otra escena del mismo día</option>
+                    {sources.map((other) => <option key={other.id} value={other.id}>{sceneName(studio, other)}</option>)}
+                  </select>
+                </div>
+              </label>
+            )}
+            {source && <small className="property-hint">Copiado de {sceneName(studio, source)}; puedes cambiarlo.</small>}
+            {FIELDS.map(([key, label, placeholder]) => (
+              <label key={key} className="field full">
+                <span>{label}</span>
+                <div>
+                  <input value={ficha[key]} placeholder={placeholder} onChange={(event) => update((current) => patchCharacter(current, sceneId, character.id, { [key]: event.target.value, sameAs: ficha.sameAs }))} />
+                </div>
+                {key === "wardrobe" && suggestions.wardrobe.length > 0 && !ficha.wardrobe && (
+                  <div className="continuity-suggest">En el desglose: {suggestions.wardrobe.map((name) => <button key={name} type="button" onClick={() => update((current) => patchCharacter(current, sceneId, character.id, { wardrobe: name }))}>{name}</button>)}</div>
+                )}
+                {key === "makeup" && suggestions.makeup.length > 0 && !ficha.makeup && (
+                  <div className="continuity-suggest">En el desglose: {suggestions.makeup.map((name) => <button key={name} type="button" onClick={() => update((current) => patchCharacter(current, sceneId, character.id, { makeup: name }))}>{name}</button>)}</div>
+                )}
+              </label>
+            ))}
+            <PhotoStrip
+              ids={ficha.photos}
+              assets={continuity.assets}
+              onAdd={(dataUrl) => addPhoto((withAsset, id) => patchCharacter(withAsset, sceneId, character.id, { photos: [...characterData(withAsset, sceneId, character.id).photos, id] }), dataUrl)}
+              onRemove={(id) => update((current) => patchCharacter(current, sceneId, character.id, { photos: characterData(current, sceneId, character.id).photos.filter((photo) => photo !== id) }))}
+            />
+          </section>
+        );
+      })}
+      {continuityBytes(continuity) > 0 && <small className="property-hint">Fotos de continuidad: {(continuityBytes(continuity) / 1048576).toFixed(1)} MB de 20 MB.</small>}
+    </div>
+  );
+}

@@ -237,3 +237,24 @@ test("al guardar, una figura con el nombre anterior de un personaje renombrado e
   const scene = saved.scenes.find((item) => item.id === example.workspace.plans[0].sceneId);
   assert.ok(scene.characterIds.includes(lucia.id));
 });
+
+test("la continuidad viaja en modules.SET, vuelve igual y ORDEN o TRAMA no la pierden al guardar", () => {
+  const example = createExampleProject();
+  const sceneId = example.workspace.plans[0].sceneId;
+  const personId = "per_x";
+  const withContinuity = { ...example, workspace: { ...example.workspace, continuity: { scenes: { [sceneId]: { notes: "Cena", characters: { [personId]: { wardrobe: "Camisa azul", state: "cansado", photos: ["img_1"] } } } }, assets: { img_1: "data:image/jpeg;base64,AAAA" } } } };
+  const text = newProjectText(withContinuity);
+  const saved = readProjectFile(text).project;
+  assert.equal(saved.modules.SET.continuity.scenes[sceneId].characters[personId].wardrobe, "Camisa azul");
+  const reopened = openProjectText(text).project;
+  assert.equal(reopened.workspace.continuity.scenes[sceneId].characters[personId].state, "cansado");
+  assert.equal(reopened.workspace.continuity.assets.img_1, "data:image/jpeg;base64,AAAA");
+  // Otra app guarda lo suyo encima: la continuidad sigue en modules.SET.
+  const orden = { ...saved, modules: { ...saved.modules, ORDEN: { days: [] } } };
+  const again = readProjectFile(writeProjectFile(orden, { app: "ORDEN" })).project;
+  assert.equal(again.modules.SET.continuity.scenes[sceneId].notes, "Cena");
+  // Y SET guarda encima sin perder lo de ORDEN.
+  const merged = readProjectFile(saveOverProjectText(writeProjectFile(orden, { app: "ORDEN" }), reopened, null)).project;
+  assert.deepEqual(merged.modules.ORDEN, { days: [] });
+  assert.equal(merged.modules.SET.continuity.scenes[sceneId].characters[personId].wardrobe, "Camisa azul");
+});

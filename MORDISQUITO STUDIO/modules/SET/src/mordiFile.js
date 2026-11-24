@@ -144,10 +144,10 @@ export function linkCharacters(studio, workspace) {
 // referencia, y los que ya no están quedan como desaparecidos.
 export function studioFromProject(project, disk = null) {
   const workspace = commitWorkspace(project.workspace, project);
-  const { activePlanId, plans, sets } = workspace;
+  const { activePlanId, plans, sets, continuity } = workspace;
   const base = { ...workspace.studio, shots: disk?.shots ?? workspace.studio.shots, characters: disk?.characters ?? workspace.studio.characters };
   const studio = linkCharacters(importModuleData(base, MODULE, { shots: shotsOf(workspace) }).project, workspace);
-  return { ...studio, modules: { ...studio.modules, [MODULE]: { version: PROJECT_VERSION, scene: project.scene, activePlanId, plans, sets } } };
+  return { ...studio, modules: { ...studio.modules, [MODULE]: { version: PROJECT_VERSION, scene: project.scene, activePlanId, plans, sets, continuity } } };
 }
 
 // Archivo nuevo.
