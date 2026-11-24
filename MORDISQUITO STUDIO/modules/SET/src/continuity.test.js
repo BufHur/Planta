@@ -104,3 +104,20 @@ test("el atrezo de la planta se trae a la lista, enlazado por id y sin duplicars
   continuity = removeProp(continuity, a1.id, vela.id);
   assert.equal(continuity.scenes[a1.id].props.length, 2);
 });
+
+test("cada plano (cámara) guarda su nota de raccord y sus fotos por su ref", async () => {
+  const { shotRefOf, shotData, patchShot } = await import("./continuity.js");
+  const { a1 } = story();
+  const ref = shotRefOf("pln_1", "cam_1");
+  assert.equal(ref, "pln_1:cam_1");
+  assert.deepEqual(shotData(emptyContinuity(), a1.id, ref), { notes: "", photos: [] });
+  let { continuity, id } = addAsset(emptyContinuity(), "data:image/jpeg;base64,BBBB");
+  continuity = patchShot(continuity, a1.id, ref, { notes: "Levanta el vaso con la derecha; mira a cámara" });
+  continuity = patchShot(continuity, a1.id, ref, { photos: [id] });
+  assert.equal(shotData(continuity, a1.id, ref).notes, "Levanta el vaso con la derecha; mira a cámara");
+  assert.deepEqual(shotData(continuity, a1.id, ref).photos, [id]);
+  // La foto del plano cuenta como usada: no se limpia.
+  assert.equal(Object.keys(pruneAssets(continuity).assets).length, 1);
+  // Otro plano no se mezcla.
+  assert.equal(shotData(continuity, a1.id, shotRefOf("pln_1", "cam_2")).notes, "");
+});

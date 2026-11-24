@@ -1,10 +1,11 @@
 import React, { useRef } from "react";
 import { ImagePlus, X } from "lucide-react";
 import {
-  addAsset, addManualProp, addPlanProps, characterData, copyCharacter, missingPlanProps, patchProp, propIsOnPlan, removeProp, copySources, ordenSuggestions, overBudget, patchCharacter, patchScene,
+  patchShot, shotData, shotRefOf, addAsset, addManualProp, addPlanProps, characterData, copyCharacter, missingPlanProps, patchProp, propIsOnPlan, removeProp, copySources, ordenSuggestions, overBudget, patchCharacter, patchScene,
   pruneAssets, sceneData, sceneName, continuityBytes,
 } from "./continuity";
 import { reducePhoto } from "./continuityPhoto";
+import { shotListRows } from "./equipment";
 
 // Pestaña «Continuidad» (raccord) de la escena abierta: docs/RACCORD-EN-SET.md. Sencillo por
 // defecto: una ficha por personaje con lo que cambia entre planos. SET sugiere; la persona decide.
@@ -38,7 +39,7 @@ export function PhotoStrip({ ids, assets, onAdd, onRemove, label = "Añadir foto
   );
 }
 
-export default function ContinuityPanel({ studio, continuity, sceneId, objects = [], onChange, onNotice }) {
+export default function ContinuityPanel({ studio, continuity, sceneId, planId, objects = [], onChange, onNotice }) {
   const scene = studio.scenes.find((item) => item.id === sceneId);
   if (!scene) return <div className="continuity-panel"><p className="property-hint">Esta escena aún no está en el proyecto.</p></div>;
   const data = sceneData(continuity, sceneId);
@@ -52,6 +53,7 @@ export default function ContinuityPanel({ studio, continuity, sceneId, objects =
     if (overBudget(next)) onNotice?.("El proyecto pasa de 20 MB por las fotos de continuidad: quita alguna o redúcelas.");
     return next;
   });
+  const shotRows = shotListRows(objects, []);
   const when = [scene.intExt, scene.timeOfDay].filter(Boolean).join(" ");
 
   return (
@@ -132,6 +134,27 @@ export default function ContinuityPanel({ studio, continuity, sceneId, objects =
         )}
         <button type="button" className="save-copy" onClick={() => update((current) => addManualProp(current, sceneId))}>Añadir objeto a mano</button>
       </div>
+      <h3 className="continuity-title">Por plano</h3>
+      {shotRows.length === 0 && <p className="property-hint">Los planos son las cámaras de la planta: añade una cámara y aparecerá aquí.</p>}
+      {shotRows.map((row) => {
+        const ref = shotRefOf(planId, row.id);
+        const shot = shotData(continuity, sceneId, ref);
+        return (
+          <section key={row.id} className="continuity-card">
+            <h4>{row.number ? `Plano ${row.number}` : row.name}{row.number && row.name ? ` · ${row.name}` : ""}{row.size ? ` · ${row.size}` : ""}</h4>
+            <label className="field full">
+              <span>Nota de raccord</span>
+              <div><textarea rows={2} value={shot.notes} placeholder="Qué hace cada personaje al cortar, hacia dónde mira, qué se oye" onChange={(event) => update((current) => patchShot(current, sceneId, ref, { notes: event.target.value }))} /></div>
+            </label>
+            <PhotoStrip
+              ids={shot.photos}
+              assets={continuity.assets}
+              onAdd={(dataUrl) => addPhoto((withAsset, id) => patchShot(withAsset, sceneId, ref, { photos: [...shotData(withAsset, sceneId, ref).photos, id] }), dataUrl)}
+              onRemove={(id) => update((current) => patchShot(current, sceneId, ref, { photos: shotData(current, sceneId, ref).photos.filter((photo) => photo !== id) }))}
+            />
+          </section>
+        );
+      })}
       {continuityBytes(continuity) > 0 && <small className="property-hint">Fotos de continuidad: {(continuityBytes(continuity) / 1048576).toFixed(1)} MB de 20 MB.</small>}
     </div>
   );

@@ -187,3 +187,14 @@ export const removeProp = (continuity, sceneId, propId) => patchScene(continuity
 
 // Un objeto que ya no está en la planta sigue en la lista (la persona decide si lo quita).
 export const propIsOnPlan = (prop, objects) => !prop.objectId || list(objects).some((object) => object.id === prop.objectId);
+
+// ---- Por plano ----------------------------------------------------------------------------
+
+// shotRef = el ref con el que SET publica el plano en shots del contrato: «planId:cameraId».
+export const shotRefOf = (planId, cameraId) => `${planId}:${cameraId}`;
+export const shotData = (continuity, sceneId, ref) => sceneData(continuity, sceneId).shots[ref] ?? { notes: "", photos: [] };
+
+export const patchShot = (continuity, sceneId, ref, patch) => patchScene(continuity, sceneId, (scene) => ({
+  ...scene,
+  shots: { ...scene.shots, [ref]: { ...(scene.shots[ref] ?? { notes: "", photos: [] }), ...patch } },
+}));
