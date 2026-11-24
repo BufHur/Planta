@@ -116,8 +116,9 @@ versiones del presupuesto.
 
 ## Cómo saber que está bien
 
-- En el ejemplo «La cena»: el presupuesto sale con Marta Pérez y Daniel Ruiz en Reparto (2 y 1
-  jornadas, según estén citados), dietas de las dos jornadas y el salón en Localizaciones.
+- En el ejemplo «La cena»: el presupuesto sale con Marta Pérez (Lucía, 1 jornada: el salón) y
+  Daniel Ruiz (Toni, 2 jornadas: salón y coche) en Reparto, dietas de las dos jornadas y el salón
+  en Localizaciones.
 - Añadir una jornada al plan actualiza las líneas automáticas y no las manuales.
 - Marcar una línea como cedida la deja a 0 € con su valor estimado.
 - PDF y hoja de cálculo cuadran con los totales de pantalla.
