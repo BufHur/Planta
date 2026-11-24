@@ -1,7 +1,7 @@
 import React, { useRef } from "react";
 import { ImagePlus, X } from "lucide-react";
 import {
-  addAsset, characterData, copyCharacter, copySources, ordenSuggestions, overBudget, patchCharacter, patchScene,
+  addAsset, addManualProp, addPlanProps, characterData, copyCharacter, missingPlanProps, patchProp, propIsOnPlan, removeProp, copySources, ordenSuggestions, overBudget, patchCharacter, patchScene,
   pruneAssets, sceneData, sceneName, continuityBytes,
 } from "./continuity";
 import { reducePhoto } from "./continuityPhoto";
@@ -38,7 +38,7 @@ export function PhotoStrip({ ids, assets, onAdd, onRemove, label = "Añadir foto
   );
 }
 
-export default function ContinuityPanel({ studio, continuity, sceneId, onChange, onNotice }) {
+export default function ContinuityPanel({ studio, continuity, sceneId, objects = [], onChange, onNotice }) {
   const scene = studio.scenes.find((item) => item.id === sceneId);
   if (!scene) return <div className="continuity-panel"><p className="property-hint">Esta escena aún no está en el proyecto.</p></div>;
   const data = sceneData(continuity, sceneId);
@@ -111,6 +111,27 @@ export default function ContinuityPanel({ studio, continuity, sceneId, onChange,
           </section>
         );
       })}
+      <h3 className="continuity-title">Atrezo de la escena</h3>
+      {data.props.length === 0 && <p className="property-hint">Anota cómo está cada objeto al empezar y al terminar la escena: «vela entera» → «vela por la mitad».</p>}
+      {data.props.map((prop) => (
+        <section key={prop.id} className="continuity-card continuity-prop">
+          <div className="continuity-prop-head">
+            <input value={prop.name} placeholder="Objeto" aria-label="Nombre del objeto" onChange={(event) => update((current) => patchProp(current, sceneId, prop.id, { name: event.target.value }))} />
+            <button type="button" className="continuity-remove" aria-label={`Quitar ${prop.name || "objeto"}`} onClick={() => update((current) => removeProp(current, sceneId, prop.id))}><X size={12} /></button>
+          </div>
+          {!propIsOnPlan(prop, objects) && <small className="property-hint">Este objeto ya no está en la planta.</small>}
+          <div className="continuity-prop-states">
+            <label><span>Al empezar</span><input value={prop.start} placeholder="Vela entera" onChange={(event) => update((current) => patchProp(current, sceneId, prop.id, { start: event.target.value }))} /></label>
+            <label><span>Al terminar</span><input value={prop.end} placeholder="Por la mitad" onChange={(event) => update((current) => patchProp(current, sceneId, prop.id, { end: event.target.value }))} /></label>
+          </div>
+        </section>
+      ))}
+      <div className="continuity-actions">
+        {missingPlanProps(continuity, sceneId, objects).length > 0 && (
+          <button type="button" className="save-copy" onClick={() => update((current) => addPlanProps(current, sceneId, objects))}>Traer los objetos de la planta ({missingPlanProps(continuity, sceneId, objects).length})</button>
+        )}
+        <button type="button" className="save-copy" onClick={() => update((current) => addManualProp(current, sceneId))}>Añadir objeto a mano</button>
+      </div>
       {continuityBytes(continuity) > 0 && <small className="property-hint">Fotos de continuidad: {(continuityBytes(continuity) / 1048576).toFixed(1)} MB de 20 MB.</small>}
     </div>
   );

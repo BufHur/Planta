@@ -83,3 +83,24 @@ test("las fotos se guardan aparte, se comparten por id y se limpian si nadie las
   assert.equal(continuityBytes({ assets: { a: "x".repeat(10) } }), 10);
   assert.equal(overBudget({ assets: { a: "x".repeat(21 * 1024 * 1024) } }), true);
 });
+
+test("el atrezo de la planta se trae a la lista, enlazado por id y sin duplicarse", async () => {
+  const { missingPlanProps, addPlanProps, addManualProp, patchProp, removeProp, propIsOnPlan } = await import("./continuity.js");
+  const objects = [{ id: "o1", type: "prop", name: "Vela" }, { id: "o2", type: "prop", name: "Copa" }, { id: "o3", type: "person", name: "Toni" }, { id: "o4", type: "prop", name: "Oculto", visible: false }];
+  const { a1 } = story();
+  assert.deepEqual(missingPlanProps(emptyContinuity(), a1.id, objects).map((object) => object.id), ["o1", "o2"]);
+  let continuity = addPlanProps(emptyContinuity(), a1.id, objects);
+  assert.deepEqual(continuity.scenes[a1.id].props.map((prop) => [prop.objectId, prop.name]), [["o1", "Vela"], ["o2", "Copa"]]);
+  // Traerlos otra vez no duplica.
+  assert.equal(addPlanProps(continuity, a1.id, objects), continuity);
+  const vela = continuity.scenes[a1.id].props[0];
+  continuity = patchProp(continuity, a1.id, vela.id, { start: "entera", end: "por la mitad" });
+  continuity = addManualProp(continuity, a1.id);
+  assert.equal(continuity.scenes[a1.id].props.length, 3);
+  assert.equal(continuity.scenes[a1.id].props[0].end, "por la mitad");
+  assert.equal(propIsOnPlan(vela, objects), true);
+  assert.equal(propIsOnPlan(vela, []), false);
+  assert.equal(propIsOnPlan(continuity.scenes[a1.id].props[2], []), true);
+  continuity = removeProp(continuity, a1.id, vela.id);
+  assert.equal(continuity.scenes[a1.id].props.length, 2);
+});

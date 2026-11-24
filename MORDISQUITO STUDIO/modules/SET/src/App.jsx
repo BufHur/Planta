@@ -4286,6 +4286,7 @@ export default function App() {
                 studio={workspaceView.studio}
                 continuity={workspaceView.continuity}
                 sceneId={workspaceView.plans.find((plan) => plan.id === workspaceView.activePlanId)?.sceneId}
+                objects={objects}
                 onChange={changeContinuity}
                 onNotice={setNotice}
               />

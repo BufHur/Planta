@@ -1312,3 +1312,10 @@ button { border: 0; cursor: pointer; }
 .continuity-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; display: block; }
 .continuity-photo button { position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; border-radius: 50%; border: 0; background: var(--tinta, #111); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
 .continuity-add-photo { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; border: 1px dashed var(--piedra, #888); background: transparent; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+.continuity-prop-head { display: flex; gap: 6px; align-items: center; }
+.continuity-prop-head input { flex: 1; font-weight: 600; }
+.continuity-remove { border: 0; background: transparent; cursor: pointer; padding: 2px; color: var(--piedra, #888); }
+.continuity-prop-states { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.continuity-prop-states label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--piedra); }
+.continuity-prop-states input { width: 100%; }
+.continuity-actions { display: flex; flex-wrap: wrap; gap: 6px; }

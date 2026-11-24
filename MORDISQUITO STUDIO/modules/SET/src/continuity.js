@@ -150,3 +150,40 @@ export function pruneAssets(continuity) {
 
 export const continuityBytes = (continuity) => Object.values(continuity?.assets ?? {}).reduce((sum, value) => sum + value.length, 0);
 export const overBudget = (continuity) => continuityBytes(continuity) > MAX_PROJECT_BYTES;
+
+// ---- Atrezo de la escena -----------------------------------------------------------------
+
+// Objetos de la planta (atrezo) que aún no están en la lista de continuidad de la escena.
+export function missingPlanProps(continuity, sceneId, objects) {
+  const listed = new Set(sceneData(continuity, sceneId).props.map((prop) => prop.objectId).filter(Boolean));
+  return list(objects).filter((object) => object?.type === "prop" && object.visible !== false && !listed.has(object.id));
+}
+
+// Trae a la lista los objetos de la planta, cada uno enlazado por id (renombrarlo en la planta
+// no rompe el enlace: el nombre de la lista es suyo).
+export function addPlanProps(continuity, sceneId, objects) {
+  const missing = missingPlanProps(continuity, sceneId, objects);
+  if (!missing.length) return continuity;
+  return patchScene(continuity, sceneId, (scene) => ({
+    ...scene,
+    props: [...scene.props, ...missing.map((object) => ({ id: createId("prp"), objectId: object.id, name: text(object.name) || "Objeto", start: "", end: "" }))],
+  }));
+}
+
+export const addManualProp = (continuity, sceneId) => patchScene(continuity, sceneId, (scene) => ({
+  ...scene,
+  props: [...scene.props, { id: createId("prp"), objectId: null, name: "", start: "", end: "" }],
+}));
+
+export const patchProp = (continuity, sceneId, propId, patch) => patchScene(continuity, sceneId, (scene) => ({
+  ...scene,
+  props: scene.props.map((prop) => (prop.id === propId ? { ...prop, ...patch } : prop)),
+}));
+
+export const removeProp = (continuity, sceneId, propId) => patchScene(continuity, sceneId, (scene) => ({
+  ...scene,
+  props: scene.props.filter((prop) => prop.id !== propId),
+}));
+
+// Un objeto que ya no está en la planta sigue en la lista (la persona decide si lo quita).
+export const propIsOnPlan = (prop, objects) => !prop.objectId || list(objects).some((object) => object.id === prop.objectId);
