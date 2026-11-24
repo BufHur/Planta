@@ -1,5 +1,5 @@
 import React from "react";
-import { CHAPTERS, UNITS, addLine, euro, lineEstimate, lineTotal, setLineFree } from "./budget.js";
+import { CHAPTERS, UNITS, addLine, budgetOf, budgetTotals, euro, lineEstimate, lineTotal, setLineFree, updateBudgetSettings } from "./budget.js";
 import { budgetLines, dismissLine, dismissedLines, editLine, restoreAuto, restoreDismissed } from "./budgetAuto.js";
 
 // Presupuesto: partidas sencillas, cada una con sus líneas (concepto, cantidad, unidad, precio).
@@ -11,6 +11,7 @@ export function BudgetView({ project, plan, onChange }) {
   const dismissed = dismissedLines(plan);
   return (
     <div className="sheet presupuesto-vista">
+      <Summary plan={plan} lines={lines} onChange={onChange} />
       {CHAPTERS.map((chapter) => (
         <ChapterSection key={chapter.id} chapter={chapter} lines={lines.filter((line) => line.chapter === chapter.id)} plan={plan} onChange={onChange} />
       ))}
@@ -20,6 +21,38 @@ export function BudgetView({ project, plan, onChange }) {
         {dismissed.length > 0 && <> <button className="link" onClick={() => onChange(restoreDismissed(plan))}>Recuperar las {dismissed.length} líneas quitadas</button></>}
       </p>
     </div>
+  );
+}
+
+// Resumen: total por partida, subtotal, imprevistos, IVA (apagado por defecto) y total.
+function Summary({ plan, lines, onChange }) {
+  const budget = budgetOf(plan);
+  const totals = budgetTotals(budget, lines);
+  const set = (fields) => onChange(updateBudgetSettings(plan, fields));
+  const percent = (key) => (event) => set({ [key]: event.target.value === "" ? 0 : Number(String(event.target.value).replace(",", ".")) });
+  return (
+    <section>
+      <h2>Resumen</h2>
+      <table className="grid resumen">
+        <tbody>
+          {totals.chapters.map((chapter) => <tr key={chapter.id}><td>{chapter.id}. {chapter.name}</td><td className="importe">{euro(chapter.total)}</td></tr>)}
+          <tr className="subtotal-fila"><td><b>Subtotal</b></td><td className="importe"><b>{euro(totals.subtotal)}</b></td></tr>
+          <tr>
+            <td>10. Imprevistos <input type="number" min="0" step="any" className="cifra" value={budget.contingency} onChange={percent("contingency")} /> %</td>
+            <td className="importe">{euro(totals.contingency)}</td>
+          </tr>
+          <tr>
+            <td>
+              <label><input type="checkbox" checked={budget.vat} onChange={(event) => set({ vat: event.target.checked })} /> IVA</label>
+              {budget.vat && <> <input type="number" min="0" step="any" className="cifra" value={budget.vatRate} onChange={percent("vatRate")} /> %</>}
+            </td>
+            <td className="importe">{budget.vat ? euro(totals.vat) : "—"}</td>
+          </tr>
+          <tr className="total-fila"><td><b>TOTAL</b></td><td className="importe"><b>{euro(totals.total)}</b></td></tr>
+        </tbody>
+      </table>
+      {totals.inKind > 0 && <p className="hint">Además, {euro(totals.inKind)} en especie (lo cedido o gratis, que no suma al total).</p>}
+    </section>
   );
 }
 

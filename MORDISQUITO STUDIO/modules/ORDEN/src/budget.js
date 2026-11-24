@@ -108,3 +108,14 @@ export function setLineFree(line, free) {
   if (free) return { ...line, free: true, estimate: line.estimate ?? round(number(line.quantity) * number(line.price)) };
   return { ...line, free: false };
 }
+
+// Totales: por partida, subtotal, imprevistos (% del subtotal), IVA opcional (sobre subtotal +
+// imprevistos) y total. `inKind` es el valor estimado de lo cedido (no suma al total).
+export function budgetTotals(budget, lines) {
+  const chapters = CHAPTERS.map((chapter) => ({ ...chapter, total: round(lines.filter((line) => line.chapter === chapter.id).reduce((sum, line) => sum + lineTotal(line), 0)) }));
+  const subtotal = round(chapters.reduce((sum, chapter) => sum + chapter.total, 0));
+  const contingency = round(subtotal * (number(budget.contingency) / 100));
+  const base = round(subtotal + contingency);
+  const vat = budget.vat ? round(base * (number(budget.vatRate) / 100)) : 0;
+  return { chapters, subtotal, contingency, base, vat, total: round(base + vat), inKind: round(lines.reduce((sum, line) => sum + lineEstimate(line), 0)) };
+}

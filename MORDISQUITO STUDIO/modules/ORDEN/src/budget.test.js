@@ -133,3 +133,25 @@ test("equipo técnico: jornadas citadas, o todas si aún no se ha citado a nadie
   assert.equal(find(lines, "Trípode").chapter, 6);
   assert.ok(find(lines, "Reflector"));
 });
+
+// --- Totales (parte 3) ---
+import { budgetTotals } from "./budget.js";
+
+test("totales por partida, imprevistos, IVA opcional y valor de lo cedido", () => {
+  const line = (chapter, quantity, price, fields = {}) => ({ chapter, quantity, price, free: false, estimate: null, ...fields });
+  const lines = [line(2, 2, 100), line(2, 1, 50.5), line(3, 3, 200), line(5, 1, 300, { free: true })];
+  const budget = { ...emptyBudget(), contingency: 10 };
+  const totals = budgetTotals(budget, lines);
+  assert.equal(totals.chapters.find((chapter) => chapter.id === 2).total, 250.5);
+  assert.equal(totals.chapters.find((chapter) => chapter.id === 5).total, 0);
+  assert.equal(totals.subtotal, 850.5);
+  assert.equal(totals.contingency, 85.05);
+  assert.equal(totals.base, 935.55);
+  assert.equal(totals.vat, 0);
+  assert.equal(totals.total, 935.55);
+  assert.equal(totals.inKind, 300);
+  const withVat = budgetTotals({ ...budget, vat: true, vatRate: 21 }, lines);
+  assert.equal(withVat.vat, 196.47);
+  assert.equal(withVat.total, 1132.02);
+  assert.equal(budgetTotals({ ...budget, contingency: 0 }, lines).total, 850.5);
+});

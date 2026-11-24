@@ -322,3 +322,6 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .presupuesto-vista td.importe { text-align: right; white-space: nowrap; }
 .presupuesto-vista input.cifra { max-width: 90px; text-align: right; }
 .presupuesto-vista tr.cedida td { color: var(--piedra); }
+.presupuesto-vista table.resumen td.importe { width: 140px; }
+.presupuesto-vista table.resumen input.cifra { max-width: 64px; }
+.presupuesto-vista tr.total-fila td, .presupuesto-vista tr.subtotal-fila td { background: var(--papel-hondo); }
