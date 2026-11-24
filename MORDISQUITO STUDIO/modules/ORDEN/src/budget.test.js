@@ -35,3 +35,101 @@ test("el presupuesto sobrevive a normalizar dos veces", () => {
   const once = normalizeBudget({ vat: true, lines: [{ concept: "A", price: 1.5, quantity: 2 }], funding: [{ name: "Beca", amount: 300 }] });
   assert.deepEqual(normalizeBudget(once), once);
 });
+
+// --- Líneas automáticas (parte 2) ---
+import fs from "node:fs";
+import { readProjectFile } from "../../../core/shared-data/projectFile.js";
+import { addPerson } from "./contract.js";
+import { budgetLines, dismissLine, editLine, restoreAuto, restoreDismissed } from "./budgetAuto.js";
+import { addElement, updateElement } from "./desglose.js";
+import { createDay } from "./plan.js";
+
+const example = readProjectFile(fs.readFileSync(new URL("../../../examples/la-cena/La cena.mordi", import.meta.url), "utf8")).project;
+const examplePlan = () => normalizePlan(example.modules.ORDEN);
+const find = (lines, text) => lines.find((line) => line.concept.includes(text));
+
+test("La cena: reparto con sus jornadas, dietas y localizaciones salen solos", () => {
+  const lines = budgetLines(example, examplePlan());
+  assert.equal(find(lines, "Marta Pérez").quantity, 1);
+  assert.equal(find(lines, "Daniel Ruiz").quantity, 2);
+  assert.equal(find(lines, "Marta Pérez").chapter, 3);
+  assert.equal(find(lines, "Dietas").quantity, 3);
+  assert.equal(find(lines, "SALÓN").quantity, 1);
+  assert.equal(find(lines, "COCHE DE TONI").chapter, 4);
+  assert.ok(lines.every((line) => line.auto));
+});
+
+test("el precio de una automática se guarda y sobrevive a que cambie el plan", () => {
+  let plan = examplePlan();
+  const marta = find(budgetLines(example, plan), "Marta Pérez");
+  plan = editLine(plan, marta, { price: 100 });
+  assert.equal(plan.budget.lines.length, 1);
+  assert.equal(plan.budget.lines[0].manual, false);
+  // Otra jornada con la escena de Lucía: la cantidad se recalcula y el precio se mantiene.
+  const lucia = example.scenes.find((scene) => scene.characterIds.includes(example.characters[0].id)).id;
+  plan = { ...plan, days: [...plan.days, createDay({ sceneIds: [lucia] })].map((day) => ({ ...day, call: { ...(day.call ?? {}), crew: day.call?.crew ?? [], castCalls: day.call?.castCalls ?? {} } })) };
+  plan = normalizePlan(plan);
+  const after = find(budgetLines(example, plan), "Marta Pérez");
+  assert.equal(after.quantity, 2);
+  assert.equal(after.price, 100);
+});
+
+test("cambiar la cantidad la pasa a manual y ya no se recalcula; se puede volver a automática", () => {
+  let plan = examplePlan();
+  plan = editLine(plan, find(budgetLines(example, plan), "Daniel Ruiz"), { quantity: 5, price: 80 });
+  const manual = find(budgetLines(example, plan), "Daniel Ruiz");
+  assert.equal(manual.manual, true);
+  assert.equal(manual.quantity, 5);
+  const lucia = example.scenes[0].id;
+  plan = normalizePlan({ ...plan, days: [...plan.days, createDay({ sceneIds: [lucia] })] });
+  assert.equal(find(budgetLines(example, plan), "Daniel Ruiz").quantity, 5);
+  plan = restoreAuto(plan, find(budgetLines(example, plan), "Daniel Ruiz"));
+  const back = find(budgetLines(example, plan), "Daniel Ruiz");
+  assert.equal(back.auto, true);
+  assert.equal(back.price, 80);
+  assert.equal(back.quantity, 3);
+});
+
+test("una automática cedida cuenta 0 € y guarda su valor; quitar una automática la oculta y se recupera", () => {
+  let plan = examplePlan();
+  plan = editLine(plan, find(budgetLines(example, plan), "SALÓN"), { price: 50, free: true, estimate: 50 });
+  const salon = find(budgetLines(example, plan), "SALÓN");
+  assert.equal(lineTotal(salon), 0);
+  assert.equal(lineEstimate(salon), 50);
+  plan = dismissLine(plan, salon);
+  assert.equal(find(budgetLines(example, plan), "SALÓN"), undefined);
+  plan = restoreDismissed(plan);
+  assert.equal(find(budgetLines(example, plan), "SALÓN").price, 50);
+});
+
+test("una automática sin origen desaparece y una manual se queda", () => {
+  let plan = examplePlan();
+  const lines = budgetLines(example, plan);
+  plan = editLine(plan, find(lines, "Marta Pérez"), { price: 10 });
+  plan = editLine(plan, find(lines, "Daniel Ruiz"), { price: 10, concept: "Daniel (a mano)" });
+  const withoutCast = { ...example, people: [] };
+  const left = budgetLines(withoutCast, plan);
+  assert.equal(find(left, "Marta"), undefined);
+  assert.ok(find(left, "Daniel (a mano)"));
+});
+
+test("equipo técnico: jornadas citadas, o todas si aún no se ha citado a nadie; arte y material", () => {
+  let project = addPerson(example, { kind: "equipo", department: "Fotografía", role: "Director de fotografía", name: "Ana" }).project;
+  let plan = examplePlan();
+  assert.equal(find(budgetLines(project, plan), "Director de fotografía — Ana").quantity, 2);
+  assert.equal(find(budgetLines(project, plan), "Director de fotografía — Ana").chapter, 2);
+  plan = { ...plan, days: plan.days.map((day, index) => (index === 0 ? { ...day, call: { ...day.call, crew: [{ role: "Director de fotografía — Ana", time: "08:00" }] } } : day)) };
+  assert.equal(find(budgetLines(project, plan), "Director de fotografía — Ana").quantity, 1);
+  assert.equal(find(budgetLines(project, plan), "Dietas").quantity, 4);
+  // Desglose: lo alquilado o comprado va a Arte; el equipo de los planos, a Material técnico.
+  const sceneId = example.scenes[0].id;
+  const added = addElement(plan, sceneId, "props", { name: "Mesa", qty: 2, source: "ALQUILADO" });
+  plan = addElement(added.plan, sceneId, "props", { name: "Llaves", source: "PROPIO" }).plan;
+  project = { ...project, shots: [{ ...example.shots[0], equipment: "Trípode, Reflector" }] };
+  const lines = budgetLines(project, plan);
+  assert.equal(find(lines, "Mesa (alquilado)").quantity, 2);
+  assert.equal(find(lines, "Mesa (alquilado)").chapter, 5);
+  assert.equal(find(lines, "Llaves"), undefined);
+  assert.equal(find(lines, "Trípode").chapter, 6);
+  assert.ok(find(lines, "Reflector"));
+});

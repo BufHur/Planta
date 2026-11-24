@@ -1,22 +1,30 @@
 import React from "react";
-import { CHAPTERS, UNITS, addLine, budgetOf, euro, lineEstimate, lineTotal, removeLine, setLineFree, updateLine } from "./budget.js";
+import { CHAPTERS, UNITS, addLine, euro, lineEstimate, lineTotal, setLineFree } from "./budget.js";
+import { budgetLines, dismissLine, dismissedLines, editLine, restoreAuto, restoreDismissed } from "./budgetAuto.js";
 
 // Presupuesto: partidas sencillas, cada una con sus líneas (concepto, cantidad, unidad, precio).
-// Sencillo por defecto: una tabla por partida. Lo demás (líneas automáticas, financiación…) se
-// va sumando debajo.
-export function BudgetView({ plan, onChange }) {
-  const budget = budgetOf(plan);
+// Sencillo por defecto: una tabla por partida. Las líneas con «auto» se rellenan solas con lo que
+// ORDEN ya sabe (personas citadas, jornadas, desglose…) y se actualizan si cambia el plan; en
+// cuanto se cambia su concepto, cantidad o unidad pasan a manual y ya no se tocan.
+export function BudgetView({ project, plan, onChange }) {
+  const lines = budgetLines(project, plan);
+  const dismissed = dismissedLines(plan);
   return (
     <div className="sheet presupuesto-vista">
       {CHAPTERS.map((chapter) => (
-        <ChapterSection key={chapter.id} chapter={chapter} lines={budget.lines.filter((line) => line.chapter === chapter.id)} plan={plan} onChange={onChange} />
+        <ChapterSection key={chapter.id} chapter={chapter} lines={lines.filter((line) => line.chapter === chapter.id)} plan={plan} onChange={onChange} />
       ))}
+      <p className="hint">
+        Las líneas «auto» salen del plan (equipo y reparto citados, jornadas, localizaciones, desglose y planos de SET); pon el precio y el resto se calcula.
+        Si cambias su concepto, cantidad o unidad pasan a manual y ya no se recalculan: «Volver a automática» las devuelve.
+        {dismissed.length > 0 && <> <button className="link" onClick={() => onChange(restoreDismissed(plan))}>Recuperar las {dismissed.length} líneas quitadas</button></>}
+      </p>
     </div>
   );
 }
 
 function ChapterSection({ chapter, lines, plan, onChange }) {
-  const edit = (line, fields) => onChange(updateLine(plan, line.id, fields));
+  const edit = (line, fields) => onChange(editLine(plan, line, fields));
   const number = (line, key) => (event) => edit(line, { [key]: event.target.value === "" ? "" : Number(String(event.target.value).replace(",", ".")) });
   const sum = lines.reduce((total, line) => total + lineTotal(line), 0);
   return (
@@ -28,7 +36,11 @@ function ChapterSection({ chapter, lines, plan, onChange }) {
           <tbody>
             {lines.map((line) => (
               <tr key={line.id} className={line.free ? "cedida" : ""}>
-                <td><input value={line.concept} placeholder="Concepto" onChange={(event) => edit(line, { concept: event.target.value })} /></td>
+                <td>
+                  <input value={line.concept} placeholder="Concepto" onChange={(event) => edit(line, { concept: event.target.value })} />
+                  {line.auto && <small title="Se calcula sola a partir del plan">auto</small>}
+                  {!line.auto && line.source && <small>manual · <button className="link" onClick={() => onChange(restoreAuto(plan, line))}>Volver a automática</button></small>}
+                </td>
                 <td><input type="number" min="0" step="any" className="cifra" value={line.quantity} onChange={number(line, "quantity")} /></td>
                 <td>
                   <select value={line.unit} onChange={(event) => edit(line, { unit: event.target.value })}>
@@ -37,11 +49,11 @@ function ChapterSection({ chapter, lines, plan, onChange }) {
                 </td>
                 <td><input type="number" min="0" step="any" className="cifra" value={line.price} onChange={number(line, "price")} /></td>
                 <td>
-                  <input type="checkbox" checked={line.free} onChange={(event) => onChange(updateLine(plan, line.id, setLineFree(line, event.target.checked)))} />
+                  <input type="checkbox" checked={line.free} onChange={(event) => { const { free, estimate } = setLineFree(line, event.target.checked); edit(line, { free, estimate }); }} />
                   {line.free && <small>valor {euro(lineEstimate(line))}</small>}
                 </td>
                 <td className="importe"><b>{euro(lineTotal(line))}</b></td>
-                <td><button className="x" title="Quitar la línea" onClick={() => onChange(removeLine(plan, line.id))}>×</button></td>
+                <td><button className="x" title="Quitar la línea" onClick={() => onChange(dismissLine(plan, line))}>×</button></td>
               </tr>
             ))}
           </tbody>
