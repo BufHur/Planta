@@ -18,6 +18,7 @@ import { browserCopyIsNewer, newerCopyQuestion, otherProjectQuestion, writePlan 
 import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView } from "./callsheet.jsx";
 import { ProductionView } from "./production.jsx";
+import { BudgetView } from "./budget.jsx";
 import { BreakdownView } from "./breakdown.jsx";
 import { exportBreakdownPdf } from "./breakdownPdf.js";
 import { sceneShots, suggestedMinutes, setLocationFields, actorOf, canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
@@ -468,6 +469,7 @@ function Planner({ project, source, file, onFile, onChange }) {
         </div>
       )}
       {view === "call" && <main className="area"><CallSheetView project={project} plan={plan} dayId={callDay?.id} onSelectDay={setCallDayId} onChange={change} onChangeProject={changeProject} /></main>}
+      {view === "budget" && <main className="area"><BudgetView project={project} plan={plan} onChange={change} /></main>}
       {view === "production" && <main className="area"><ProductionView project={project} plan={plan} onChange={change} onChangeProject={changeProject} /></main>}
       {view === "breakdown" && <main className="area"><BreakdownView project={project} plan={plan} sceneId={breakdownSceneId} onSelectScene={setBreakdownSceneId} onChange={change} onChangeProject={changeProject} /></main>}
     </div>
@@ -487,7 +489,7 @@ async function writeHandle(handle, text) {
 // Hora de guardado, como en SET: «En este navegador · 11:36».
 const clock = () => new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 
-const VIEWS = [["plan", "Plan de rodaje"], ["call", "Orden del día"], ["breakdown", "Desglose"], ["production", "Producción"]];
+const VIEWS = [["plan", "Plan de rodaje"], ["call", "Orden del día"], ["breakdown", "Desglose"], ["production", "Producción"], ["budget", "Presupuesto"]];
 
 // Marca común de las apps (design-system): nombre, mordisco y «EDITOR DE …».
 function Brand() {

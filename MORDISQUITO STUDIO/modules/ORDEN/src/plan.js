@@ -13,6 +13,7 @@
 
 import { createId, sceneCode, sceneLabel, scenesByLocation } from "../../../core/shared-data/studioProject.js";
 import { actorOf, scenePages } from "./contract.js";
+import { emptyBudget, normalizeBudget } from "./budget.js";
 
 export { scenePages } from "./contract.js";
 
@@ -22,7 +23,7 @@ export const PLAN_VERSION = 3;
 // `scenes` guarda lo que solo ORDEN añade a cada escena (tiempo estimado, desglose). Las
 // páginas y el día de ficción viven en la escena del contrato (ver contract.js).
 export function emptyPlan() {
-  return { version: PLAN_VERSION, days: [], scenes: {}, production: emptyProduction(), schedule: emptySchedule() };
+  return { version: PLAN_VERSION, days: [], scenes: {}, production: emptyProduction(), schedule: emptySchedule(), budget: emptyBudget() };
 }
 
 // Ajustes del calendario: saltar sábados y domingos al poner fechas y horas de una jornada.
@@ -78,6 +79,7 @@ export function normalizePlan(input) {
     scenes: { ...(input?.scenes ?? {}) },
     production: { ...emptyProduction(), ...(input?.production ?? {}) },
     schedule: { ...emptySchedule(), ...(input?.schedule ?? {}) },
+    budget: normalizeBudget(input?.budget),
   };
 }
 

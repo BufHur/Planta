@@ -313,3 +313,12 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .app.incrustada .ms-contexto { justify-self: auto; display: flex; align-items: center; gap: 16px; text-align: left; }
 .app.incrustada .vistas, .app.incrustada .ms-estado-guardado { margin-top: 0; }
 .grid tr.sin-citar td { opacity: 0.5; } .grid tr.sin-citar td:first-child { opacity: 1; }
+
+/* Presupuesto */
+.presupuesto-vista h2 .subtotal { float: right; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.presupuesto-vista .add { border: 0; background: none; color: var(--piedra); padding: 2px 0; }
+.presupuesto-vista .add:hover { color: var(--mordisco); }
+.presupuesto-vista .x { border: 0; background: none; color: var(--piedra); font-size: 16px; }
+.presupuesto-vista td.importe { text-align: right; white-space: nowrap; }
+.presupuesto-vista input.cifra { max-width: 90px; text-align: right; }
+.presupuesto-vista tr.cedida td { color: var(--piedra); }
