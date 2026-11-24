@@ -106,3 +106,16 @@ contrato está en `src/contract.js`; al guardar, ORDEN solo escribe lo suyo.
 «Nuevo plan de rodaje» crea un proyecto vacío y «+ Escena» añade escenas a mano. ORDEN las crea
 como **provisionales** (igual que sus personajes y localizaciones); si después se escribe el
 guion en TRAMA, TRAMA las adopta sin cambiar su id y el plan sigue funcionando.
+
+## Presupuesto
+
+Pestaña «Presupuesto» (antes FONDO; ver docs/FONDO-EN-ORDEN.md): partidas sencillas (guion, equipo,
+reparto, localizaciones, arte, material técnico, transporte y dietas, postproducción, seguros) con
+líneas de concepto, cantidad, unidad y precio, más imprevistos (10 % por defecto) e IVA opcional.
+Las líneas «auto» se rellenan solas con lo que ORDEN ya sabe (personas citadas, jornadas,
+localizaciones, desglose alquilado o comprado y equipo de los planos de SET); solo se guarda el
+precio que escribe la persona. Si cambia su concepto, cantidad o unidad pasan a manual y ya no se
+recalculan («Volver a automática»). Cualquier línea puede marcarse «cedido»: cuenta 0 € y guarda
+su valor estimado. Financiación plegada (fuentes con estado previsto, pedido o conseguido y
+balance). «Exportar PDF» y «Hoja de cálculo» (CSV con `;` y coma decimal, para Excel). Va en
+`modules.ORDEN.budget`. Pendiente: el «modelo ICAA» (necesita el modelo oficial vigente).

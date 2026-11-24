@@ -19,6 +19,7 @@ import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView } from "./callsheet.jsx";
 import { ProductionView } from "./production.jsx";
 import { BudgetView } from "./budget.jsx";
+import { exportBudgetCsv, exportBudgetPdf } from "./budgetExport.js";
 import { BreakdownView } from "./breakdown.jsx";
 import { exportBreakdownPdf } from "./breakdownPdf.js";
 import { sceneShots, suggestedMinutes, setLocationFields, actorOf, canEditPages, mergeOwn, migrateToContract, scenePages, setScenePages } from "./contract.js";
@@ -413,6 +414,7 @@ function Planner({ project, source, file, onFile, onChange }) {
     call: callDay && (() => exportCallSheetPdf(project, plan, callDay.id)),
     breakdown: project.scenes.length > 0 && (() => exportBreakdownPdf(project, plan)),
     production: plan.days.length > 0 && (() => exportCastCalendarPdf(project, plan)),
+    budget: () => exportBudgetPdf(project, plan),
   }[view];
 
   return (
@@ -448,6 +450,7 @@ function Planner({ project, source, file, onFile, onChange }) {
                 title="Guarda una copia en otro archivo (pregunta dónde) y sigue trabajando en él · Ctrl+Mayús+S">Guardar como…</button>
             </>
           )}
+          {view === "budget" && <button className="ms-boton" onClick={() => exportBudgetCsv(project, plan)} title="Hoja de cálculo (CSV) para seguir en Excel u otra herramienta">Hoja de cálculo</button>}
           {exportPdf && <button className="ms-boton-principal" onClick={exportPdf}>Exportar PDF</button>}
         </div>
       </header>

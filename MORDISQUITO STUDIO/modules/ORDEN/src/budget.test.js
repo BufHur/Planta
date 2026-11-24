@@ -175,3 +175,47 @@ test("financiación: fuentes con estado y balance frente al presupuesto", () => 
   assert.equal(fundingBalance(plan.budget, 600).missingExpected, -350);
   assert.equal(removeFunding(plan, id).budget.funding.length, 2);
 });
+
+// --- Exportar (parte 5) ---
+import { budgetCsv, budgetSheet } from "./budgetExport.js";
+
+test("la hoja de cálculo cuadra con los totales de pantalla", () => {
+  let plan = examplePlan();
+  const lines = budgetLines(example, plan);
+  plan = editLine(plan, find(lines, "Marta Pérez"), { price: 100 });
+  plan = editLine(plan, find(lines, "Daniel Ruiz"), { price: 80.5 });
+  plan = addLine(plan, { chapter: 1, concept: "Guion; \"El viaje\"", quantity: 1, price: 50 }).plan;
+  plan = addFunding(plan, { name: "Beca", amount: 200, status: "conseguido" });
+  const sheet = budgetSheet(example, plan);
+  assert.equal(sheet.totals.subtotal, 311);
+  assert.equal(sheet.totals.total, 342.1);
+  const csv = budgetCsv(example, plan);
+  assert.ok(csv.startsWith("﻿Partida;Concepto;Cantidad"));
+  assert.ok(csv.includes("Marta Pérez (LUCÍA);1;jornada;100;;100"));
+  assert.ok(csv.includes("Daniel Ruiz (TONI);2;jornada;80,5;;161"));
+  assert.ok(csv.includes("\"Guion; \"\"El viaje\"\"\""));
+  assert.ok(csv.includes("Subtotal;;;;;;311"));
+  assert.ok(csv.includes("10. Imprevistos (10 %);;;;;;31,1"));
+  assert.ok(csv.includes("TOTAL;;;;;;342,1"));
+  assert.ok(csv.includes("Falta con lo conseguido;;;;;;142,1"));
+});
+
+test("guardar y abrir el .mordi: el presupuesto vuelve igual y SET y TRAMA no lo pierden", async () => {
+  const { setModuleData } = await import("../../../core/shared-data/studioProject.js");
+  const { mergeOwn } = await import("./contract.js");
+  const { writeProjectFile } = await import("../../../core/shared-data/projectFile.js");
+  let plan = examplePlan();
+  plan = editLine(plan, find(budgetLines(example, plan), "Marta Pérez"), { price: 120 });
+  plan = addLine(plan, { chapter: 9, concept: "Seguro", price: 40 }).plan;
+  plan = addFunding(plan, { name: "Beca", amount: 100 });
+  const mine = setModuleData(example, "ORDEN", plan);
+  // En el archivo, SET y TRAMA ya han cambiado cosas mientras ORDEN trabajaba.
+  const stored = { ...example, shots: example.shots.map((shot, index) => (index ? shot : { ...shot, description: "Cambiado por SET" })) };
+  const merged = mergeOwn(stored, mine);
+  assert.equal(merged.shots[0].description, "Cambiado por SET");
+  assert.equal(merged.scenes.length, example.scenes.length);
+  const reopened = readProjectFile(writeProjectFile(merged)).project;
+  const back = normalizePlan(reopened.modules.ORDEN);
+  assert.deepEqual(back.budget, plan.budget);
+  assert.equal(find(budgetLines(reopened, back), "Marta Pérez").price, 120);
+});
