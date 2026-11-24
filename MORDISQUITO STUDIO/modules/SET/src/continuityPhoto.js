@@ -31,3 +31,19 @@ export async function reducePhoto(file) {
     URL.revokeObjectURL(url);
   }
 }
+
+// Una foto guardada (data URL JPEG) lista para el PDF: bytes como cadena binaria y su tamaño.
+export function decodePhoto(dataUrl) {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      try {
+        resolve({ jpeg: atob(String(dataUrl).split(",")[1]), pixelWidth: image.naturalWidth, pixelHeight: image.naturalHeight });
+      } catch {
+        resolve(null);
+      }
+    };
+    image.onerror = () => resolve(null);
+    image.src = dataUrl;
+  });
+}

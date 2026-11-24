@@ -251,3 +251,49 @@ export const unacceptWarning = (continuity, sceneId, key) => patchScene(continui
   ...scene,
   accepted: scene.accepted.filter((item) => item !== key),
 }));
+
+// ---- Hoja de continuidad (datos para el PDF) -----------------------------------------------
+
+// Escenas de un mismo día de ficción, en el orden de la historia (para el PDF «por día»).
+export function scenesOfStoryDay(studio, sceneId) {
+  const day = text(studio.scenes.find((item) => item.id === sceneId)?.storyDay);
+  if (!day) return storyOrder(studio).filter((scene) => scene.id === sceneId);
+  return storyOrder(studio).filter((scene) => text(scene.storyDay) === day);
+}
+
+// Una escena lista para dibujar en el PDF: solo texto y ids de foto, sin decidir el diseño.
+// `shotRows`: los planos de la escena (cámaras) como los da shotListRows.
+export function continuitySheet(studio, continuity, sceneId, { shotRows = [], planId = "" } = {}) {
+  const scene = studio.scenes.find((item) => item.id === sceneId);
+  const data = sceneData(continuity, sceneId);
+  const location = studio.locations.find((item) => item.id === scene?.locationId);
+  const warnings = continuityWarnings(studio, continuity, sceneId).filter((warning) => warning.kind === "wardrobe");
+  return {
+    sceneId,
+    title: scene ? sceneName(studio, scene) : "Escena",
+    subtitle: [scene?.storyDay ? `Día ${text(scene.storyDay)}` : "", [scene?.intExt, scene?.timeOfDay].filter(Boolean).join(" "), location?.name].filter(Boolean).join(" · "),
+    notes: text(data.notes),
+    characters: (scene?.characterIds ?? [])
+      .map((id) => studio.characters.find((character) => character.id === id))
+      .filter((character) => character && character.status !== "missing")
+      .map((character) => {
+        const ficha = characterData(continuity, sceneId, character.id);
+        const from = ficha.sameAs ? studio.scenes.find((item) => item.id === ficha.sameAs) : null;
+        return {
+          name: character.name,
+          sameAs: from ? sceneName(studio, from) : "",
+          rows: [["Vestuario", ficha.wardrobe], ["Peinado", ficha.hair], ["Maquillaje", ficha.makeup], ["En las manos", ficha.props], ["Estado", ficha.state]].filter(([, value]) => text(value)),
+          photos: ficha.photos.filter((id) => continuity.assets[id]),
+          empty: !hasContent(ficha),
+        };
+      }),
+    props: data.props.filter((prop) => text(prop.name) || text(prop.start) || text(prop.end)),
+    shots: shotRows
+      .map((row) => {
+        const shot = data.shots[shotRefOf(planId, row.id)] ?? { notes: "", photos: [] };
+        return { title: [row.number ? `Plano ${row.number}` : row.name, row.size].filter(Boolean).join(" · "), notes: text(shot.notes), photos: shot.photos.filter((id) => continuity.assets[id]) };
+      })
+      .filter((shot) => shot.notes || shot.photos.length),
+    warnings: warnings.map((warning) => ({ message: warning.message, accepted: warning.accepted })),
+  };
+}

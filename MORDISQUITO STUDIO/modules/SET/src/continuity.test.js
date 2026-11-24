@@ -148,3 +148,44 @@ test("avisos: vestuario distinto el mismo día, ficha que falta y «cambio inten
   const missing = continuityWarnings(studio, emptyContinuity(), a2.id).filter((item) => item.kind === "missing").map((item) => item.characterId).sort();
   assert.deepEqual(missing, [toni.id, lucia.id].sort());
 });
+
+test("la hoja de continuidad en PDF sale con cabecera, personajes, atrezo, plano y avisos, y es legible en gris", async () => {
+  const { continuitySheet, scenesOfStoryDay, addManualProp, patchProp, patchShot, shotRefOf, acceptWarning } = await import("./continuity.js");
+  const { buildContinuityPdf } = await import("./continuityPdf.js");
+  const { studio, toni, a1, a2, a3 } = story();
+  let { continuity, id } = addAsset(emptyContinuity(), "data:image/jpeg;base64,AAAA");
+  continuity = patchCharacter(continuity, a1.id, toni.id, { wardrobe: "Camisa azul", hair: "Pelo recogido", state: "cansado", photos: [id] });
+  continuity = patchCharacter(continuity, a2.id, toni.id, { wardrobe: "Camisa roja" });
+  continuity = addManualProp(continuity, a2.id);
+  continuity = patchProp(continuity, a2.id, continuity.scenes[a2.id].props[0].id, { name: "Vela", start: "entera", end: "por la mitad" });
+  continuity = patchShot(continuity, a2.id, shotRefOf("pln_2", "cam_1"), { notes: "Levanta el vaso con la derecha" });
+  // Por día de ficción: la 1A y la 2A (día 1), no la 3A (día 2).
+  assert.deepEqual(scenesOfStoryDay(studio, a2.id).map((scene) => scene.id), [a1.id, a2.id]);
+  assert.ok(!scenesOfStoryDay(studio, a2.id).some((scene) => scene.id === a3.id));
+  const rows = [{ id: "cam_1", number: "1", name: "Cámara A", size: "Plano medio" }];
+  const sheets = scenesOfStoryDay(studio, a2.id).map((scene) => continuitySheet(studio, continuity, scene.id, { shotRows: scene.id === a2.id ? rows : [], planId: "pln_2" }));
+  const photos = { [id]: { jpeg: "\xff\xd8FOTO\xff\xd9", pixelWidth: 800, pixelHeight: 600 } };
+  const pdf = asBinary(buildContinuityPdf({ sheets, photos, work: "La cena", production: "Mordisquito", direction: "Juan", exportedLabel: "24 de noviembre de 2026", logo: null, measure: (t, s, b) => String(t).length * s * (b ? 0.58 : 0.52) }));
+  assert.ok(pdf.startsWith("%PDF-1.4"));
+  assert.ok(pdf.includes("(HOJA DE CONTINUIDAD)"));
+  assert.ok(pdf.includes("(La cena)"));
+  assert.ok(pdf.includes("(ESC. 1)") && pdf.includes("(ESC. 2)"));
+  assert.ok(pdf.includes("(Toni)") && pdf.includes("(Camisa azul)") && pdf.includes("(Camisa roja)"));
+  assert.ok(pdf.includes("(Vela)") && pdf.includes("Plano 1"));
+  assert.ok(pdf.includes("Levanta el vaso con la derecha"));
+  assert.ok(pdf.includes("FOTO"), "la foto va dentro del PDF");
+  assert.ok(pdf.includes("Dirección: Juan") || pdf.includes("Direcci"));
+  assert.ok(/\d+ \/ \d+/.test(pdf), "pie con numeración de páginas");
+  // Legible en gris: ningún color de relleno que no sea tinta o gris (r = g = b).
+  const colours = [...pdf.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) rg/g)].map((m) => [m[1], m[2], m[3]]);
+  assert.ok(colours.length > 0 && colours.every(([r, g, b]) => r === g && g === b), "solo grises");
+  // El aviso de vestuario distinto sale en la hoja y, dado por bueno, lo dice.
+  assert.ok(pdf.includes("Seguro?") || pdf.includes("Seguro"));
+  const accepted = acceptWarning(continuity, a2.id, sheets[1].warnings.length ? `wardrobe:${a1.id}:${toni.id}` : "x");
+  const again = asBinary(buildContinuityPdf({ sheets: [continuitySheet(studio, accepted, a2.id)], photos, work: "La cena", measure: (t, s, b) => String(t).length * s * (b ? 0.58 : 0.52) }));
+  assert.ok(again.includes("cambio intencionado"));
+});
+
+function asBinary(bytes) {
+  return Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+}

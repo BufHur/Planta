@@ -39,7 +39,7 @@ export function PhotoStrip({ ids, assets, onAdd, onRemove, label = "Añadir foto
   );
 }
 
-export default function ContinuityPanel({ studio, continuity, sceneId, planId, objects = [], onChange, onNotice }) {
+export default function ContinuityPanel({ studio, continuity, sceneId, planId, objects = [], onChange, onNotice, onExportPdf }) {
   const scene = studio.scenes.find((item) => item.id === sceneId);
   if (!scene) return <div className="continuity-panel"><p className="property-hint">Esta escena aún no está en el proyecto.</p></div>;
   const data = sceneData(continuity, sceneId);
@@ -180,6 +180,11 @@ export default function ContinuityPanel({ studio, continuity, sceneId, planId, o
           </section>
         );
       })}
+      <h3 className="continuity-title">Hoja de continuidad</h3>
+      <div className="continuity-actions">
+        <button type="button" className="save-copy" onClick={() => onExportPdf?.("scene")}>PDF de esta escena</button>
+        {scene.storyDay && <button type="button" className="save-copy" onClick={() => onExportPdf?.("day")}>PDF del día {scene.storyDay}</button>}
+      </div>
       {continuityBytes(continuity) > 0 && <small className="property-hint">Fotos de continuidad: {(continuityBytes(continuity) / 1048576).toFixed(1)} MB de 20 MB.</small>}
     </div>
   );

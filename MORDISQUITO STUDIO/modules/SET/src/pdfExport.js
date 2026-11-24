@@ -346,7 +346,7 @@ function contentStream(items) {
   }).join("\n");
 }
 
-function serializePdf(pages, { title, images = [] }) {
+export function serializePdf(pages, { title, images = [] }) {
   // Cada objeto es una cadena binaria (un carácter por byte).
   const objects = [];
   const add = (body) => objects.push(body) && objects.length;

@@ -90,6 +90,9 @@ import { axisLabelPoints } from "./axisLabels";
 import { PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError } from "../../../core/shared-data/projectFile.js";
 import { PLACED_TYPES, freeSpot } from "./placement";
 import ContinuityPanel from "./ContinuityPanel";
+import { continuitySheet, scenesOfStoryDay } from "./continuity";
+import { buildContinuityPdf } from "./continuityPdf";
+import { decodePhoto } from "./continuityPhoto";
 import { mergeIntoStore, newProjectText, openProjectText, openStudioProject, projectFilenameFor, writePlan } from "./mordiFile";
 import { createProjectStore, projectIdFromUrl } from "../../../core/shared-data/projectStore.js";
 
@@ -2922,6 +2925,47 @@ export default function App() {
     });
   }, [changeProject]);
 
+  // Hoja de continuidad en PDF: de la escena abierta o de todas las del mismo día de ficción.
+  const exportContinuityPdf = useCallback(async (scope) => {
+    setNotice("Preparando la hoja de continuidad");
+    try {
+      const current = projectRef.current;
+      const workspace = commitWorkspace(current.workspace, current);
+      const { studio, continuity } = workspace;
+      const activeSceneId = workspace.plans.find((plan) => plan.id === workspace.activePlanId)?.sceneId;
+      const scenes = scope === "day" ? scenesOfStoryDay(studio, activeSceneId) : studio.scenes.filter((scene) => scene.id === activeSceneId);
+      const sheets = scenes.map((scene) => {
+        const plan = workspace.plans.find((item) => item.sceneId === scene.id);
+        const set = workspace.sets.find((item) => item.locationId === scene.locationId);
+        const rows = plan ? shotListRows([...(set?.objects ?? []), ...plan.objects], plan.actionAxes) : [];
+        return continuitySheet(studio, continuity, scene.id, { shotRows: rows, planId: plan?.id });
+      });
+      const ids = [...new Set(sheets.flatMap((sheet) => [...sheet.characters.flatMap((item) => item.photos), ...sheet.shots.flatMap((item) => item.photos)]))];
+      const photos = {};
+      for (const id of ids) {
+        const decoded = await decodePhoto(continuity.assets[id]);
+        if (decoded) photos[id] = decoded;
+      }
+      const logo = await logoForPdf(studio.work.logo);
+      const bytes = buildContinuityPdf({
+        sheets,
+        photos,
+        work: studio.work.title,
+        production: studio.work.production,
+        direction: studio.work.direction,
+        exportedLabel: new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }),
+        logo,
+        measure: measurePdfText,
+      });
+      const base = safeFileName(studio.work.title || "Sin título");
+      const part = scope === "day" ? `dia-${safeFileName(scenes[0]?.storyDay || "ficcion")}` : safeFileName(sheets[0]?.title);
+      downloadBlob(new Blob([bytes], { type: "application/pdf" }), `${base}-continuidad-${part}.pdf`);
+      setNotice("Hoja de continuidad exportada");
+    } catch {
+      setNotice("No se pudo generar la hoja de continuidad.");
+    }
+  }, []);
+
   // La continuidad vive en el espacio de trabajo (modules.SET.continuity al guardar).
   const changeContinuity = useCallback((updater) => {
     changeProject((current) => (current.workspace
@@ -4290,6 +4334,7 @@ export default function App() {
                 planId={workspaceView.activePlanId}
                 onChange={changeContinuity}
                 onNotice={setNotice}
+                onExportPdf={exportContinuityPdf}
               />
             </aside>
           ) : leftPanel === "library" ? (
