@@ -23,7 +23,7 @@ por proyectos. Lo que hace una app lo pueden leer las demás.
 | **ENCUADRE** | Composición, paletas y, más adelante, storyboard (una imagen por plano de SET) | Solo carpeta | Por definir |
 | **RACCORD** | Continuidad | **Dentro de SET** como pestaña «Continuidad» (decidido el 24-11; ver `RACCORD-EN-SET.md`) | En `modules.SET.continuity` |
 | **MOTOR** | Plan de producción y diagrama de producción (fases y semanas) | Solo carpeta | Por definir |
-| **FONDO** | Presupuesto y financiación | **Dentro de ORDEN** como pestaña «Presupuesto» (decidido el 24-11; ver `FONDO-EN-ORDEN.md`) | En `modules.ORDEN.budget` |
+| **FONDO** | Presupuesto y financiación | **Dentro de ORDEN** como pestaña «Presupuesto» (decidido el 24-11; ver `FONDO-EN-ORDEN.md`). Hecho: partidas, líneas automáticas, financiación, PDF y hoja de cálculo, y vista «modelo ICAA» con el modelo oficial 2025 (`docs/icaa/`) | En `modules.ORDEN.budget` |
 
 ## Piezas comunes (chat central)
 
