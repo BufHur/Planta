@@ -84,9 +84,10 @@ Registro de tomas y claqueta, hacer fotos con el móvil, compartir con el equipo
 
 ## Cómo saber que está bien
 
-- En el ejemplo «La cena»: ficha de Lucía en la 1A con vestuario y foto; en la 3A (mismo día de
-  ficción 2, no) y en otra escena del día 1 «Igual que en 1A» copia sus datos.
-- Cambiar la camisa en una escena del mismo día da el aviso; «cambio intencionado» lo quita.
+- En el ejemplo «La cena»: Toni sale en la 1A (salón) y en la 2A (coche), las dos del día de
+  ficción 1. Ficha de Toni en la 1A con vestuario y foto; en la 2A, «Igual que en 1A» copia sus
+  datos. Lucía en la 3A (día 2) no ofrece copiar de la 1A por defecto.
+- Cambiar la camisa de Toni en la 2A da el aviso; «cambio intencionado» lo quita.
 - La hoja de continuidad en PDF sale completa y legible en gris.
 - Guardar y abrir el `.mordi`: la continuidad vuelve igual; ORDEN y TRAMA no la pierden al
   guardar (pruebas con `mergeOwnModule`).
