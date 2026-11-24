@@ -11,9 +11,10 @@ y no salta a otros modulos salvo que se le pida expresamente.
 | Chat | Carpeta de trabajo | Ambito |
 |---|---|---|
 | MORDISQUITO STUDIO (central) | `MORDISQUITO STUDIO/` | `core/`, contrato `core/shared-data/studioProject.js`, flujo de datos entre modulos, arquitectura, `design-system/`, `docs/`, launcher y web |
-| SET | `modules/SET/` | Editor de plantas de camara |
+| SET | `modules/SET/` | Plantas de camara, guion tecnico y continuidad (antes RACCORD) |
 | TRAMA | `modules/TRAMA/` | Escritura de guion |
-| CORTE, ORDEN, MOTOR, FONDO, ENCUADRE, RACCORD | `modules/<APP>/` | Cada uno en su propio chat cuando se desarrolle |
+| ORDEN | `modules/ORDEN/` | Plan de rodaje, desglose (antes CORTE) y presupuesto (antes FONDO) |
+| ENCUADRE, MOTOR | `modules/<APP>/` | Cada uno en su propio chat cuando se desarrolle |
 
 ## Reglas
 

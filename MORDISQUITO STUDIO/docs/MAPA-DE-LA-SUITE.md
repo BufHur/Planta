@@ -19,11 +19,11 @@ por proyectos. Lo que hace una app lo pueden leer las demás.
 | **SET** | Plantas de cámara por escena y guion técnico; PDF | La más avanzada (0.2.0-beta.1, 117 pruebas). Ejemplo «La cena», archivo `.mordi`, guion técnico con tiempos (`shots`), personajes de la planta en el contrato, diseño común, PDF con cabecera, pie y logo, herramienta Texto con tres fuentes. **En auditoría.** Pendiente: modo incrustado en la aplicación única | Planos (`shots`); escenarios y plantas en `modules.SET`; personajes provisionales |
 | **ORDEN** | Plan de rodaje en tiras (vertical y horizontal), orden del día, desglose por escena, producción (equipo, reparto, calendario de actores) | Funciona (36 pruebas), con deshacer y PDF. Diseño común, archivo `.mordi` y modo incrustado (sección «Plan de rodaje»). Sugiere el tiempo de cada escena con los planos de SET | Jornadas, orden y partes de escena en `modules.ORDEN`; reparto y equipo (`people`); dirección, tipo, contacto y permisos de las localizaciones |
 | **TRAMA** | Escribir guion en formato profesional; escaleta; fichas de personaje | Funciona (0.2.0, 28 pruebas). Escritura fluida con autocompletar, páginas estándar con (MÁS)/(CONT.), portada, ESC. 3B y secuencias, ejemplo «La cena», importa y exporta `.fdx` y `.fountain`, archivo `.mordi`, diseño común y modo incrustado (sección «Guion») | Secuencias, escenas (día de ficción, octavos y páginas), personajes, localizaciones; el guion en `modules.TRAMA`; fichas en `modules.BIBLIA` |
-| **CORTE** | Desglose de guion | **En espera**: el desglose vive dentro de ORDEN | — |
+| **CORTE** | Desglose de guion | **Dentro de ORDEN** (decidido): no será app aparte | — |
 | **ENCUADRE** | Composición, paletas y, más adelante, storyboard (una imagen por plano de SET) | Solo carpeta | Por definir |
-| **RACCORD** | Continuidad | Solo carpeta | Por definir |
+| **RACCORD** | Continuidad | **Dentro de SET** como pestaña «Continuidad» (decidido el 24-11; ver `RACCORD-EN-SET.md`) | En `modules.SET.continuity` |
 | **MOTOR** | Plan de producción y diagrama de producción (fases y semanas) | Solo carpeta | Por definir |
-| **FONDO** | Financiación y presupuesto | Solo carpeta | Por definir |
+| **FONDO** | Presupuesto y financiación | **Dentro de ORDEN** como pestaña «Presupuesto» (decidido el 24-11; ver `FONDO-EN-ORDEN.md`) | En `modules.ORDEN.budget` |
 
 ## Piezas comunes (chat central)
 
