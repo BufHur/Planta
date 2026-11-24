@@ -58,7 +58,30 @@ Fuentes con importe y estado (previsto, pedido, conseguido): fondos propios, mic
 subvención o ayuda, patrocinio, aportación en especie. Balance: presupuesto frente a financiación
 conseguida y prevista.
 
-### 5. Exportar
+### 5. Modelo del ICAA (potente si lo pides; añadido por Juan el 24-11)
+
+Para quien vaya a pedir una ayuda pública o necesite presentar el presupuesto en el formato
+oficial del Instituto de la Cinematografía y de las Artes Audiovisuales.
+
+- Un interruptor «Ver como modelo ICAA» que reorganiza las mismas líneas en los capítulos del
+  modelo oficial de presupuesto, sin duplicar datos. Capítulos de referencia (comprobar con el
+  modelo oficial vigente antes de darlo por bueno):
+  01 Guion y música · 02 Personal artístico · 03 Equipo técnico · 04 Escenografía ·
+  05 Estudios de rodaje y sonorización y varios de producción · 06 Maquinaria de rodaje y
+  transportes · 07 Viajes, hoteles y comidas · 08 Película virgen o soporte · 09 Laboratorio y
+  postproducción · 10 Seguros · 11 Gastos generales · 12 Gastos de explotación, comerciales y
+  financieros.
+- Cada línea lleva su código ICAA (capítulo y concepto). Se pone solo a partir de la partida
+  sencilla y de su origen (una persona del equipo técnico va al 03, el reparto al 02, las dietas
+  al 07…) y se puede cambiar a mano.
+- Las partidas que el modelo pide y la app no sabe calcular se muestran vacías, para rellenar.
+- Exporta en el formato del modelo (PDF y hoja de cálculo con sus capítulos, conceptos y
+  totales).
+- **Antes de programarlo**, conseguir el modelo oficial vigente (la hoja del ICAA o la orden que
+  lo publica) y ajustar capítulos y conceptos a él. Si no se puede comprobar, avisar al central:
+  no se publica un «modelo ICAA» que no coincida con el oficial.
+
+### 6. Exportar
 
 PDF del presupuesto con cabecera y pie comunes (resumen por partidas y detalle) y una hoja de
 cálculo (CSV o Excel) para quien quiera seguir en otra herramienta.
@@ -86,8 +109,9 @@ No hace falta cambiar el contrato: las tarifas viven en las líneas del presupue
 
 ## No ahora
 
-Modelo oficial del ICAA, nóminas y Seguridad Social, varias monedas, comparar versiones del
-presupuesto.
+Nóminas y Seguridad Social (cálculo de costes laborales: depende de convenios y cambia cada año;
+mejor más adelante y revisado por alguien de producción o gestoría), varias monedas, comparar
+versiones del presupuesto.
 
 ## Cómo saber que está bien
 
