@@ -164,3 +164,60 @@ test("la hoja de cálculo ICAA cuadra con la pantalla y avisa del disclaimer", (
   assert.ok(csv.includes("Fuera del modelo: imprevistos (10 %);;;"));
   assert.ok(csv.includes("Coste de realización"));
 });
+
+// Los huecos vacíos del modelo se ocupan primero y ningún código sale dos veces.
+const duplicates = (view) => { const seen = new Set(); return rows(view).map((item) => item.code).filter((code) => (seen.has(code) ? true : (seen.add(code), false))); };
+
+test("con todas las cuentas ningún código se repite y Marta ocupa el hueco 02.02.01", () => {
+  let plan = examplePlan();
+  const lines = budgetLines(example, plan);
+  plan = editLine(plan, find(lines, "Marta Pérez"), { price: 200 });
+  plan = editLine(plan, find(lines, "Daniel Ruiz"), { price: 100, icaa: "02.01" });
+  for (const showAll of [true, false]) {
+    const view = buildIcaa(example, plan, { showAll });
+    assert.deepEqual(duplicates(view), [], `showAll=${showAll}`);
+    assert.equal(row(view, "02.02.01").label, "Marta Pérez (LUCÍA)");
+    assert.equal(row(view, "02.01.01").label, "Daniel Ruiz (TONI)");
+  }
+  // Los huecos que sobran siguen vacíos detrás, y las cuentas con nombre no se tocan.
+  const all = buildIcaa(example, plan, { showAll: true });
+  assert.equal(row(all, "02.02.02").lines.length, 0);
+  assert.equal(row(all, "03.03.01").label, "Director de fotografía.");
+  assert.equal(rows(all).filter((item) => item.code.startsWith("02.02.")).length, 8);
+});
+
+test("con 9 personas en 02.02 (Marta, Daniel y 7 más), las 8 primeras llenan los huecos y la novena sale 02.02.09", () => {
+  let plan = examplePlan();
+  const lines = budgetLines(example, plan);
+  plan = editLine(plan, find(lines, "Marta Pérez"), { price: 10 });
+  plan = editLine(plan, find(lines, "Daniel Ruiz"), { price: 10 });
+  for (let n = 1; n <= 7; n += 1) plan = addLine(plan, { chapter: 3, concept: `Actor ${n}`, price: 10, icaa: "02.02" }).plan;
+  for (const showAll of [true, false]) {
+    const view = buildIcaa(example, plan, { showAll });
+    assert.deepEqual(duplicates(view), []);
+    assert.equal(row(view, "02.02.01").label, "Marta Pérez (LUCÍA)");
+    assert.equal(row(view, "02.02.02").label, "Daniel Ruiz (TONI)");
+    assert.equal(row(view, "02.02.08").label, "Actor 6");
+    assert.equal(row(view, "02.02.09").label, "Actor 7");
+    assert.equal(row(view, "02.02.10"), undefined);
+  }
+});
+
+test("un hueco sin nombre en una cuenta con nombres (03.01.06) también se ocupa antes de seguir numerando", () => {
+  let plan = examplePlan();
+  plan = addLine(plan, { chapter: 2, concept: "Script — Eva", price: 50, icaa: "03.01" }).plan;
+  plan = addLine(plan, { chapter: 2, concept: "Ayudante extra", price: 50, icaa: "03.01" }).plan;
+  const view = buildIcaa(example, plan);
+  assert.equal(row(view, "03.01.06").label, "Script — Eva");
+  assert.equal(row(view, "03.01.07").label, "Ayudante extra");
+  assert.deepEqual(duplicates(buildIcaa(example, plan, { showAll: true })), []);
+});
+
+test("la hoja de cálculo ICAA no repite códigos con los huecos del modelo", () => {
+  let plan = examplePlan();
+  const lines = budgetLines(example, plan);
+  plan = editLine(plan, find(lines, "Marta Pérez"), { price: 200 });
+  const codes = icaaCsv(example, plan).split("\r\n").map((line) => line.split(";")[0]).filter((code) => /^\d\d\.\d\d\.\d\d$/.test(code));
+  assert.equal(new Set(codes).size, codes.length);
+  assert.ok(codes.includes("02.02.01"));
+});

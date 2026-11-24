@@ -148,18 +148,23 @@ export function buildIcaa(project, plan, { showAll = false } = {}) {
 
   const chapters = ICAA_MODEL.chapters.map((chapter) => {
     const subchapters = chapter.subchapters.map((sub) => {
-      const rows = [];
-      sub.accounts.forEach((account) => {
+      const rows = sub.accounts.map((account) => {
         const accountLines = byAccount.get(account.code) ?? [];
-        rows.push({ code: account.code, label: account.name.trim(), numbered: false, lines: accountLines, total: sum(accountLines.map((line) => ({ total: lineTotal(line) }))) });
+        return { code: account.code, label: account.name.trim(), numbered: false, lines: accountLines, total: sum(accountLines.map((line) => ({ total: lineTotal(line) }))) };
       });
-      // Las líneas que van al subcapítulo se numeran seguidas: desde 01 si las cuentas del modelo
-      // no tienen nombre (reparto) y, si no, a continuación de las oficiales.
-      const blank = sub.accounts.every((account) => !account.name.trim());
-      let next = blank ? 1 : sub.accounts.length + 1;
+      // Las líneas que van al subcapítulo ocupan primero los huecos libres del modelo (cuentas sin
+      // nombre, en orden: reparto 02.02.01, 02.02.02…) y, si no caben, siguen numerándose tras la
+      // última cuenta. Un código nunca sale dos veces; las cuentas con nombre no se tocan.
+      const holes = rows.filter((row) => !row.label && row.lines.length === 0);
+      let next = sub.accounts.length + 1;
       (bySub.get(sub.code) ?? []).forEach((line) => {
-        rows.push({ code: `${sub.code}.${pad(next)}`, label: line.concept, numbered: true, lines: [line], total: lineTotal(line) });
-        next += 1;
+        const hole = holes.shift();
+        if (hole) {
+          Object.assign(hole, { label: line.concept, numbered: true, lines: [line], total: lineTotal(line) });
+        } else {
+          rows.push({ code: `${sub.code}.${pad(next)}`, label: line.concept, numbered: true, lines: [line], total: lineTotal(line) });
+          next += 1;
+        }
       });
       const total = sum(rows);
       return { code: sub.code, name: sub.name, total, rows: showAll ? rows : rows.filter((row) => row.lines.length > 0 && row.total !== 0) };
