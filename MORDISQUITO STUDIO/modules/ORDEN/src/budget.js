@@ -119,3 +119,14 @@ export function budgetTotals(budget, lines) {
   const vat = budget.vat ? round(base * (number(budget.vatRate) / 100)) : 0;
   return { chapters, subtotal, contingency, base, vat, total: round(base + vat), inKind: round(lines.reduce((sum, line) => sum + lineEstimate(line), 0)) };
 }
+
+// Financiación: lo conseguido, lo pedido y lo previsto, y cuánto falta o sobra frente al total.
+// `secured` = conseguido; `expected` = conseguido + pedido + previsto.
+export function fundingBalance(budget, total) {
+  const sum = (status) => round((budget.funding ?? []).filter((item) => item.status === status).reduce((acc, item) => acc + number(item.amount), 0));
+  const secured = sum("conseguido");
+  const asked = sum("pedido");
+  const planned = sum("previsto");
+  const expected = round(secured + asked + planned);
+  return { secured, asked, planned, expected, missingSecured: round(total - secured), missingExpected: round(total - expected) };
+}

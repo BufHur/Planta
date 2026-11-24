@@ -155,3 +155,23 @@ test("totales por partida, imprevistos, IVA opcional y valor de lo cedido", () =
   assert.equal(withVat.total, 1132.02);
   assert.equal(budgetTotals({ ...budget, contingency: 0 }, lines).total, 850.5);
 });
+
+// --- Financiación (parte 4) ---
+import { addFunding, fundingBalance, removeFunding, updateFunding } from "./budget.js";
+
+test("financiación: fuentes con estado y balance frente al presupuesto", () => {
+  let plan = emptyPlan();
+  plan = addFunding(plan, { kind: "Fondos propios", name: "Ahorros", amount: 200, status: "conseguido" });
+  plan = addFunding(plan, { kind: "Subvención o ayuda", name: "Ayuda local", amount: 500, status: "pedido" });
+  plan = addFunding(plan, { kind: "Micromecenazgo", name: "Verkami", amount: 300, status: "previsto" });
+  assert.equal(plan.budget.funding.length, 3);
+  const balance = fundingBalance(plan.budget, 1000);
+  assert.deepEqual([balance.secured, balance.asked, balance.planned, balance.expected], [200, 500, 300, 1000]);
+  assert.equal(balance.missingSecured, 800);
+  assert.equal(balance.missingExpected, 0);
+  const id = plan.budget.funding[1].id;
+  plan = updateFunding(plan, id, { status: "conseguido", amount: "450" });
+  assert.equal(fundingBalance(plan.budget, 1000).secured, 650);
+  assert.equal(fundingBalance(plan.budget, 600).missingExpected, -350);
+  assert.equal(removeFunding(plan, id).budget.funding.length, 2);
+});

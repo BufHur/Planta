@@ -325,3 +325,7 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .presupuesto-vista table.resumen td.importe { width: 140px; }
 .presupuesto-vista table.resumen input.cifra { max-width: 64px; }
 .presupuesto-vista tr.total-fila td, .presupuesto-vista tr.subtotal-fila td { background: var(--papel-hondo); }
+.presupuesto-vista summary { cursor: pointer; list-style: none; }
+.presupuesto-vista summary h2 { display: inline-block; margin: 0 0 8px; }
+.presupuesto-vista summary h2::before { content: "▸ "; }
+.presupuesto-vista details[open] > summary h2::before { content: "▾ "; }

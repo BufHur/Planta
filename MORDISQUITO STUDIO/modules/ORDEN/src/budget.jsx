@@ -1,5 +1,5 @@
 import React from "react";
-import { CHAPTERS, UNITS, addLine, budgetOf, budgetTotals, euro, lineEstimate, lineTotal, setLineFree, updateBudgetSettings } from "./budget.js";
+import { CHAPTERS, FUNDING_KINDS, FUNDING_STATUS, UNITS, addFunding, addLine, budgetOf, budgetTotals, euro, fundingBalance, lineEstimate, lineTotal, removeFunding, setLineFree, updateBudgetSettings, updateFunding } from "./budget.js";
 import { budgetLines, dismissLine, dismissedLines, editLine, restoreAuto, restoreDismissed } from "./budgetAuto.js";
 
 // Presupuesto: partidas sencillas, cada una con sus líneas (concepto, cantidad, unidad, precio).
@@ -15,6 +15,7 @@ export function BudgetView({ project, plan, onChange }) {
       {CHAPTERS.map((chapter) => (
         <ChapterSection key={chapter.id} chapter={chapter} lines={lines.filter((line) => line.chapter === chapter.id)} plan={plan} onChange={onChange} />
       ))}
+      <Funding plan={plan} total={budgetTotals(budgetOf(plan), lines).total} onChange={onChange} />
       <p className="hint">
         Las líneas «auto» salen del plan (equipo y reparto citados, jornadas, localizaciones, desglose y planos de SET); pon el precio y el resto se calcula.
         Si cambias su concepto, cantidad o unidad pasan a manual y ya no se recalculan: «Volver a automática» las devuelve.
@@ -52,6 +53,59 @@ function Summary({ plan, lines, onChange }) {
         </tbody>
       </table>
       {totals.inKind > 0 && <p className="hint">Además, {euro(totals.inKind)} en especie (lo cedido o gratis, que no suma al total).</p>}
+    </section>
+  );
+}
+
+// Financiación: plegada por defecto (para quien la necesite). Fuentes con importe y estado, y
+// el balance frente al total del presupuesto.
+function Funding({ plan, total, onChange }) {
+  const budget = budgetOf(plan);
+  const balance = fundingBalance(budget, total);
+  const edit = (item, fields) => onChange(updateFunding(plan, item.id, fields));
+  const gap = (value) => (value > 0 ? `faltan ${euro(value)}` : value < 0 ? `sobran ${euro(-value)}` : "cubierto");
+  return (
+    <section>
+      <details open={budget.funding.length > 0}>
+        <summary><h2>Financiación</h2></summary>
+        {budget.funding.length > 0 && (
+          <table className="grid presupuesto">
+            <thead><tr><th>Fuente</th><th>Nombre</th><th>Importe</th><th>Estado</th><th /></tr></thead>
+            <tbody>
+              {budget.funding.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <select value={item.kind} onChange={(event) => edit(item, { kind: event.target.value })}>
+                      {[...new Set([...FUNDING_KINDS, item.kind])].map((kind) => <option key={kind}>{kind}</option>)}
+                    </select>
+                  </td>
+                  <td><input value={item.name} placeholder="Nombre (convocatoria, patrocinador…)" onChange={(event) => edit(item, { name: event.target.value })} /></td>
+                  <td><input type="number" min="0" step="any" className="cifra" value={item.amount} onChange={(event) => edit(item, { amount: event.target.value === "" ? "" : Number(String(event.target.value).replace(",", ".")) })} /></td>
+                  <td>
+                    <select value={item.status} onChange={(event) => edit(item, { status: event.target.value })}>
+                      {FUNDING_STATUS.map((status) => <option key={status}>{status}</option>)}
+                    </select>
+                  </td>
+                  <td><button className="x" title="Quitar la fuente" onClick={() => onChange(removeFunding(plan, item.id))}>×</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <button className="add" onClick={() => onChange(addFunding(plan))}>+ Fuente de financiación</button>
+        {budget.funding.length > 0 && (
+          <table className="grid resumen">
+            <tbody>
+              <tr><td>Presupuesto total</td><td className="importe">{euro(total)}</td></tr>
+              <tr><td>Conseguido</td><td className="importe">{euro(balance.secured)}</td></tr>
+              <tr><td>Pedido</td><td className="importe">{euro(balance.asked)}</td></tr>
+              <tr><td>Previsto</td><td className="importe">{euro(balance.planned)}</td></tr>
+              <tr className="total-fila"><td><b>Con lo conseguido</b></td><td className="importe"><b>{gap(balance.missingSecured)}</b></td></tr>
+              <tr className="total-fila"><td><b>Con todo lo previsto y pedido</b></td><td className="importe"><b>{gap(balance.missingExpected)}</b></td></tr>
+            </tbody>
+          </table>
+        )}
+      </details>
     </section>
   );
 }
