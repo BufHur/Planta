@@ -94,7 +94,8 @@ Todo en `modules.ORDEN` (ORDEN es la única que escribe), enlazado por id:
 modules.ORDEN.budget = {
   currency: "EUR", vat: false, vatRate: 21, contingency: 10,
   lines: [{
-    id, chapter,                 // 1-10
+    id, chapter,                 // 1-10 (partidas sencillas)
+    icaa: null,                  // código del modelo ICAA, p. ej. "03.01": se pone solo y se puede cambiar
     concept, quantity, unit,     // "jornada" | "unidad" | "global"
     price, free: false, estimate: null,
     source: { kind: "person" | "per-diem" | "location" | "breakdown" | "equipment", id } | null,
