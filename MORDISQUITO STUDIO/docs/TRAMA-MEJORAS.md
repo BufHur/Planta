@@ -119,6 +119,15 @@ decide en el chat central).
 27. **Ver en la ficha del personaje quién lo interpreta** (reparto de ORDEN) y en qué escenas
     sale. S.
 
+## Hecho
+
+- 30-11-2026: fase 1, puntos 1 a 5 (TRAMA, commits 4334aa8 a b826354). Revisado por el central
+  en la aplicación única. Detalles pendientes:
+  - La cabecera de Informes dice «2 páginas» y el total «1,1 páginas» (una cuenta hojas, la otra
+    octavos).
+  - «Amanecer» cuenta como «Día».
+  - Las notas no viajan a Fountain ni a `.fdx`.
+
 ## Recomendación del central
 
 - **Empezar por la fase 1, puntos 1 a 5** (buscar y reemplazar, notas, informes, voz de cada
