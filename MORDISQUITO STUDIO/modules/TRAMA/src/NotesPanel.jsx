@@ -1,47 +1,26 @@
-import { useEffect, useRef } from "react";
-import { Check, MapPin, Trash2 } from "lucide-react";
+import { Check, MapPin } from "lucide-react";
 import { NOTE_COLORS } from "./notes.js";
 
-// Pestaña «Notas»: lista de las notas del guion, con su color y su texto. Cada una lleva a su sitio, se marca como
-// resuelta o se borra. Las notas no forman parte del guion: solo salen en el PDF si se pide.
-export default function NotesPanel({
-  notes,
-  focusId,
-  filter,
-  includeInPdf,
-  onFilter,
-  onIncludeInPdf,
-  onChange,
-  onDelete,
-  onGo,
-  onAddForScene,
-  onAddForLine,
-}) {
+// Pestaña «Notas»: el índice de las notas del guion. Las notas se escriben y se corrigen en el margen de la página;
+// aquí se ven todas juntas, se marcan como resueltas y cada una lleva a su sitio.
+export default function NotesPanel({ notes, filter, includeInPdf, onFilter, onIncludeInPdf, onResolve, onGo, onAddForScene, onAddForLine }) {
   const open = notes.filter((note) => !note.resolved).length;
   const shown = notes.filter((note) => (filter === "open" ? !note.resolved : filter === "resolved" ? note.resolved : true));
-  const focusRef = useRef(null);
-
-  useEffect(() => {
-    if (!focusId) return;
-    const field = focusRef.current?.querySelector("textarea");
-    field?.focus();
-    focusRef.current?.scrollIntoView({ block: "nearest" });
-  }, [focusId]);
 
   return (
     <div className="notes-panel">
       <div className="notes-head">
+        <p className="notes-hint">
+          Las notas se escriben en el margen de la página: selecciona un fragmento y pulsa Ctrl+Alt+N. Aquí las ves todas y saltas a cada una.
+        </p>
         <div className="notes-actions">
-          <button className="quiet-button" onClick={onAddForLine} title="Nota pegada a la línea donde estás escribiendo">
+          <button className="quiet-button" onClick={onAddForLine} title="Nota pegada a la línea donde estás escribiendo, en el margen de la página">
             Nota en la línea
           </button>
-          <button className="quiet-button" onClick={onAddForScene} title="Nota pegada a la escena donde estás">
+          <button className="quiet-button" onClick={onAddForScene} title="Nota pegada a la escena donde estás, en el margen de la página">
             Nota en la escena
           </button>
         </div>
-        <p className="notes-hint">
-          Para pegar una nota a un fragmento: selecciónalo en el guion y pulsa Ctrl+Alt+N.
-        </p>
         <div className="notes-filter" role="group" aria-label="Qué notas ver">
           {[["all", `Todas (${notes.length})`], ["open", `Pendientes (${open})`], ["resolved", `Resueltas (${notes.length - open})`]].map(([key, text]) => (
             <button key={key} className={filter === key ? "tool-tab active" : "tool-tab"} onClick={() => onFilter(key)}>
@@ -62,47 +41,24 @@ export default function NotesPanel({
         {shown.map((note) => (
           <li
             key={note.id}
-            ref={note.id === focusId ? focusRef : null}
-            className={note.resolved ? "note resolved" : "note"}
+            className={note.resolved ? "note resolved index" : "note index"}
             style={{ "--note-color": NOTE_COLORS.find((color) => color.key === note.color)?.css }}
           >
             <div className="note-meta">
               <span className="note-where">
                 {note.place ? `${note.page ? `Pág. ${note.page}` : ""}${note.sceneLabel || note.sceneTitle ? ` · ${[note.sceneLabel && `ESC. ${note.sceneLabel}`, note.sceneTitle].filter(Boolean).join(" · ")}` : ""}` : "Sin sitio en el guion"}
               </span>
-              <div className="note-colors" role="group" aria-label="Color de la nota">
-                {NOTE_COLORS.map((color) => (
-                  <button
-                    key={color.key}
-                    className={note.color === color.key ? "note-swatch active" : "note-swatch"}
-                    style={{ background: color.css }}
-                    title={color.label}
-                    aria-label={color.label}
-                    aria-pressed={note.color === color.key}
-                    onClick={() => onChange(note.id, { color: color.key })}
-                  />
-                ))}
-              </div>
             </div>
             {note.quote && <blockquote className="note-quote">«{note.quote}»</blockquote>}
-            <textarea
-              rows={3}
-              value={note.body}
-              placeholder="Escribe la nota"
-              aria-label="Texto de la nota"
-              onChange={(event) => onChange(note.id, { body: event.target.value })}
-            />
+            <p className="note-body">{note.body || "Nota vacía"}</p>
             <div className="note-actions">
-              <button className="quiet-button" onClick={() => onGo(note)} disabled={!note.place} title="Ir al guion, donde está la nota">
+              <button className="quiet-button" onClick={() => onGo(note)} disabled={!note.place} title="Ir a la nota en la página del guion">
                 <MapPin size={14} />
-                Ir
+                Ir a la nota
               </button>
-              <button className={note.resolved ? "quiet-button active" : "quiet-button"} onClick={() => onChange(note.id, { resolved: !note.resolved })} aria-pressed={note.resolved}>
+              <button className={note.resolved ? "quiet-button active" : "quiet-button"} onClick={() => onResolve(note.id, !note.resolved)} aria-pressed={note.resolved}>
                 <Check size={14} />
                 {note.resolved ? "Resuelta" : "Marcar como resuelta"}
-              </button>
-              <button className="icon-button" title="Borrar la nota" aria-label="Borrar la nota" onClick={() => onDelete(note.id)}>
-                <Trash2 size={15} />
               </button>
             </div>
           </li>

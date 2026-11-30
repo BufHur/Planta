@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import {
   Check,
   ChevronDown,
+  ChevronUp,
   Download,
   Database,
   FileDown,
@@ -75,7 +76,8 @@ import { downloadStoryPdf } from "./exporters/storyPdf.js";
 import { downloadCardsPdf } from "./exporters/cardsPdf.js";
 import { buildReports, characterCues } from "./reports.js";
 import { downloadReportsPdf } from "./exporters/reportsPdf.js";
-import { NOTE_COLORS, createNote, notesForPdf, notesWithPlaces, sortNotes } from "./notes.js";
+import MarginNotes, { NOTE_HEIGHT } from "./MarginNotes.jsx";
+import { NOTE_COLORS, createNote, notesForPdf, notesWithPlaces, sortNotes, stepNote, visibleNotes } from "./notes.js";
 import { countMentions, findMatches, renameMentions, replaceAllMatches, replaceMatch } from "./searchTools.js";
 import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
 import { MORE_TEXT, SCREENPLAY_PAGE, fragmentText, layoutScreenplay } from "./screenplayFormat.js";
@@ -264,6 +266,10 @@ function App() {
   // Notas: qué lista se ve, cuál se acaba de crear (para ir a su texto) y si el PDF las lleva al final.
   const [noteFilter, setNoteFilter] = useState("all");
   const [noteFocusId, setNoteFocusId] = useState(null);
+  // Notas en el margen de la página: cuál está abierta, qué notas se ven («all», «pending», «none») y dónde cae cada una.
+  const [activeNoteId, setActiveNoteId] = useState(null);
+  const [noteView, setNoteView] = useState("all");
+  const [marginLayout, setMarginLayout] = useState(() => new Map());
   const [includeNotesInPdf, setIncludeNotesInPdf] = useState(false);
   // Escaleta: lista o tarjetas, y qué trama se ve.
   const [outlineMode, setOutlineMode] = useState("lista");
@@ -589,6 +595,9 @@ function App() {
     () => sortNotes(notesWithPlaces(doc.notes ?? [], doc.blocks, paginatedBlocks, numbering), doc.blocks),
     [doc.notes, doc.blocks, paginatedBlocks, numbering],
   );
+  const visibleNoteList = useMemo(() => visibleNotes(placedNotes, noteView), [placedNotes, noteView]);
+  const hasMarginNotes = !focusMode && view === "guion" && visibleNoteList.length > 0;
+  const activeNoteIndex = visibleNoteList.findIndex((note) => note.id === activeNoteId);
   const noteMarks = useMemo(() => {
     const marks = new Map();
     placedNotes.forEach((note) => {
@@ -622,14 +631,15 @@ function App() {
     const stage = stageRef.current;
     if (!stage || typeof ResizeObserver === "undefined") return undefined;
     const fit = () => {
-      const zoom = Math.min(1, Math.max(0.55, (stage.clientWidth - 32) / 794));
+      // Con notas en el margen, la hoja deja sitio a la derecha (250 px).
+      const zoom = Math.min(1, Math.max(0.55, (stage.clientWidth - 32) / (stage.dataset.margin === "1" ? 794 + 250 : 794)));
       stage.style.setProperty("--page-zoom", String(Math.round(zoom * 1000) / 1000));
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [embedded.status]);
+  }, [embedded.status, hasMarginNotes]);
 
   // Modo concentración: Esc sale; Ctrl+Mayús+F entra o sale. Con el modo puesto, el cursor se mantiene a media altura.
   function toggleFocusMode(force) {
@@ -1493,6 +1503,7 @@ function App() {
     const editor = document.querySelector(".page-editor");
     let blockId = null;
     let quote = "";
+    let start = null;
     if (kind === "selection" && editor) {
       const selection = getEditorSelection(editor);
       if (selection) {
@@ -1500,6 +1511,7 @@ function App() {
         const text = liveBlockText(blockId);
         const sameBlock = selection.startBlockNode === selection.endBlockNode || selection.endBlockNode.dataset.blockId === blockId;
         quote = text.slice(selection.startOffset, sameBlock ? selection.endOffset : text.length);
+        start = selection.startOffset;
       } else {
         const node = getSelectedBlockNode(editor);
         blockId = node?.dataset.blockId ?? null;
@@ -1508,35 +1520,166 @@ function App() {
     if (kind === "scene") blockId = activeScene?.id ?? null;
     if (!blockId) blockId = kind === "line" || kind === "selection" ? doc.activeId : null;
     if (!blockId) return;
-    const note = createNote({ blockId, quote, color: "amarillo" });
+    const note = createNote({ blockId, quote, start });
     patchDocument((current) => ({ ...current, notes: [...(current.notes ?? []), note] }));
+    // La nota se escribe en el margen de la página, a la altura de su fragmento: no se salta a la pestaña Notas.
+    setNoteView((mode) => (mode === "none" ? "all" : mode));
+    setView("guion");
+    setActiveNoteId(note.id);
     setNoteFocusId(note.id);
-    setNoteFilter("all");
-    setView("notas");
   }
-  function updateNote(id, patch) {
-    patchDocument((current) => ({ ...current, notes: (current.notes ?? []).map((note) => (note.id === id ? { ...note, ...patch } : note)) }));
+  function updateNote(id, patch, options = {}) {
+    patchDocument((current) => ({ ...current, notes: (current.notes ?? []).map((note) => (note.id === id ? { ...note, ...patch } : note)) }), options);
   }
   function deleteNote(id) {
+    setActiveNoteId((current) => (current === id ? null : current));
     patchDocument((current) => ({ ...current, notes: (current.notes ?? []).filter((note) => note.id !== id) }));
   }
-  function goToNote(note) {
-    if (!note.place) return;
+  // Cierra la nota abierta; una nota que se queda vacía se quita.
+  function closeNote(id) {
+    setActiveNoteId((current) => (current === id ? null : current));
+    setNoteFocusId(null);
+    const note = (docRef.current.notes ?? []).find((item) => item.id === id);
+    if (note && !note.body.trim()) patchDocument((current) => ({ ...current, notes: (current.notes ?? []).filter((item) => item.id !== id) }), { history: false });
+  }
+  function openNote(id) {
+    setActiveNoteId(id);
+    setNoteFocusId(id);
+  }
+  // Lleva la página a una nota y la abre (sin poner el cursor en ella).
+  function showNote(note) {
+    setNoteView((mode) => (mode === "none" || (mode === "pending" && note.resolved) ? "all" : mode));
     setView("guion");
-    focusBlock(note.place.blockId, note.place.start ?? "start");
+    setActiveNoteId(note.id);
+    setNoteFocusId(null);
+    window.setTimeout(() => document.querySelector(`[data-note-id="${note.id}"]`)?.scrollIntoView({ block: "center" }), 120);
+  }
+  function goToNote(note) {
+    if (note.place) showNote(note);
+  }
+  // Nota anterior / siguiente, en el orden del guion.
+  function stepToNote(direction) {
+    const next = stepNote(visibleNoteList, activeNoteId, direction, doc.blocks, doc.activeId);
+    if (next) showNote(next);
   }
 
   const addNoteRef = useRef(() => {});
   addNoteRef.current = addNote;
+  const stepNoteRef = useRef(() => {});
+  stepNoteRef.current = stepToNote;
+  const closeNoteRef = useRef(() => {});
+  closeNoteRef.current = closeNote;
   useEffect(() => {
     const onKey = (event) => {
-      if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.shiftKey || event.key.toLowerCase() !== "n") return;
-      event.preventDefault();
-      addNoteRef.current("selection");
+      if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        addNoteRef.current("selection");
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        stepNoteRef.current(event.key === "ArrowDown" ? 1 : -1);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // Un clic fuera de la nota abierta la guarda y la cierra.
+  useEffect(() => {
+    if (!activeNoteId) return undefined;
+    const onDown = (event) => {
+      if (event.target?.closest?.(`[data-note-id="${activeNoteId}"], .note-nav`)) return;
+      closeNoteRef.current(activeNoteId);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [activeNoteId]);
+
+  // Dónde cae cada nota: a la altura de su fragmento, en el margen de su página; las que caen cerca se apilan sin taparse.
+  useLayoutEffect(() => {
+    if (!hasMarginNotes) {
+      setMarginLayout((current) => (current.size ? new Map() : current));
+      return undefined;
+    }
+    let frame = 0;
+    const measure = () => {
+      const stage = stageRef.current;
+      if (!stage) return;
+      const zoom = Number.parseFloat(stage.style.getPropertyValue("--page-zoom")) || 1;
+      const articles = [...stage.querySelectorAll(".screenplay-page")];
+      const byPage = new Map();
+      visibleNoteList.forEach((note) => {
+        let rect = null;
+        let article = null;
+        const range = note.quote && note.place.start != null ? rangeForTextSpan(note.place.blockId, note.place.start, note.place.start + note.quote.length) : null;
+        if (range) {
+          rect = range.getBoundingClientRect();
+          article = range.startContainer.parentElement?.closest(".screenplay-page");
+        }
+        if (!rect || !article) {
+          const node = fragmentNodes(note.place.blockId)[0];
+          if (!node) return;
+          rect = node.getBoundingClientRect();
+          article = node.closest(".screenplay-page");
+        }
+        const page = articles.indexOf(article);
+        if (page < 0) return;
+        const top = (rect.top - article.getBoundingClientRect().top) / zoom;
+        byPage.set(page, [...(byPage.get(page) ?? []), { id: note.id, top }]);
+      });
+      const next = new Map();
+      byPage.forEach((list, page) => {
+        list.sort((a, b) => a.top - b.top);
+        let floor = 0;
+        next.set(page, list.map((item) => {
+          const top = Math.max(item.top, floor);
+          floor = top + (item.id === activeNoteId ? NOTE_HEIGHT.open : NOTE_HEIGHT.closed) + 6;
+          return { id: item.id, top: Math.round(top) };
+        }));
+      });
+      const same = (a, b) => a.size === b.size && [...a].every(([page, list]) => b.get(page)?.length === list.length && list.every((item, index) => b.get(page)[index].id === item.id && b.get(page)[index].top === item.top));
+      setMarginLayout((current) => (same(current, next) ? current : next));
+    };
+    const schedule = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("resize", schedule);
+    const observer = typeof ResizeObserver === "undefined" || !stageRef.current ? null : new ResizeObserver(schedule);
+    observer?.observe(stageRef.current);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      observer?.disconnect();
+    };
+  }, [hasMarginNotes, visibleNoteList, activeNoteId, doc.blocks, paginatedBlocks]);
+
+  // El fragmento de cada nota, subrayado con el color de la nota (más fuerte el de la nota abierta).
+  useEffect(() => {
+    if (!globalThis.CSS?.highlights || typeof Highlight === "undefined") return undefined;
+    const names = [...NOTE_COLORS.map((color) => `trama-note-${color.key}`), "trama-note-active"];
+    const clear = () => names.forEach((name) => CSS.highlights.delete(name));
+    clear();
+    if (!hasMarginNotes) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const groups = {};
+      visibleNoteList.forEach((note) => {
+        const length = note.quote ? note.quote.length : liveBlockText(note.place.blockId).length;
+        const from = note.quote ? note.place.start : 0;
+        if (from == null || !length) return;
+        const range = rangeForTextSpan(note.place.blockId, from, from + length);
+        if (!range) return;
+        const key = note.id === activeNoteId ? "active" : note.color;
+        (groups[key] ||= []).push(range);
+      });
+      Object.entries(groups).forEach(([key, list]) => CSS.highlights.set(`trama-note-${key}`, new Highlight(...list)));
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      clear();
+    };
+  }, [hasMarginNotes, visibleNoteList, activeNoteId, doc.blocks, paginatedBlocks]);
 
   function updateSceneMeta(sceneId, updates) {
     updateBlock(sceneId, updates);
@@ -2034,7 +2177,7 @@ function App() {
           }}
         />
 
-        <section className="editor-stage" aria-label="Editor de guion" ref={stageRef}>
+        <section className="editor-stage" aria-label="Editor de guion" ref={stageRef} data-margin={hasMarginNotes ? "1" : "0"}>
           <div className="floating-tools">
             <button className={view === "guion" ? "tool-tab active" : "tool-tab"} onClick={() => setView("guion")}>
               <FileText size={15} />
@@ -2147,13 +2290,11 @@ function App() {
           {view === "notas" && (
             <NotesPanel
               notes={placedNotes}
-              focusId={noteFocusId}
               filter={noteFilter}
               includeInPdf={includeNotesInPdf}
               onFilter={setNoteFilter}
               onIncludeInPdf={setIncludeNotesInPdf}
-              onChange={updateNote}
-              onDelete={deleteNote}
+              onResolve={(id, resolved) => updateNote(id, { resolved })}
               onGo={goToNote}
               onAddForScene={() => addNote("scene")}
               onAddForLine={() => addNote("line")}
@@ -2226,7 +2367,7 @@ function App() {
             />
           )}
 
-          <div className="screenplay-pages" aria-label="Paginas A4 del guion" hidden={view !== "guion"}>
+          <div className={hasMarginNotes ? "screenplay-pages has-notes" : "screenplay-pages"} aria-label="Paginas A4 del guion" hidden={view !== "guion"}>
             {paginatedBlocks.map((page, pageIndex) => (
               <article
                 key={pageIndex}
@@ -2275,9 +2416,40 @@ function App() {
                   ))}
                 </div>
                 <span className="page-number">{pageIndex + 1}.</span>
+                {hasMarginNotes && (marginLayout.get(pageIndex)?.length ?? 0) > 0 && (
+                  <MarginNotes
+                    items={marginLayout.get(pageIndex).map(({ id, top }) => ({ note: visibleNoteList.find((note) => note.id === id), top })).filter((item) => item.note)}
+                    activeId={activeNoteId}
+                    focusId={noteFocusId}
+                    onOpen={openNote}
+                    onClose={closeNote}
+                    onChange={updateNote}
+                    onDelete={deleteNote}
+                  />
+                )}
               </article>
             ))}
           </div>
+          {view === "guion" && !focusMode && placedNotes.length > 0 && (
+            <div className="note-nav" role="group" aria-label="Repasar las notas">
+              <button className="quiet-button" onClick={() => stepToNote(-1)} disabled={!visibleNoteList.length} title="Nota anterior (Ctrl+Alt+↑)">
+                <ChevronUp size={14} />
+                Nota anterior
+              </button>
+              <span className="note-nav-count" aria-live="polite">
+                {activeNoteIndex >= 0 ? activeNoteIndex + 1 : "–"} / {visibleNoteList.length}
+              </span>
+              <button className="quiet-button" onClick={() => stepToNote(1)} disabled={!visibleNoteList.length} title="Nota siguiente (Ctrl+Alt+↓)">
+                Nota siguiente
+                <ChevronDown size={14} />
+              </button>
+              <select value={noteView} onChange={(event) => setNoteView(event.target.value)} aria-label="Qué notas se ven en la página">
+                <option value="all">Todas las notas</option>
+                <option value="pending">Solo pendientes</option>
+                <option value="none">Ocultar las notas</option>
+              </select>
+            </div>
+          )}
         </section>
 
         <div

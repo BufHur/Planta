@@ -1437,3 +1437,50 @@ test("Tarjetas: mover una escena cambia el orden en el guion sin tocar ids, resp
   const pagesFor = (count) => buildCardsPdf(Array.from({ length: count }, (_, i) => item(i + 1)), { title: "La cena" }).getNumberOfPages();
   assert.deepEqual([pagesFor(6), pagesFor(7), pagesFor(13)], [1, 2, 3]);
 });
+
+test("Notas en la página: repasar en el orden del guion, ocultar resueltas o todas, y el fragmento se encuentra donde se creó", async () => {
+  const { createNote, locateNote, notesWithPlaces, sortNotes, stepNote, visibleNotes, sanitizeNotes } = await import("./notes.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+  const actions = blocks.filter((b) => b.type === "action");
+  const mk = (block, extra = {}) => createNote({ blockId: block.id, quote: block.text.slice(0, 6), start: 0, ...extra });
+  const n3 = mk(actions[2]);
+  const n1 = mk(actions[0], { color: "rosa" });
+  const n2 = mk(actions[1]);
+  n2.resolved = true;
+  const placed = sortNotes(notesWithPlaces([n3, n1, n2], blocks, layoutScreenplay(blocks), sceneNumbering(blocks)), blocks);
+  assert.deepEqual(placed.map((n) => n.id), [n1.id, n2.id, n3.id]);
+
+  // Ocultar resueltas o todas
+  assert.deepEqual(visibleNotes(placed, "all").map((n) => n.id), [n1.id, n2.id, n3.id]);
+  assert.deepEqual(visibleNotes(placed, "pending").map((n) => n.id), [n1.id, n3.id]);
+  assert.deepEqual(visibleNotes(placed, "none"), []);
+
+  // Nota siguiente y anterior recorren las notas en el orden del guion, con vuelta
+  const list = visibleNotes(placed, "all");
+  assert.equal(stepNote(list, n1.id, 1).id, n2.id);
+  assert.equal(stepNote(list, n3.id, 1).id, n1.id);
+  assert.equal(stepNote(list, n1.id, -1).id, n3.id);
+  assert.equal(stepNote(list, n3.id, -1).id, n2.id);
+  // Sin nota abierta, se parte del cursor: la siguiente desde ahí y la anterior antes de ahí
+  assert.equal(stepNote(list, null, 1, blocks, actions[1].id).id, n2.id);
+  assert.equal(stepNote(list, null, -1, blocks, actions[1].id).id, n1.id);
+  assert.equal(stepNote(list, null, 1, blocks, blocks.at(-1).id).id, n1.id);
+  assert.equal(stepNote([], null, 1, blocks, null), null);
+  // Recorrer todas, una por una, las visita todas sin repetir
+  const seen = [];
+  let current = null;
+  for (let i = 0; i < list.length; i += 1) {
+    current = stepNote(list, current?.id ?? null, 1, blocks, blocks[0].id);
+    seen.push(current.id);
+  }
+  assert.deepEqual(seen, list.map((n) => n.id));
+
+  // El fragmento: si el texto aparece dos veces en el bloque, vale el sitio donde se creó (start)
+  const twice = { id: "b", type: "action", text: "ya ya llegó" };
+  const second = createNote({ blockId: "b", quote: "ya", start: 3 });
+  assert.equal(locateNote(second, [twice]).start, 3);
+  assert.equal(locateNote({ ...second, start: 7 }, [twice]).start, 0); // ya no está ahí: la primera aparición
+  assert.equal(sanitizeNotes([second])[0].start, 3);
+  assert.equal(sanitizeNotes([{ id: "z", start: -4 }])[0].start, undefined);
+});

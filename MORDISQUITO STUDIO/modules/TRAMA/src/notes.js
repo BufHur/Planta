@@ -23,10 +23,11 @@ export function newNoteId() {
   return `nt_${Date.now().toString(36)}${counter.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function createNote({ blockId, quote = "", color = "amarillo", body = "" }) {
+export function createNote({ blockId, quote = "", start = null, color = "amarillo", body = "" }) {
   return {
     id: newNoteId(),
     blockId,
+    ...(Number.isInteger(start) && start >= 0 ? { start } : {}),
     quote: String(quote ?? "").replace(/\s+/g, " ").trim().slice(0, 300),
     color: COLOR_KEYS.includes(color) ? color : "amarillo",
     body: String(body ?? ""),
@@ -44,6 +45,7 @@ export function sanitizeNotes(raw) {
     .map((note) => ({
       id: note.id,
       blockId: String(note.blockId ?? ""),
+      ...(Number.isInteger(note.start) && note.start >= 0 ? { start: note.start } : {}),
       quote: String(note.quote ?? ""),
       color: COLOR_KEYS.includes(note.color) ? note.color : "amarillo",
       body: String(note.body ?? ""),
@@ -59,7 +61,10 @@ export function locateNote(note, blocks) {
   const own = blocks.find((block) => block.id === note.blockId);
   if (own) {
     if (!quote) return { blockId: own.id, start: null };
-    const at = String(own.text ?? "").indexOf(quote);
+    const text = String(own.text ?? "");
+    // El sitio donde se creó, si el fragmento sigue ahí; si no, su primera aparición en el bloque.
+    if (Number.isInteger(note.start) && text.slice(note.start, note.start + quote.length) === quote) return { blockId: own.id, start: note.start };
+    const at = text.indexOf(quote);
     return { blockId: own.id, start: at >= 0 ? at : null };
   }
   if (quote) {
@@ -69,6 +74,27 @@ export function locateNote(note, blocks) {
     }
   }
   return null;
+}
+
+// Qué notas se ven en las páginas: «all» (todas), «pending» (solo las pendientes) o «none» (ninguna, para leer limpio).
+// Solo las que tienen sitio en el guion.
+export function visibleNotes(placed, mode = "all") {
+  if (mode === "none") return [];
+  return placed.filter((note) => note.place && (mode !== "pending" || !note.resolved));
+}
+
+// La nota anterior o siguiente, en el orden del guion (con vuelta al otro extremo). `list`: las notas visibles ya
+// ordenadas. Si no hay una nota abierta, se parte del bloque donde está el cursor (`blockId`): la siguiente es la primera
+// desde ahí y la anterior, la última antes de ahí. Devuelve la nota o null si no hay ninguna.
+export function stepNote(list, currentId, direction, blocks = [], blockId = null) {
+  if (!list.length) return null;
+  const at = list.findIndex((note) => note.id === currentId);
+  if (at >= 0) return list[(at + (direction < 0 ? -1 : 1) + list.length) % list.length];
+  const order = new Map(blocks.map((block, index) => [block.id, index]));
+  const here = order.get(blockId) ?? -1;
+  const position = (note) => order.get(note.place.blockId) ?? Infinity;
+  if (direction < 0) return [...list].reverse().find((note) => position(note) < here) ?? list.at(-1);
+  return list.find((note) => position(note) >= here) ?? list[0];
 }
 
 // Las notas con su sitio: página (del layout), escena (su encabezado) y número de escena tal como se enseña.
