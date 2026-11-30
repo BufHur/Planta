@@ -77,7 +77,7 @@ import { downloadCardsPdf } from "./exporters/cardsPdf.js";
 import { buildReports, characterCues } from "./reports.js";
 import { downloadReportsPdf } from "./exporters/reportsPdf.js";
 import MarginNotes, { NOTE_HEIGHT } from "./MarginNotes.jsx";
-import { NOTE_COLORS, createNote, notesForPdf, notesWithPlaces, sortNotes, stepNote, visibleNotes } from "./notes.js";
+import { NOTE_COLORS, createNote, locateNote, notesForPdf, notesWithPlaces, sortNotes, stepNote, visibleNotes } from "./notes.js";
 import { countMentions, findMatches, renameMentions, replaceAllMatches, replaceMatch } from "./searchTools.js";
 import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
 import { MORE_TEXT, SCREENPLAY_PAGE, fragmentText, layoutScreenplay } from "./screenplayFormat.js";
@@ -468,6 +468,23 @@ function App() {
     });
     return map;
   }, [scenes, threads, doc.cards]);
+  // Notas sin resolver por escena (para el número pequeño de cada tarjeta).
+  const openNotesByScene = useMemo(() => {
+    const sceneOf = new Map();
+    let heading = null;
+    doc.blocks.forEach((block) => {
+      if (block.type === "scene-heading") heading = block.id;
+      sceneOf.set(block.id, heading);
+    });
+    const counts = new Map();
+    (doc.notes ?? []).forEach((note) => {
+      if (note.resolved) return;
+      const place = locateNote(note, doc.blocks);
+      const sceneId = place ? sceneOf.get(place.blockId) : null;
+      if (sceneId) counts.set(sceneId, (counts.get(sceneId) ?? 0) + 1);
+    });
+    return counts;
+  }, [doc.notes, doc.blocks]);
   const cardItems = useMemo(
     () =>
       scenes.map((scene) => {
@@ -486,10 +503,11 @@ function App() {
           threadColor: thread?.color ?? null,
           pages: measures.get(scene.id)?.pageRange ?? "",
           characters: scene.characters,
+          openNotes: openNotesByScene.get(scene.id) ?? 0,
           sequenceHeader: numberingMode === "sequences" && info?.startsSequence ? (info.sequenceTitle ? `SEC. ${info.sequence} · ${info.sequenceTitle}` : `SEC. ${info.sequence}`) : "",
         };
       }),
-    [scenes, doc.cards, doc.blocks, threads, numbering, numberingMode, measures],
+    [scenes, doc.cards, doc.blocks, threads, numbering, numberingMode, measures, openNotesByScene],
   );
 
   function updateCard(id, patch) {

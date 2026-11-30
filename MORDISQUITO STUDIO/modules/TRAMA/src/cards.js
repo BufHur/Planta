@@ -10,21 +10,24 @@ export const CARD_STATUSES = [
   { key: "revisada", label: "Revisada" },
 ];
 
-// Ocho colores para las tramas (armonizados con los tokens del design-system).
+// Ocho colores para las tramas: los de etiqueta del design-system (--etiqueta-…). En pantalla se usa la variable CSS;
+// el hexadecimal (el mismo valor) es para los PDF, que no leen CSS.
+const label = (key, name, hex) => ({ key, label: name, css: `var(--etiqueta-${key})`, hex });
 export const THREAD_COLORS = [
-  { key: "rojo", label: "Rojo", css: "#8b2e23" },
-  { key: "ocre", label: "Ocre", css: "#c58d42" },
-  { key: "verde", label: "Verde", css: "#5b7f5a" },
-  { key: "azul", label: "Azul", css: "#4a6f8f" },
-  { key: "violeta", label: "Violeta", css: "#7a5a8a" },
-  { key: "rosa", label: "Rosa", css: "#c2788a" },
-  { key: "turquesa", label: "Turquesa", css: "#4f8f8a" },
-  { key: "gris", label: "Gris", css: "#6f6f6f" },
+  label("rojo", "Rojo", "#8b2e23"),
+  label("ocre", "Ocre", "#c58d42"),
+  label("verde", "Verde", "#5b7f5a"),
+  label("azul", "Azul", "#4a6f8f"),
+  label("violeta", "Violeta", "#7a5a8a"),
+  label("rosa", "Rosa", "#c2788a"),
+  label("turquesa", "Turquesa", "#4f8f8a"),
+  label("gris", "Gris", "#6f6f6f"),
 ];
 const COLOR_KEYS = THREAD_COLORS.map((color) => color.key);
 const STATUS_KEYS = CARD_STATUSES.map((status) => status.key);
 
 export const threadCss = (key) => THREAD_COLORS.find((color) => color.key === key)?.css ?? THREAD_COLORS[7].css;
+export const threadHex = (key) => THREAD_COLORS.find((color) => color.key === key)?.hex ?? THREAD_COLORS[7].hex;
 
 let counter = 0;
 export function newThreadId() {

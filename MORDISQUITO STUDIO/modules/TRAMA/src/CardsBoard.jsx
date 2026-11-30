@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { FileDown, Plus, Trash2, Undo2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileDown, Plus, StickyNote, Trash2, Undo2 } from "lucide-react";
 import { CARD_STATUSES, THREAD_COLORS, newThreadId, threadCss } from "./cards.js";
 
 // Escaleta en tarjetas (corcho): una por escena. Arrastrar una tarjeta mueve la escena entera en el guion; doble clic
@@ -119,7 +119,9 @@ export default function CardsBoard({
       {items.length === 0 && <p className="empty-note">Aún no hay escenas. Crea la primera tarjeta o escribe un encabezado en el guion.</p>}
 
       <div className="cards-grid">
-        {shown.map((item) => (
+        {shown.map((item) => {
+          const position = items.findIndex((entry) => entry.id === item.id);
+          return (
           <Fragment key={item.id}>
             {grouped && item.sequenceHeader && <div className="cards-sequence">{item.sequenceHeader}</div>}
             <article
@@ -142,7 +144,15 @@ export default function CardsBoard({
             >
               {item.threadId && <span className="card-thread" style={{ background: threadCss(item.threadColor) }} title={item.threadName || "Trama"} />}
               <div className="card-top">
-                <b className="card-number">{item.label ? `ESC. ${item.label}` : "ESC."}</b>
+                <b className="card-number">
+                  {item.label ? `ESC. ${item.label}` : "ESC."}
+                  {item.openNotes > 0 && (
+                    <span className="card-notes" title={`${item.openNotes} ${item.openNotes === 1 ? "nota sin resolver" : "notas sin resolver"}`} aria-label={`${item.openNotes} notas sin resolver`}>
+                      <StickyNote size={11} />
+                      {item.openNotes}
+                    </span>
+                  )}
+                </b>
                 <select
                   className={`card-status s-${item.status}`}
                   value={item.status}
@@ -179,6 +189,12 @@ export default function CardsBoard({
                 <small>{[item.pages ? `pág. ${item.pages}` : "", item.characters.join(", ")].filter(Boolean).join(" · ")}</small>
               </div>
               <div className="card-actions">
+                <button className="icon-button" disabled={filtering || position <= 0} onClick={() => onMove(item.id, items[position - 1].id)} title="Mover antes: esta escena pasa delante de la anterior" aria-label="Mover antes">
+                  <ChevronLeft size={15} />
+                </button>
+                <button className="icon-button" disabled={filtering || position >= items.length - 1} onClick={() => onMove(item.id, items[position + 2]?.id ?? null)} title="Mover después: esta escena pasa detrás de la siguiente" aria-label="Mover después">
+                  <ChevronRight size={15} />
+                </button>
                 <button className="quiet-button" onClick={() => onOpen(item.id)}>Abrir</button>
                 <button className="quiet-button" onClick={() => onNew(item.id)} title="Una escena nueva justo después de esta">
                   <Plus size={13} />
@@ -187,7 +203,8 @@ export default function CardsBoard({
               </div>
             </article>
           </Fragment>
-        ))}
+          );
+        })}
         {!filtering && items.length > 0 && (
           <div className={`card-end${overId === "end" ? " over" : ""}`} {...dropProps(null)}>
             Suelta aquí para dejar la escena al final

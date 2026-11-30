@@ -1388,3 +1388,8 @@ button {
 .script-note-marks { display: none !important; }
 .note.index .note-body { margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-shell.focus-mode .margin-notes { display: none; }
+
+/* Tarjetas: notas sin resolver y mover con botones */
+.card-notes { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; padding: 0 5px; border-radius: 9px; background: var(--mordisco-suave, #f1e1dd); color: var(--mordisco, #8b2e23); font-size: 11px; font-weight: 600; vertical-align: middle; }
+.card-actions .icon-button { min-width: 28px; min-height: 26px; }
+.card-actions .icon-button:disabled { opacity: 0.35; cursor: default; }

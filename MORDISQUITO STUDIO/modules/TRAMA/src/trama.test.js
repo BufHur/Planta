@@ -1484,3 +1484,18 @@ test("Notas en la página: repasar en el orden del guion, ocultar resueltas o to
   assert.equal(sanitizeNotes([second])[0].start, 3);
   assert.equal(sanitizeNotes([{ id: "z", start: -4 }])[0].start, undefined);
 });
+
+test("Colores de las tramas: son los de etiqueta del design-system (variable CSS en pantalla, mismo hexadecimal en el PDF)", async () => {
+  const { THREAD_COLORS, threadCss, threadHex } = await import("./cards.js");
+  const { readFileSync } = await import("node:fs");
+  const tokens = readFileSync(new URL("../../../design-system/tokens.css", import.meta.url), "utf8");
+  assert.equal(THREAD_COLORS.length, 8);
+  THREAD_COLORS.forEach((color) => {
+    const declared = tokens.match(new RegExp(`--etiqueta-${color.key}:\\s*(#[0-9a-fA-F]{6})`))?.[1];
+    assert.ok(declared, `falta --etiqueta-${color.key} en tokens.css`);
+    assert.equal(color.hex.toLowerCase(), declared.toLowerCase());
+    assert.equal(threadCss(color.key), `var(--etiqueta-${color.key})`);
+    assert.equal(threadHex(color.key), color.hex);
+  });
+  assert.equal(threadCss("desconocido"), "var(--etiqueta-gris)");
+});
