@@ -7,6 +7,8 @@ import {
 } from "../../../core/shared-data/studioProject.js";
 import { SCREENPLAY_PAGE, layoutScreenplay } from "./screenplayFormat.js";
 import { sanitizeNotes } from "./notes.js";
+import { isEmptyStory, sanitizeStory } from "./storyDocs.js";
+import { cardSummary, sanitizeCards, sanitizeThreads } from "./cards.js";
 import {
   createBlock,
   deriveCharacters,
@@ -52,7 +54,7 @@ export function bibleFromProject(project) {
   return bible;
 }
 
-export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {}, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [] } = {}) {
+export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {}, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = null, cards = {}, threads = [] } = {}) {
   const scenes = deriveScenes(blocks, { knownCharacters });
   const numbering = sceneNumbering(blocks, { lock: numberLock });
   const measures = sceneMeasures(blocks);
@@ -87,7 +89,8 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
       characterRefs: scene.characters.map((name) => nameKey(name)),
       // Quién solo suena fuera de plano en esta escena (V.O., O.S.): ORDEN no lo cita por defecto.
       voiceOnlyRefs: (scene.voiceOnly ?? []).map((name) => nameKey(name)),
-      summary: firstActionAfterScene(blocks, scene.id),
+      // El resumen escrito en la tarjeta o, si no hay, la primera acción.
+      summary: cardSummary(cards, scene.id, firstActionAfterScene(blocks, scene.id)),
       storyDay: String(heading?.storyDay ?? "").trim(),
       pageEighths: measure.pageEighths,
       pageRange: measure.pageRange,
@@ -132,6 +135,10 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
         // Notas del guion (color, texto, a qué van pegadas y si están resueltas). No son parte del guion.
         ...(notes.length ? { notes: sanitizeNotes(notes) } : {}),
       },
+      // Fase 2: documentos previos, tarjetas (por id de escena) y tramas. Solo los escribe TRAMA.
+      ...(story && !isEmptyStory(story) ? { story: sanitizeStory(story) } : {}),
+      ...(Object.keys(cards ?? {}).length ? { cards: sanitizeCards(cards) } : {}),
+      ...(threads?.length ? { threads: sanitizeThreads(threads) } : {}),
     },
   };
 }
@@ -149,6 +156,9 @@ export function screenplayExtrasFromProject(project) {
     sceneNumbering: SCENE_NUMBERING.includes(chosen) ? chosen : "",
     numberLock: numbers && typeof numbers === "object" && Object.keys(numbers).length ? { numbers } : null,
     notes: sanitizeNotes(saved.notes),
+    story: sanitizeStory(project?.modules?.TRAMA?.story),
+    cards: sanitizeCards(project?.modules?.TRAMA?.cards),
+    threads: sanitizeThreads(project?.modules?.TRAMA?.threads),
   };
 }
 

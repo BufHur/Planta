@@ -119,7 +119,7 @@ function addNotesPages(doc, notes) {
 }
 
 // Portada: título, «Escrito por» y autor en el centro; productora y fecha abajo.
-function addCoverPage(doc, title, { author = "", production = "", language = "es", date = new Date() } = {}) {
+export function addCoverPage(doc, title, { author = "", production = "", language = "es", date = new Date() } = {}) {
   const text = COVER_TEXT[language] ?? COVER_TEXT.es;
   const center = PAGE.width / 2;
 

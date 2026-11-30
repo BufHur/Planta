@@ -973,7 +973,7 @@ test("posibles personajes: casos reales (nombre con edad, SILENCIO, letrero, nom
   assert.ok(lucia && lucia.id);
   const barScene = first.scenes.find((scene) => scene.heading === "INT. BAR - NOCHE");
   assert.deepEqual(barScene.characterIds, [lucia.id]);
-  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], sceneNumbering: "", numberLock: null, notes: [] });
+  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], sceneNumbering: "", numberLock: null, notes: [], story: { idea: "", logline: "", synopsis: "", treatment: "", pdfInclude: ["logline", "synopsis", "treatment"] }, cards: {}, threads: [] });
   assert.equal(first.modules.TRAMA.screenplay.blocks.filter((b) => b.type === "character").length, 1);
   // Al volver a guardar o reabrir, el personaje conserva su id; y si empieza a hablar, no se duplica.
   const second = buildStudioProjectFromTrama(blocks, "Obra", first, "", { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], characterIds: { lucia: lucia.id } });
@@ -1310,4 +1310,130 @@ test("Voz de un personaje: todas sus réplicas en orden, con escena y extensión
   const changed = blocks.map((b) => (b.id === edit.id ? { ...b, text: normalizeTextForType("dialogue", "  Te lo dije   ayer. ") } : b));
   assert.equal(characterCues(changed, "LUCÍA")[1].parts.find((p) => p.type === "dialogue").text, "Te lo dije ayer.");
   assert.deepEqual(changed.filter((b) => b.id !== edit.id), blocks.filter((b) => b.id !== edit.id));
+});
+
+test("Historia: logline, sinopsis y tratamiento se guardan, vuelven al abrir el .mordi y SET y ORDEN no los pierden", async () => {
+  const { emptyStory, sanitizeStory, loglineGuide, countWords, approxPages, treatmentFromScenes, parseBlocks, parseInline, wrapSelection, toggleHeading } = await import("./storyDocs.js");
+  const { buildStoryPdf } = await import("./exporters/storyPdf.js");
+  const { screenplayExtrasFromProject } = await import("./studioExport.js");
+  const { mergeOwnModule } = await import("../../../core/shared-data/mergeModule.js");
+  const { importModuleData } = await import("../../../core/shared-data/studioProject.js");
+  const { writeProjectFile, readProjectFile } = await import("../../../core/shared-data/projectFile.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const story = { ...emptyStory(), idea: "Una cena que no empieza.", logline: "Lucía espera a Toni en una cena donde él debe decirle algo que lleva días callando antes de que llegue la madre de él y todo lo que conocen cambie para siempre.", synopsis: "Una página de sinopsis.\n\nOtro párrafo con **negrita** y *cursiva*.", treatment: "# 1A · INT. SALÓN\n\nCenan.", pdfInclude: ["logline", "treatment"] };
+  const project = buildStudioProjectFromTrama(example.blocks, example.title, undefined, "", { story });
+  assert.deepEqual(project.modules.TRAMA.story, story);
+  assert.deepEqual(screenplayExtrasFromProject(project).story, story);
+  // otra app escribe lo suyo y lo de TRAMA sigue ahí
+  const fromSet = importModuleData(project, "SET", { data: { plants: [] } }).project;
+  assert.deepEqual(screenplayExtrasFromProject(fromSet).story, story);
+  const merged = mergeOwnModule(project, { ...fromSet, modules: { ...fromSet.modules, TRAMA: { screenplay: { blocks: [] } } } }, "SET", { baseWork: project.work });
+  assert.deepEqual(merged.modules.TRAMA.story, story);
+  // el archivo
+  assert.deepEqual(screenplayExtrasFromProject(readProjectFile(writeProjectFile(project, { app: "TRAMA", appVersion: "t" })).project).story, story);
+  assert.deepEqual(sanitizeStory({ logline: 5, pdfInclude: ["idea", "nada", "idea"] }), { ...emptyStory(), pdfInclude: ["idea"] });
+
+  // Logline: contador y guía suave (nunca bloquea)
+  assert.equal(countWords(story.logline) >= 25 && countWords(story.logline) <= 50, true);
+  assert.match(loglineGuide(0), /25 y 50/);
+  assert.match(loglineGuide(10), /ahora tiene 10/);
+  assert.match(loglineGuide(60), /ajustar/);
+  assert.match(loglineGuide(30), /dentro de lo habitual/);
+  assert.equal(approxPages(250), 1);
+
+  // «Empezar el tratamiento desde la escaleta»: un título y un párrafo por escena
+  const text = treatmentFromScenes([{ label: "1A", title: "INT. SALÓN - NOCHE", summary: "Cenan." }, { label: "2A", title: "EXT. COCHE - NOCHE", summary: "Conduce." }]);
+  assert.deepEqual(parseBlocks(text), [
+    { type: "heading", text: "1A · INT. SALÓN - NOCHE" }, { type: "paragraph", text: "Cenan." },
+    { type: "heading", text: "2A · EXT. COCHE - NOCHE" }, { type: "paragraph", text: "Conduce." },
+  ]);
+  assert.deepEqual(parseInline("a **b** y *c*").map((p) => [p.text, p.bold, p.italic]), [["a ", false, false], ["b", true, false], [" y ", false, false], ["c", false, true]]);
+  assert.deepEqual(wrapSelection("hola mundo", 0, 4, "**"), { text: "**hola** mundo", start: 2, end: 6 });
+  assert.equal(wrapSelection("**hola** mundo", 0, 8, "**").text, "hola mundo");
+  assert.equal(toggleHeading("uno\ndos", 5).text, "uno\n# dos");
+
+  // PDF: portada y solo los documentos marcados
+  assert.equal(buildStoryPdf(story, { title: "La cena", author: "Juan" }, []).getNumberOfPages(), 1);
+  assert.equal(buildStoryPdf(story, { title: "La cena", author: "Juan" }).getNumberOfPages(), 1 + 2);
+  assert.equal(buildStoryPdf(story, { title: "La cena", author: "Juan" }, ["idea", "logline", "synopsis", "treatment"]).getNumberOfPages(), 1 + 4);
+});
+
+test("Tarjetas: mover una escena cambia el orden en el guion sin tocar ids, respeta el bloqueo y se deshace; la nueva sale como escena; el resumen llega al contrato", async () => {
+  const { moveScene, newSceneAfter, cardOf, cardSummary, sanitizeCards, sanitizeThreads, newThreadId } = await import("./cards.js");
+  const { buildCardsPdf } = await import("./exporters/cardsPdf.js");
+  const { screenplayExtrasFromProject } = await import("./studioExport.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+  const [h1, h2, h3] = blocks.filter((b) => b.type === "scene-heading").map((h) => h.id);
+  const order = (list) => list.filter((b) => b.type === "scene-heading").map((b) => b.id);
+  const sceneBlocks = (list, id) => {
+    const i = list.findIndex((b) => b.id === id);
+    const out = [list[i]];
+    for (let k = i + 1; k < list.length && list[k].type !== "scene-heading"; k += 1) out.push(list[k]);
+    return out.map((b) => b.id);
+  };
+
+  // La 3A delante de la 2A: se mueven su encabezado y todos sus bloques, y los ids siguen siendo los mismos
+  const moved = moveScene(blocks, h3, h2);
+  assert.deepEqual(order(moved), [h1, h3, h2]);
+  assert.equal(moved.length, blocks.length);
+  assert.deepEqual(new Set(moved.map((b) => b.id)), new Set(blocks.map((b) => b.id)));
+  assert.deepEqual(sceneBlocks(moved, h3), sceneBlocks(blocks, h3));
+  // Ctrl+Z (o volver a moverla) deja el guion como estaba
+  assert.deepEqual(moveScene(moved, h2, h3).map((b) => b.id), blocks.map((b) => b.id));
+  assert.equal(moveScene(blocks, h1, h1), null);
+  assert.equal(moveScene(blocks, "no-existe", h1), null);
+  assert.deepEqual(order(moveScene(blocks, h1, null)), [h2, h3, h1]);
+
+  // Con la numeración bloqueada, 1A, 2A y 3A conservan sus números aunque cambie el orden; sin bloquear, se renumera
+  const lock = { numbers: Object.fromEntries([...sceneNumbering(blocks).entries()].map(([id, e]) => [id, [e.sequence, e.letter]])) };
+  assert.deepEqual([...sceneNumbering(moved, { lock }).entries()].map(([id, e]) => [id, e.code]), [[h1, "1A"], [h3, "3A"], [h2, "2A"]]);
+  assert.deepEqual([...sceneNumbering(moved).values()].map((e) => e.code), ["1A", "2A", "3A"]);
+
+  // Los ids del contrato no cambian: la escena sigue siendo la misma (con su planta y su plan) en otro sitio
+  const first = buildStudioProjectFromTrama(blocks, example.title);
+  const withIds = blocksFromProject(first);
+  const headings = withIds.filter((b) => b.type === "scene-heading");
+  const second = buildStudioProjectFromTrama(moveScene(withIds, headings[2].id, headings[1].id), example.title, first);
+  const active = (project) => project.scenes.filter((s) => s.status !== "missing");
+  const byHeading = (project) => Object.fromEntries(active(project).map((s) => [s.heading, s.id]));
+  assert.deepEqual(byHeading(second), byHeading(first));
+  const orderOf = (project) => active(project).sort((a, b) => a.order - b.order).map((s) => s.heading);
+  assert.deepEqual(orderOf(second), [orderOf(first)[0], orderOf(first)[2], orderOf(first)[1]]);
+
+  // Tarjeta nueva: su encabezado en el guion y, al guardar, una escena nueva
+  const created = newSceneAfter(blocks, h1, "");
+  assert.deepEqual(order(created.blocks), [h1, created.sceneId, h2, h3]);
+  assert.equal(created.blocks.find((b) => b.id === created.sceneId).type, "scene-heading");
+  const atStart = newSceneAfter(blocks, null);
+  assert.equal(atStart.blocks.findIndex((b) => b.id === atStart.sceneId), 0);
+  assert.equal(active(buildStudioProjectFromTrama(created.blocks, example.title, first)).length, 4);
+
+  // Resumen: el escrito en la tarjeta llega a scene.summary; vacío, vuelve la primera acción
+  const cards = { [h2]: { summary: "Toni conduce bajo la lluvia.", status: "escrita", threadId: "t1" }, [h1]: { summary: "   ", status: "", threadId: null } };
+  const threads = [{ id: "t1", name: "A · Lucía y Toni", color: "azul" }];
+  const withCards = buildStudioProjectFromTrama(blocks, example.title, first, "", { cards, threads });
+  const summaryOf = (project, id) => project.scenes.find((s) => s.heading === blocks.find((b) => b.id === id).text).summary;
+  assert.equal(summaryOf(withCards, h2), "Toni conduce bajo la lluvia.");
+  assert.equal(summaryOf(withCards, h1), summaryOf(first, h1));
+  assert.ok(summaryOf(first, h1).length > 3);
+  assert.equal(cardSummary(cards, h2, "x"), "Toni conduce bajo la lluvia.");
+  assert.equal(cardSummary(cards, h1, "primera"), "primera");
+  // Guardado: tarjetas (por id de escena) y tramas vuelven; la tarjeta de una escena que desaparece se queda guardada
+  assert.deepEqual(screenplayExtrasFromProject(withCards).cards[h2], cards[h2]);
+  assert.deepEqual(screenplayExtrasFromProject(withCards).threads, threads);
+  const keep = { ...cards, [h3]: { summary: "Se queda guardada", status: "idea", threadId: null } };
+  const lacking = blocks.filter((b) => !sceneBlocks(blocks, h3).includes(b.id));
+  assert.equal(screenplayExtrasFromProject(buildStudioProjectFromTrama(lacking, example.title, withCards, "", { cards: keep, threads })).cards[h3].summary, "Se queda guardada");
+  // Estado por omisión y datos mal formados
+  assert.equal(cardOf({}, { id: h1 }, blocks).status, "escrita");
+  assert.equal(cardOf({}, { id: created.sceneId }, created.blocks).status, "idea");
+  assert.deepEqual(sanitizeCards({ a: { status: "rara", threadId: 7, summary: 3 }, b: null }), { a: { summary: "", status: "", threadId: null } });
+  assert.deepEqual(sanitizeThreads([{ id: "x", name: "N", color: "magenta" }, { id: "x" }, {}]), [{ id: "x", name: "N", color: "gris" }]);
+  assert.match(newThreadId(), /^trm_/);
+
+  // PDF de tarjetas: 6 por página
+  const item = (n) => ({ label: String(n), title: `INT. ESCENA ${n} - DÍA`, summary: "Algo ocurre. ".repeat(20), status: "idea", threadName: "A", threadColor: "azul", pages: "1", characters: ["LUCÍA", "TONI"] });
+  const pagesFor = (count) => buildCardsPdf(Array.from({ length: count }, (_, i) => item(i + 1)), { title: "La cena" }).getNumberOfPages();
+  assert.deepEqual([pagesFor(6), pagesFor(7), pagesFor(13)], [1, 2, 3]);
 });

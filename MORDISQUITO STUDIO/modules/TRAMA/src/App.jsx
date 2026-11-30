@@ -67,6 +67,12 @@ import CharacterSheets from "./CharacterSheets.jsx";
 import FindBar from "./FindBar.jsx";
 import NotesPanel from "./NotesPanel.jsx";
 import ReportsPanel from "./ReportsPanel.jsx";
+import StoryPanel from "./StoryPanel.jsx";
+import CardsBoard from "./CardsBoard.jsx";
+import { emptyStory, treatmentFromScenes } from "./storyDocs.js";
+import { cardOf, moveScene, newSceneAfter, newThreadId, threadCss } from "./cards.js";
+import { downloadStoryPdf } from "./exporters/storyPdf.js";
+import { downloadCardsPdf } from "./exporters/cardsPdf.js";
 import { buildReports, characterCues } from "./reports.js";
 import { downloadReportsPdf } from "./exporters/reportsPdf.js";
 import { NOTE_COLORS, createNote, notesForPdf, notesWithPlaces, sortNotes } from "./notes.js";
@@ -151,6 +157,9 @@ function loadInitialDocument() {
     sceneNumbering: "none",
     numberLock: null,
     notes: [],
+    story: emptyStory(),
+    cards: {},
+    threads: [],
     language: "es",
     activeId: "b-1",
     blocks: STARTER_BLOCKS,
@@ -176,6 +185,9 @@ function signatureOf(blocks, title, author, bible, lists = {}) {
     lists.sceneNumbering ?? "",
     lists.numberLock?.numbers ?? null,
     lists.notes ?? [],
+    lists.story ?? null,
+    lists.cards ?? {},
+    lists.threads ?? [],
   ]);
 }
 
@@ -253,6 +265,9 @@ function App() {
   const [noteFilter, setNoteFilter] = useState("all");
   const [noteFocusId, setNoteFocusId] = useState(null);
   const [includeNotesInPdf, setIncludeNotesInPdf] = useState(false);
+  // Escaleta: lista o tarjetas, y qué trama se ve.
+  const [outlineMode, setOutlineMode] = useState("lista");
+  const [threadFilter, setThreadFilter] = useState("all");
   // Modo concentración: sin paneles, la línea actual a media altura (máquina de escribir) y, si se quiere, oscuro.
   const [focusMode, setFocusMode] = useState(false);
   const [focusDark, setFocusDark] = useState(() => {
@@ -331,12 +346,12 @@ function App() {
     savePending.current = false;
     const base = linkRef.current ? { project: linkRef.current.project, baseWork: linkRef.current.baseWork } : null;
     const blocks = getLiveBlocks();
-    const { author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes } = docRef.current;
+    const { author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads } = docRef.current;
     const { characterIds, characterAliases } = renameExtras(base?.project, idOverridesRef.current);
     // El título de la obra es de la carcasa: TRAMA envía el que leyó, sin tocarlo.
     const title = base?.project?.work?.title || docRef.current.title;
     saving.current = saving.current
-      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [], sceneNumbering: numberingMode ?? "", numberLock: numberLock ?? null, notes: notes ?? [] }))
+      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [], sceneNumbering: numberingMode ?? "", numberLock: numberLock ?? null, notes: notes ?? [], story: story ?? null, cards: cards ?? {}, threads: threads ?? [] }))
       .then((saved) => {
         idOverridesRef.current = {};
         const next = { ...(linkRef.current ?? {}), project: saved, baseWork: saved.work, fileName: "", readOnly: false, savedAt: clock() };
@@ -385,7 +400,7 @@ function App() {
     savePending.current = true;
     const timer = window.setTimeout(() => saveNowRef.current?.(), 100);
     return () => window.clearTimeout(timer);
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, embedded.status]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, embedded.status]);
 
   useEffect(() => {
     const flush = () => {
@@ -437,6 +452,128 @@ function App() {
   const numberingMode = useMemo(() => effectiveNumbering(doc.sceneNumbering, doc.blocks), [doc.sceneNumbering, doc.blocks]);
   const numbering = useMemo(() => sceneNumbering(doc.blocks, { mode: numberingMode, lock: doc.numberLock }), [doc.blocks, numberingMode, doc.numberLock]);
   const measures = useMemo(() => sceneMeasures(doc.blocks), [doc.blocks]);
+  // Tarjetas: una por escena, con el resumen escrito (o la primera acción), el estado, la trama y el sitio en el guion.
+  const threads = doc.threads ?? [];
+  const sceneThreads = useMemo(() => {
+    const map = new Map();
+    scenes.forEach((scene) => {
+      const thread = threads.find((item) => item.id === (doc.cards ?? {})[scene.id]?.threadId);
+      if (thread) map.set(scene.id, { css: threadCss(thread.color), name: thread.name });
+    });
+    return map;
+  }, [scenes, threads, doc.cards]);
+  const cardItems = useMemo(
+    () =>
+      scenes.map((scene) => {
+        const card = cardOf(doc.cards, scene, doc.blocks);
+        const thread = threads.find((item) => item.id === card.threadId);
+        const info = numbering.get(scene.id);
+        return {
+          id: scene.id,
+          label: info?.label ?? "",
+          title: doc.blocks.find((block) => block.id === scene.id)?.text ?? scene.title,
+          ownSummary: card.summary,
+          firstAction: firstAction(doc.blocks, scene.id),
+          status: card.status,
+          threadId: thread?.id ?? null,
+          threadName: thread?.name ?? "",
+          threadColor: thread?.color ?? null,
+          pages: measures.get(scene.id)?.pageRange ?? "",
+          characters: scene.characters,
+          sequenceHeader: numberingMode === "sequences" && info?.startsSequence ? (info.sequenceTitle ? `SEC. ${info.sequence} · ${info.sequenceTitle}` : `SEC. ${info.sequence}`) : "",
+        };
+      }),
+    [scenes, doc.cards, doc.blocks, threads, numbering, numberingMode, measures],
+  );
+
+  function updateCard(id, patch) {
+    patchDocument((current) => ({ ...current, cards: { ...(current.cards ?? {}), [id]: { summary: "", status: "", threadId: null, ...(current.cards ?? {})[id], ...patch } } }));
+  }
+  function updateCardTitle(id, text) {
+    updateBlock(id, { text: text.toUpperCase() });
+  }
+  // Arrastrar una tarjeta mueve la escena entera (encabezado y bloques): los ids no cambian, así que su planta y su plan
+  // siguen enlazados. Con la numeración bloqueada los números no cambian; sin bloquear, se renumera. En «Escenas y
+  // secuencias» la escena queda dentro de la secuencia donde cae (o abre una nueva si cae entre dos secuencias).
+  function moveCard(id, beforeId) {
+    const target = beforeId ? numbering.get(beforeId) : null;
+    patchDocument((current) => {
+      const moved = moveScene(current.blocks, id, beforeId);
+      if (!moved) return current;
+      const blocks =
+        numberingMode === "sequences" && !current.numberLock
+          ? moved.map((block) => (block.id === id ? { ...block, joinPrevious: Boolean(target) && !target.startsSequence && id !== beforeId, sequence: "", letter: "" } : block))
+          : moved;
+      return { ...current, blocks };
+    });
+  }
+  // Fuera del guion (en las tarjetas, por ejemplo) Ctrl+Z / Ctrl+Y también deshacen y rehacen, salvo dentro de un campo de texto.
+  const historyKeysRef = useRef(() => {});
+  historyKeysRef.current = (event) => {
+    if (view === "guion" || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (event.target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+    const key = event.key.toLowerCase();
+    if (key === "z" && !event.shiftKey) {
+      if (undoDocumentChange()) event.preventDefault();
+    } else if ((key === "z" && event.shiftKey) || key === "y") {
+      if (redoDocumentChange()) event.preventDefault();
+    }
+  };
+  useEffect(() => {
+    const onKey = (event) => historyKeysRef.current(event);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function newCard(afterId) {
+    patchDocument((current) => {
+      const { blocks, sceneId } = newSceneAfter(current.blocks, afterId, "");
+      return { ...current, blocks, activeId: sceneId, cards: { ...(current.cards ?? {}), [sceneId]: { summary: "", status: "idea", threadId: null } } };
+    });
+  }
+  function openCard(id) {
+    setView("guion");
+    focusScene(id);
+  }
+  function printCards() {
+    const work = link?.project?.work ?? {};
+    const live = getLiveBlocks();
+    const items = cardItems.map((item) => ({
+      label: item.label,
+      title: live.find((block) => block.id === item.id)?.text ?? item.title,
+      summary: item.ownSummary.trim() || item.firstAction || "",
+      status: item.status,
+      threadName: item.threadName,
+      threadColor: item.threadColor,
+      pages: item.pages,
+      characters: item.characters,
+    }));
+    const kept = threadFilter === "all" ? items : items.filter((_, index) => (threadFilter === "none" ? !cardItems[index].threadId : cardItems[index].threadId === threadFilter));
+    downloadCardsPdf(kept, { title: work.title || doc.title, production: work.production, direction: work.direction, logo: work.logo }, `${doc.title || "guion"} - tarjetas`);
+  }
+
+  // Historia: idea, logline, sinopsis y tratamiento.
+  function updateStory(key, text) {
+    patchDocument((current) => ({ ...current, story: { ...emptyStory(), ...(current.story ?? {}), [key]: text } }));
+  }
+  function setStoryInclude(keys) {
+    patchDocument((current) => ({ ...current, story: { ...emptyStory(), ...(current.story ?? {}), pdfInclude: keys } }));
+  }
+  function startTreatment() {
+    const items = scenes.map((scene) => ({
+      label: numbering.get(scene.id)?.label ?? "",
+      title: doc.blocks.find((block) => block.id === scene.id)?.text ?? scene.title,
+      summary: cardSummaryOf(scene.id),
+    }));
+    updateStory("treatment", treatmentFromScenes(items));
+  }
+  function cardSummaryOf(sceneId) {
+    return String((doc.cards ?? {})[sceneId]?.summary ?? "").trim() || firstAction(doc.blocks, sceneId) || "";
+  }
+  function exportStoryPdf() {
+    downloadStoryPdf({ ...emptyStory(), ...(doc.story ?? {}) }, { title: doc.title, author: doc.author, language: doc.language });
+  }
+
   // Informes: solo se calculan al abrir la pestaña.
   const report = useMemo(
     () => (view === "informes" ? buildReports(doc.blocks, { knownCharacters: doc.knownCharacters ?? [], numbering }) : null),
@@ -478,7 +615,7 @@ function App() {
     });
     const payload = { ...doc, savedAt };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.language, doc.activeId]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.language, doc.activeId]);
 
   // La hoja se encoge para caber cuando la ventana es estrecha (nunca por debajo del 55 %).
   useLayoutEffect(() => {
@@ -1121,13 +1258,13 @@ function App() {
     return doc.blocks.length <= 2 || window.confirm("Se cerrará el guion abierto. Si no lo has guardado, guárdalo antes. ¿Seguir?");
   }
 
-  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [] } = {}) {
+  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = emptyStory(), cards = {}, threads = [] } = {}) {
     idOverridesRef.current = {};
     storeRenames(null, {});
     const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
     historyRef.current = { undo: [], redo: [] };
-    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes });
-    setDoc({ title, author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
+    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads });
+    setDoc({ title, author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
   }
 
   // Editar un campo de una ficha (por nombre de personaje). No llena el historial de deshacer.
@@ -1227,7 +1364,7 @@ function App() {
           // Con un proyecto abierto, el guion entra en él (sigue enlazado al archivo): las escenas con el
           // mismo encabezado conservan su id, y con él su planta y su plan.
           const adopted = adoptProjectScenes(blocks, open);
-          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [], sceneNumbering: doc.sceneNumbering ?? "", numberLock: doc.numberLock ?? null, notes: doc.notes ?? [] });
+          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [], sceneNumbering: doc.sceneNumbering ?? "", numberLock: doc.numberLock ?? null, notes: doc.notes ?? [], story: doc.story ?? emptyStory(), cards: doc.cards ?? {}, threads: doc.threads ?? [] });
           setFileMessage(
             `Guion importado dentro del proyecto «${doc.title}»: ${adopted.matched} escena${adopted.matched === 1 ? "" : "s"} conserva${adopted.matched === 1 ? "" : "n"} su planta y su plan` +
               (adopted.unmatched ? `; ${adopted.unmatched} del proyecto no tiene${adopted.unmatched === 1 ? "" : "n"} ya un encabezado igual.` : "."),
@@ -1267,6 +1404,9 @@ function App() {
         sceneNumbering: doc.sceneNumbering ?? "",
         numberLock: doc.numberLock ?? null,
         notes: doc.notes ?? [],
+        story: doc.story ?? null,
+        cards: doc.cards ?? {},
+        threads: doc.threads ?? [],
       });
       let handle = asCopy ? null : fileHandleRef.current;
       if (!handle && window.showSaveFilePicker) {
@@ -1418,6 +1558,9 @@ function App() {
       sceneNumbering: "none",
       numberLock: null,
       notes: [],
+      story: emptyStory(),
+      cards: {},
+      threads: [],
       language: doc.language,
       activeId: first.id,
       blocks: [first, createBlock("action", "")],
@@ -1820,7 +1963,7 @@ function App() {
                 >
                   <span className="scene-number">{numbering.get(scene.id)?.label ?? scene.number}</span>
                   <span>
-                    <strong>{scene.title}</strong>
+                    <strong>{sceneThreads.get(scene.id) && <i className="thread-dot first" style={{ background: sceneThreads.get(scene.id).css }} title={sceneThreads.get(scene.id).name || "Trama"} />}{scene.title}</strong>
                     <small>
                       Pág. {measures.get(scene.id)?.pageRange || 1} · {formatEighths(measures.get(scene.id)?.pageEighths)} · {scene.time || "Momento"}
                     </small>
@@ -1903,6 +2046,9 @@ function App() {
             <button className={view === "personajes" ? "tool-tab active" : "tool-tab"} onClick={() => setView("personajes")}>
               Personajes
             </button>
+            <button className={view === "historia" ? "tool-tab active" : "tool-tab"} onClick={() => setView("historia")}>
+              Historia
+            </button>
             <button className={view === "informes" ? "tool-tab active" : "tool-tab"} onClick={() => setView("informes")}>
               Informes
             </button>
@@ -1951,6 +2097,42 @@ function App() {
             />
           )}
 
+          {view === "historia" && (
+            <StoryPanel
+              story={{ ...emptyStory(), ...(doc.story ?? {}) }}
+              scenesCount={scenes.length}
+              onChange={updateStory}
+              onInclude={setStoryInclude}
+              onStartTreatment={startTreatment}
+              onExportPdf={exportStoryPdf}
+            />
+          )}
+
+          {view === "escaleta" && (
+            <div className="outline-mode" role="group" aria-label="Cómo ver la escaleta">
+              <button className={outlineMode === "lista" ? "tool-tab active" : "tool-tab"} onClick={() => setOutlineMode("lista")}>Lista</button>
+              <button className={outlineMode === "tarjetas" ? "tool-tab active" : "tool-tab"} onClick={() => setOutlineMode("tarjetas")}>Tarjetas</button>
+            </div>
+          )}
+
+          {view === "escaleta" && outlineMode === "tarjetas" && (
+            <CardsBoard
+              items={cardItems}
+              threads={threads}
+              filter={threadFilter}
+              grouped={numberingMode === "sequences"}
+              onFilter={setThreadFilter}
+              onCardChange={updateCard}
+              onTitleChange={updateCardTitle}
+              onMove={moveCard}
+              onNew={newCard}
+              onOpen={openCard}
+              onThreads={(next) => patchDocument((current) => ({ ...current, threads: next, cards: Object.fromEntries(Object.entries(current.cards ?? {}).map(([id, card]) => [id, next.some((thread) => thread.id === card.threadId) ? card : { ...card, threadId: null }])) }))}
+              onPrint={printCards}
+              onUndo={() => undoDocumentChange()}
+            />
+          )}
+
           {view === "informes" && report && (
             <ReportsPanel
               report={report}
@@ -1978,7 +2160,7 @@ function App() {
             />
           )}
 
-          {view === "escaleta" && (
+          {view === "escaleta" && outlineMode === "lista" && (
             <ol className="outline" aria-label="Escaleta">
               {scenes.length === 0 && <li className="empty-note">La escaleta aparecerá al escribir encabezados de escena.</li>}
               {scenes.map((scene) => {
@@ -1997,7 +2179,7 @@ function App() {
                         focusScene(scene.id);
                       }}
                     >
-                      <span className="outline-code">{numbering.get(scene.id)?.label}</span>
+                      <span className="outline-code">{numbering.get(scene.id)?.label}{sceneThreads.get(scene.id) && <i className="thread-dot" style={{ background: sceneThreads.get(scene.id).css }} title={sceneThreads.get(scene.id).name || "Trama"} />}</span>
                       <span className="outline-body">
                         <strong>{scene.title}</strong>
                         <span className={summary ? "outline-summary" : "outline-summary empty"}>{summary || "Sin acción todavía"}</span>
@@ -2708,6 +2890,9 @@ function createDocSnapshot(doc) {
     sceneNumbering: doc.sceneNumbering ?? "",
     numberLock: doc.numberLock ?? null,
     notes: doc.notes ?? [],
+    story: doc.story ?? emptyStory(),
+    cards: doc.cards ?? {},
+    threads: doc.threads ?? [],
     language: doc.language,
     activeId: doc.activeId,
     blocks: doc.blocks.map((block) => ({ ...block })),
@@ -2715,7 +2900,7 @@ function createDocSnapshot(doc) {
 }
 
 function hasMeaningfulDocumentChange(current, next) {
-  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames || (current.sceneNumbering ?? "") !== (next.sceneNumbering ?? "") || current.numberLock !== next.numberLock || current.notes !== next.notes) return true;
+  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames || (current.sceneNumbering ?? "") !== (next.sceneNumbering ?? "") || current.numberLock !== next.numberLock || current.notes !== next.notes || current.story !== next.story || current.cards !== next.cards || current.threads !== next.threads) return true;
   if (current.blocks.length !== next.blocks.length) return true;
   return current.blocks.some((block, index) => {
     const nextBlock = next.blocks[index];

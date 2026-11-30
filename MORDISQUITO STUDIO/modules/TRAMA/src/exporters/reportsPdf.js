@@ -14,7 +14,7 @@ const imageFormat = (dataUrl) => (String(dataUrl).match(/^data:image\/(png|jpe?g
 const pages = (eighths) => (eighths / 8).toLocaleString("es-ES", { maximumFractionDigits: 1 });
 
 // Cabecera y pie en todas las páginas ya hechas. work: { title, production, direction, logo }.
-function drawFrame(doc, work, documentName) {
+export function drawFrame(doc, work, documentName) {
   const width = doc.internal.pageSize.getWidth();
   const height = doc.internal.pageSize.getHeight();
   const total = doc.getNumberOfPages();
