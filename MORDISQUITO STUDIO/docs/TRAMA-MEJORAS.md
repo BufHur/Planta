@@ -121,12 +121,9 @@ decide en el chat central).
 
 ## Hecho
 
-- 30-11-2026: fase 1, puntos 1 a 5 (TRAMA, commits 4334aa8 a b826354). Revisado por el central
-  en la aplicación única. Detalles pendientes:
-  - La cabecera de Informes dice «2 páginas» y el total «1,1 páginas» (una cuenta hojas, la otra
-    octavos).
-  - «Amanecer» cuenta como «Día».
-  - Las notas no viajan a Fountain ni a `.fdx`.
+- 30-11-2026: fase 1, puntos 1 a 5 (TRAMA, commits 4334aa8 a b826354, retoques 1f9adb3). Revisado por el central
+  en la aplicación única. Arreglados: una sola cifra de páginas y «Amanecer» como su propio momento.
+  Pendiente: las notas no viajan a Fountain ni a `.fdx`.
 
 ## Recomendación del central
 
