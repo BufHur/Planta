@@ -27,8 +27,10 @@ import "../../../design-system/components.css";
 | `--piedra` | Texto apagado |
 | `--linea` / `--linea-fina` | Bordes |
 | `--control` | Fondo de campos y botones al pasar |
+| `--etiqueta-rojo`, `-ocre`, `-verde`, `-azul`, `-violeta`, `-rosa`, `-turquesa`, `-gris` | Ocho colores de etiqueta para marcar por categorías (las tramas de TRAMA). Siempre con nombre o texto al lado: el color solo no basta para leerlo |
 
-Modo oscuro: **no** de momento (decisión pendiente; SET no lo tiene).
+Modo oscuro: **no** de momento en la interfaz (decisión pendiente; SET no lo tiene). Única
+excepción: el modo concentración de TRAMA, que oscurece solo la página para escribir.
 
 ## Tipografía (`typography/`)
 

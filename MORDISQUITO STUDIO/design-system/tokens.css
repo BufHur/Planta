@@ -21,6 +21,17 @@
   --aviso: #fff8e8;
   --aviso-borde: #c58d42;
 
+  /* Etiquetas de color (tramas de TRAMA y cualquier marca por categorías). Ocho, apagados, que
+     conviven con el rojo de marca. Para PDF, los mismos valores en hexadecimal en el código. */
+  --etiqueta-rojo: #8b2e23;
+  --etiqueta-ocre: #c58d42;
+  --etiqueta-verde: #5b7f5a;
+  --etiqueta-azul: #4a6f8f;
+  --etiqueta-violeta: #7a5a8a;
+  --etiqueta-rosa: #c2788a;
+  --etiqueta-turquesa: #4f8f8a;
+  --etiqueta-gris: #6f6f6f;
+
   /* Tipografía */
   --fuente-titulos: "Cormorant Garamond", Georgia, serif;
   --fuente-interfaz: "Manrope", Arial, sans-serif;
