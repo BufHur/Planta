@@ -64,7 +64,7 @@ export function buildReports(blocks, { knownCharacters = [], numbering = null, m
       location: scene.location,
       setting: interiorOrExterior(scene.setting),
       time: scene.time,
-      dayNight: dayOrNight(scene.time),
+      dayNight: timeAsWritten(scene.time),
       characters: scene.characters,
       eighths: measure.pageEighths,
       pages: measure.pageRange,
@@ -138,8 +138,8 @@ export function buildReports(blocks, { knownCharacters = [], numbering = null, m
     characters,
     locations: group((scene) => scene.location || "Sin localización").sort((a, b) => b.eighths - a.eighths || a.name.localeCompare(b.name)),
     settings: group((scene) => scene.setting),
-    dayNight: group((scene) => scene.dayNight),
-    totals: { scenes: sceneRows.length, pages: pages.length, eighths, minutes: minutesOf(eighths) },
+    dayNight: group((scene) => scene.dayNight).sort((a, b) => timeRank(a.name) - timeRank(b.name) || a.name.localeCompare(b.name, "es")),
+    totals: { scenes: sceneRows.length, pages: eighths / 8, sheets: pages.length, eighths, minutes: minutesOf(eighths) },
   };
 }
 
@@ -179,4 +179,22 @@ export function characterCues(blocks, name, { numbering = null } = {}) {
     current = null;
   });
   return cues;
+}
+
+// El momento tal como está escrito en el encabezado (Noche, Amanecer, Día…), el mismo campo `timeOfDay` que leen SET y ORDEN.
+export function timeAsWritten(time) {
+  const value = String(time ?? "").replace(/\s+/g, " ").trim().toLocaleLowerCase("es");
+  return value ? value.charAt(0).toLocaleUpperCase("es") + value.slice(1) : "Sin indicar";
+}
+
+const TIME_ORDER = ["amanecer", "dia", "mediodia", "tarde", "atardecer", "noche", "madrugada"];
+function timeRank(name) {
+  const index = TIME_ORDER.indexOf(plain(name));
+  return index < 0 ? TIME_ORDER.length : index;
+}
+
+// «1,1 páginas (2 hojas)»: las páginas son las de los octavos (de donde sale la duración); las hojas, las impresas.
+export function formatPages(totals) {
+  const pages = totals.pages.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+  return `${pages} ${totals.pages === 1 ? "página" : "páginas"} (${totals.sheets} ${totals.sheets === 1 ? "hoja" : "hojas"})`;
 }

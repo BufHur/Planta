@@ -1,5 +1,5 @@
 import { FileDown } from "lucide-react";
-import { formatDuration } from "./reports.js";
+import { formatDuration, formatPages } from "./reports.js";
 
 const pages = (eighths) => (eighths / 8).toLocaleString("es-ES", { maximumFractionDigits: 1 });
 
@@ -34,7 +34,7 @@ export default function ReportsPanel({ report, onOpenScene, onExportPdf }) {
       <div className="reports-head">
         <div className="report-totals" aria-label="Resumen">
           <div><b>{totals.scenes}</b><span>{totals.scenes === 1 ? "escena" : "escenas"}</span></div>
-          <div><b>{totals.pages}</b><span>{totals.pages === 1 ? "página" : "páginas"}</span></div>
+          <div><b>{totals.pages.toLocaleString("es-ES", { maximumFractionDigits: 1 })}</b><span>{totals.pages === 1 ? "página" : "páginas"} ({totals.sheets} {totals.sheets === 1 ? "hoja" : "hojas"})</span></div>
           <div><b>{formatDuration(totals.minutes)}</b><span>duración estimada</span></div>
           <div><b>{characters.length}</b><span>{characters.length === 1 ? "personaje" : "personajes"}</span></div>
         </div>
@@ -104,7 +104,7 @@ export default function ReportsPanel({ report, onOpenScene, onExportPdf }) {
 
       <section className="report-pair">
         <div>
-          <h3>Día y noche</h3>
+          <h3>Momento del día</h3>
           <Table
             columns={[
               { key: "name", label: "Momento" },

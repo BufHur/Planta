@@ -1227,7 +1227,7 @@ test("Notas: se guardan en modules.TRAMA, vuelven al abrir el .mordi, SET y ORDE
 });
 
 test("Informes con «La cena»: cuadran con el guion (réplicas, palabras, escenas, localizaciones, día/noche, duración)", async () => {
-  const { buildReports, dayOrNight, interiorOrExterior, formatDuration, minutesOf } = await import("./reports.js");
+  const { buildReports, dayOrNight, interiorOrExterior, formatDuration, formatPages, minutesOf } = await import("./reports.js");
   const { buildReportsPdf } = await import("./exporters/reportsPdf.js");
   const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
   const blocks = example.blocks;
@@ -1238,7 +1238,10 @@ test("Informes con «La cena»: cuadran con el guion (réplicas, palabras, escen
   assert.equal(report.totals.scenes, blocks.filter((b) => b.type === "scene-heading").length);
   assert.equal(report.totals.eighths, eighths);
   assert.equal(report.totals.minutes, eighths / 8);
-  assert.equal(report.totals.pages, layoutScreenplay(blocks).length);
+  assert.equal(report.totals.pages, eighths / 8); // una sola medida de páginas: la de los octavos
+  assert.equal(report.totals.sheets, layoutScreenplay(blocks).length);
+  assert.equal(formatPages(report.totals), "1,1 páginas (2 hojas)");
+  assert.equal(report.scenes.reduce((total, s) => total + s.eighths, 0) / 8, report.totals.pages);
   assert.equal(report.scenes.reduce((total, s) => total + s.eighths, 0), eighths);
 
   // Personajes: las réplicas son los bloques de personaje y las palabras, las de sus diálogos
@@ -1265,7 +1268,10 @@ test("Informes con «La cena»: cuadran con el guion (réplicas, palabras, escen
   assert.equal(sum(report.dayNight), report.totals.scenes);
   assert.equal(sum(report.settings), report.totals.scenes);
   assert.equal(report.locations.find((l) => l.name === "SALÓN").scenes, 2);
-  assert.deepEqual(report.dayNight.map((r) => r.name).sort(), ["Día", "Noche"].filter((n) => report.dayNight.some((r) => r.name === n)).sort());
+  // El momento tal como está escrito: la 3A (AMANECER) sale como Amanecer, no como Día
+  assert.deepEqual(report.dayNight.map((r) => r.name), ["Amanecer", "Noche"]);
+  assert.equal(report.scenes[2].time, "AMANECER");
+  assert.equal(report.dayNight.find((r) => r.name === "Amanecer").scenes, 1);
   assert.ok(report.settings.some((r) => r.name === "INT.") && report.settings.some((r) => r.name === "INT./EXT."));
 
   // Ayudas

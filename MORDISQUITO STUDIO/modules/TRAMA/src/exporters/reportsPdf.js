@@ -1,7 +1,7 @@
 // PDF de los informes del guion (A4 vertical). Es un documento de trabajo, no el guion: lleva la cabecera y el pie comunes
 // de los PDF de MORDISQUITO STUDIO (design-system/README.md): obra · productora · documento, y dirección · fecha · página n / N.
 import { jsPDF } from "jspdf";
-import { formatDuration } from "../reports.js";
+import { formatDuration, formatPages } from "../reports.js";
 
 const INK = [17, 17, 17];
 const MUTED = [111, 111, 111];
@@ -96,7 +96,7 @@ export function buildReportsPdf(report, work = {}) {
   doc.setFont("helvetica", "bold").setFontSize(15).setTextColor(...INK).text("Informes del guion", M, y);
   y += 7;
   doc.setFont("helvetica", "normal").setFontSize(9.5).setTextColor(...MUTED);
-  const summary = `${totals.scenes} ${totals.scenes === 1 ? "escena" : "escenas"} · ${totals.pages} ${totals.pages === 1 ? "página" : "páginas"} · duración estimada ${formatDuration(totals.minutes)} (una página ≈ un minuto) · ${characters.length} ${characters.length === 1 ? "personaje" : "personajes"}`;
+  const summary = `${totals.scenes} ${totals.scenes === 1 ? "escena" : "escenas"} · ${formatPages(totals)} · duración estimada ${formatDuration(totals.minutes)} (una página ≈ un minuto) · ${characters.length} ${characters.length === 1 ? "personaje" : "personajes"}`;
   doc.text(doc.splitTextToSize(summary, usable), M, y);
   y += 6;
 
@@ -149,7 +149,7 @@ export function buildReportsPdf(report, work = {}) {
     { label: "Escenas", width: 18, align: "right", value: (r) => r.scenes },
     { label: "Duración", width: 18, align: "right", value: (r) => formatDuration(r.minutes) },
   ];
-  heading("Día y noche");
+  heading("Momento del día");
   table(small("Momento"), dayNight);
   heading("Interior y exterior");
   table(small("Lugar"), settings);
