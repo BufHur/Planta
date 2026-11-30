@@ -1259,3 +1259,27 @@ button {
 .note-quote { margin: 0; padding-left: 8px; border-left: 2px solid var(--line); font-style: italic; font-size: 12.5px; overflow-wrap: anywhere; }
 .note textarea { width: 100%; resize: vertical; }
 .note-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* Informes */
+.reports-panel { width: min(100%, 900px); margin: 64px auto 24px; padding: 0 12px; display: grid; gap: 14px; }
+.reports-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.report-totals { display: flex; gap: 10px; flex-wrap: wrap; }
+.report-totals div { display: grid; padding: 8px 12px; border: 1px solid var(--line); background: var(--paper-soft); min-width: 96px; }
+.report-totals b { font-size: 20px; }
+.report-totals span { font-size: 11px; color: var(--stone, #6f6f6f); text-transform: uppercase; letter-spacing: 0.06em; }
+.reports-hint { margin: 0; font-size: 12px; color: var(--stone, #6f6f6f); }
+.reports-panel h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mordisco, #8b2e23); }
+.report-table-wrap { overflow-x: auto; }
+.report-table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--paper-soft); }
+.report-table th, .report-table td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.report-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom-color: var(--ink, #111); }
+.report-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.report-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.report-total { margin: 6px 0 0; font-weight: 600; font-size: 13px; }
+.link-button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--line); cursor: pointer; }
+.presence { display: grid; gap: 2px; overflow-x: auto; padding-bottom: 4px; background: var(--paper-soft); padding: 8px; border: 1px solid var(--line); }
+.presence-row { display: flex; align-items: center; gap: 2px; }
+.presence-name { flex: 0 0 120px; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presence-scene { flex: 0 0 var(--cell, 14px); width: var(--cell, 14px); font-size: 9px; text-align: center; color: var(--stone, #6f6f6f); overflow: hidden; }
+.presence-cell { flex: 0 0 var(--cell, 14px); width: var(--cell, 14px); height: 16px; padding: 0; border: 0; background: var(--line); opacity: 0.35; cursor: default; }
+.presence-cell.on { background: var(--ink, #111); opacity: 1; cursor: pointer; }

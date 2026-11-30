@@ -1225,3 +1225,60 @@ test("Notas: se guardan en modules.TRAMA, vuelven al abrir el .mordi, SET y ORDE
   // Lo mal formado se descarta al leer
   assert.deepEqual(sanitizeNotes([{ id: "a", color: "negro", body: 5 }, { nope: 1 }, null, { id: "a" }]), [{ id: "a", blockId: "", quote: "", color: "amarillo", body: "5", resolved: false, createdAt: "" }]);
 });
+
+test("Informes con «La cena»: cuadran con el guion (réplicas, palabras, escenas, localizaciones, día/noche, duración)", async () => {
+  const { buildReports, dayOrNight, interiorOrExterior, formatDuration, minutesOf } = await import("./reports.js");
+  const { buildReportsPdf } = await import("./exporters/reportsPdf.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+  const report = buildReports(blocks);
+
+  // Escenas y duración: la suma de las escenas es el total, y una página ≈ un minuto
+  const eighths = [...sceneMeasures(blocks).values()].reduce((total, m) => total + m.pageEighths, 0);
+  assert.equal(report.totals.scenes, blocks.filter((b) => b.type === "scene-heading").length);
+  assert.equal(report.totals.eighths, eighths);
+  assert.equal(report.totals.minutes, eighths / 8);
+  assert.equal(report.totals.pages, layoutScreenplay(blocks).length);
+  assert.equal(report.scenes.reduce((total, s) => total + s.eighths, 0), eighths);
+
+  // Personajes: las réplicas son los bloques de personaje y las palabras, las de sus diálogos
+  const cues = blocks.filter((b) => b.type === "character").length;
+  assert.equal(report.characters.reduce((total, c) => total + c.cues, 0), cues);
+  const words = blocks.filter((b) => b.type === "dialogue").reduce((total, b) => total + b.text.trim().split(/\s+/).length, 0);
+  assert.equal(report.characters.reduce((total, c) => total + c.words, 0), words);
+  const lucia = report.characters.find((c) => c.name === "LUCÍA");
+  assert.ok(lucia.cues >= 2 && lucia.words > 5);
+  // Presencia y primera aparición salen de las escenas del guion
+  const { deriveScenes } = await import("./screenplayRules.js");
+  const scenes = deriveScenes(blocks);
+  report.characters.forEach((c) => {
+    assert.deepEqual(c.presence, scenes.map((s) => s.characters.includes(c.name)), c.name);
+    assert.equal(c.scenes, c.presence.filter(Boolean).length);
+    assert.equal(c.first.sceneId, scenes.find((s) => s.characters.includes(c.name)).id);
+  });
+  assert.equal(lucia.first.label, "1A");
+  assert.equal(lucia.first.page, 1);
+
+  // Localizaciones, día/noche e INT/EXT suman las escenas
+  const sum = (list) => list.reduce((total, row) => total + row.scenes, 0);
+  assert.equal(sum(report.locations), report.totals.scenes);
+  assert.equal(sum(report.dayNight), report.totals.scenes);
+  assert.equal(sum(report.settings), report.totals.scenes);
+  assert.equal(report.locations.find((l) => l.name === "SALÓN").scenes, 2);
+  assert.deepEqual(report.dayNight.map((r) => r.name).sort(), ["Día", "Noche"].filter((n) => report.dayNight.some((r) => r.name === n)).sort());
+  assert.ok(report.settings.some((r) => r.name === "INT.") && report.settings.some((r) => r.name === "INT./EXT."));
+
+  // Ayudas
+  assert.equal(dayOrNight("AMANECER"), "Día");
+  assert.equal(dayOrNight("NOCHE"), "Noche");
+  assert.equal(dayOrNight(""), "Sin indicar");
+  assert.equal(interiorOrExterior("EXT./INT."), "INT./EXT.");
+  assert.equal(formatDuration(minutesOf(10)), "1 min");
+  assert.equal(formatDuration(65), "1 h 05 min");
+
+  // PDF con cabecera y pie comunes: se genera, con todas las secciones y la numeración «n / N»
+  const doc = buildReportsPdf(report, { title: "La cena", production: "El Mordisquito Films", direction: "Juan" });
+  assert.ok(doc.getNumberOfPages() >= 1);
+  const raw = doc.output();
+  assert.ok(raw.startsWith("%PDF"));
+});

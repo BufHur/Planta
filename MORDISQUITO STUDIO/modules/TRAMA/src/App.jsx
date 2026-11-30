@@ -62,6 +62,9 @@ import { adoptProjectScenes, bibleFromProject, characterIdsOf, effectiveNumberin
 import CharacterSheets from "./CharacterSheets.jsx";
 import FindBar from "./FindBar.jsx";
 import NotesPanel from "./NotesPanel.jsx";
+import ReportsPanel from "./ReportsPanel.jsx";
+import { buildReports } from "./reports.js";
+import { downloadReportsPdf } from "./exporters/reportsPdf.js";
 import { NOTE_COLORS, createNote, notesForPdf, notesWithPlaces, sortNotes } from "./notes.js";
 import { countMentions, findMatches, renameMentions, replaceAllMatches, replaceMatch } from "./searchTools.js";
 import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
@@ -421,6 +424,16 @@ function App() {
   const numberingMode = useMemo(() => effectiveNumbering(doc.sceneNumbering, doc.blocks), [doc.sceneNumbering, doc.blocks]);
   const numbering = useMemo(() => sceneNumbering(doc.blocks, { mode: numberingMode, lock: doc.numberLock }), [doc.blocks, numberingMode, doc.numberLock]);
   const measures = useMemo(() => sceneMeasures(doc.blocks), [doc.blocks]);
+  // Informes: solo se calculan al abrir la pestaña.
+  const report = useMemo(
+    () => (view === "informes" ? buildReports(doc.blocks, { knownCharacters: doc.knownCharacters ?? [], numbering }) : null),
+    [view, doc.blocks, doc.knownCharacters, numbering],
+  );
+  function exportReportsPdf() {
+    const work = link?.project?.work ?? {};
+    const built = buildReports(getLiveBlocks(), { knownCharacters: doc.knownCharacters ?? [], numbering });
+    downloadReportsPdf(built, { title: work.title || doc.title, production: work.production, direction: work.direction, logo: work.logo }, `${doc.title || "guion"} - informes`);
+  }
   // Las notas con su sitio de ahora (página, escena) en el orden del guion, y los colores que marcan cada bloque.
   const placedNotes = useMemo(
     () => sortNotes(notesWithPlaces(doc.notes ?? [], doc.blocks, paginatedBlocks, numbering), doc.blocks),
@@ -1813,6 +1826,9 @@ function App() {
             <button className={view === "personajes" ? "tool-tab active" : "tool-tab"} onClick={() => setView("personajes")}>
               Personajes
             </button>
+            <button className={view === "informes" ? "tool-tab active" : "tool-tab"} onClick={() => setView("informes")}>
+              Informes
+            </button>
             <button className={view === "notas" ? "tool-tab active" : "tool-tab"} onClick={() => setView("notas")}>
               Notas{(doc.notes ?? []).some((note) => !note.resolved) ? ` (${(doc.notes ?? []).filter((note) => !note.resolved).length})` : ""}
             </button>
@@ -1840,6 +1856,17 @@ function App() {
               onReplace={replaceCurrentMatch}
               onReplaceAll={replaceEveryMatch}
               onClose={closeFind}
+            />
+          )}
+
+          {view === "informes" && report && (
+            <ReportsPanel
+              report={report}
+              onExportPdf={exportReportsPdf}
+              onOpenScene={(sceneId) => {
+                setView("guion");
+                focusScene(sceneId);
+              }}
             />
           )}
 
