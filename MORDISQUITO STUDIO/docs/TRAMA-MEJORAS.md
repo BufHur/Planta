@@ -124,6 +124,19 @@ decide en el chat central).
 - 30-11-2026: fase 1, puntos 1 a 5 (TRAMA, commits 4334aa8 a b826354, retoques 1f9adb3). Revisado por el central
   en la aplicación única. Arreglados: una sola cifra de páginas y «Amanecer» como su propio momento.
   Pendiente: las notas no viajan a Fountain ni a `.fdx`.
+- 30-11-2026: por decisión de Juan, las notas se escriben y se leen **en el margen de la página**,
+  como comentarios, con «Nota anterior · Nota siguiente» para repasar (2bdcf56). La pestaña Notas
+  queda como índice.
+- 30-11-2026: fase 2 (puntos 9, 10 y 11 sencillo), según `TRAMA-FASE-2.md` (4c482d7, 48d7d51):
+  - Pestaña Historia.
+  - Tarjetas que mueven las escenas, arrastrando o con «Mover antes/después».
+  - Número de notas pendientes en cada tarjeta.
+  - Tramas con los colores comunes `--etiqueta-*`.
+  
+  Revisado por el central en la aplicación única: al mover una escena, la planta de SET y el plan
+  de ORDEN siguen enlazados.
+- Siguiente según este estudio: fase 3 (versiones y comparar, modo revisión, marca de agua) o
+  los puntos 12 a 14 (estructura en actos, línea de tiempo y relaciones entre personajes).
 
 ## Recomendación del central
 
