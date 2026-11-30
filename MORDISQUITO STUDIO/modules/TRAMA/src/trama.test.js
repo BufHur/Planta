@@ -973,7 +973,7 @@ test("posibles personajes: casos reales (nombre con edad, SILENCIO, letrero, nom
   assert.ok(lucia && lucia.id);
   const barScene = first.scenes.find((scene) => scene.heading === "INT. BAR - NOCHE");
   assert.deepEqual(barScene.characterIds, [lucia.id]);
-  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], sceneNumbering: "", numberLock: null });
+  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], sceneNumbering: "", numberLock: null, notes: [] });
   assert.equal(first.modules.TRAMA.screenplay.blocks.filter((b) => b.type === "character").length, 1);
   // Al volver a guardar o reabrir, el personaje conserva su id; y si empieza a hablar, no se duplica.
   const second = buildStudioProjectFromTrama(blocks, "Obra", first, "", { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], characterIds: { lucia: lucia.id } });
@@ -1174,4 +1174,54 @@ test("Renombrar un personaje no cambia su id y puede cambiar también las mencio
   assert.deepEqual(next.map((x) => x.text), ["INT. CASA - DÍA", "Marta llega.", "MARTA (V.O.)", "Hola."]);
   const second = buildStudioProjectFromTrama(next, "Obra", first, "", { characterIds: { marta: id }, characterAliases: { marta: ["LUCÍA"] } });
   assert.equal(second.characters.find((c) => c.name === "MARTA").id, id);
+});
+
+test("Notas: se guardan en modules.TRAMA, vuelven al abrir el .mordi, SET y ORDEN no las pierden y salen con página y escena", async () => {
+  const { createNote, locateNote, notesWithPlaces, notesForPdf, sanitizeNotes, sortNotes } = await import("./notes.js");
+  const { screenplayExtrasFromProject } = await import("./studioExport.js");
+  const { saveScreenplayToStore } = await import("./embedded.js");
+  const { importModuleData } = await import("../../../core/shared-data/studioProject.js");
+  const { writeProjectFile, readProjectFile } = await import("../../../core/shared-data/projectFile.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+  const heading = blocks.find((b) => b.type === "scene-heading");
+  const action = blocks.find((b) => b.type === "action");
+  const quote = action.text.split(" ").slice(1, 4).join(" ");
+  const n1 = createNote({ blockId: action.id, quote, color: "rosa", body: "¿Se ve el reloj?" });
+  const n2 = createNote({ blockId: heading.id, body: "Aclarar el momento del día" });
+  n2.resolved = true;
+
+  // Datos: se publican en modules.TRAMA.screenplay.notes y se leen igual
+  let project = buildStudioProjectFromTrama(blocks, example.title, undefined, "", { notes: [n1, n2] });
+  assert.equal(project.modules.TRAMA.screenplay.notes.length, 2);
+  assert.deepEqual(screenplayExtrasFromProject(project).notes, [n1, n2]);
+  // Otra app (SET) escribe lo suyo: las notas siguen ahí
+  project = importModuleData(project, "SET", { data: { plants: [] } }).project;
+  assert.deepEqual(screenplayExtrasFromProject(project).notes.map((n) => n.id), [n1.id, n2.id]);
+  // Guardar y abrir el archivo .mordi
+  const reopened = readProjectFile(writeProjectFile(project, { app: "TRAMA", appVersion: "test" })).project;
+  assert.deepEqual(screenplayExtrasFromProject(reopened).notes, [n1, n2]);
+  // Guardar desde la aplicación única (almacén): también viaja
+  let stored = project;
+  const store = { getProject: async () => stored, saveProject: async (p) => { stored = p; return p; } };
+  const saved = await saveScreenplayToStore(store, project.id, { blocks, title: example.title, author: "", base: null, characterIds: {}, characterAliases: {}, bible: {}, notes: [n1], sceneNumbering: "scenes" });
+  assert.deepEqual(screenplayExtrasFromProject(saved).notes.map((n) => n.id), [n1.id]);
+  assert.equal(saved.work.sceneNumbering, "scenes");
+
+  // Sitio: página y escena (con el número tal como se enseña)
+  const info = sceneNumbering(blocks, { mode: "sequences" });
+  const placed = sortNotes(notesWithPlaces([n2, n1], blocks, layoutScreenplay(blocks), info), blocks);
+  assert.deepEqual(placed.map((n) => n.id), [n2.id, n1.id]);
+  assert.equal(placed[0].page, 1);
+  assert.equal(placed[1].sceneLabel, "1A");
+  const pdf = notesForPdf(placed, blocks);
+  assert.equal(pdf[1].color, "Rosa");
+  assert.equal(pdf[0].resolved, true);
+  assert.match(pdf[1].scene, /^1A · /);
+
+  // Si cambia el texto o se borra el bloque, la nota no se pierde: se busca el fragmento o queda sin sitio
+  assert.equal(locateNote(n1, blocks.filter((b) => b.id !== action.id))?.blockId ?? null, blocks.find((b) => b !== action && b.text.includes(quote))?.blockId ?? null);
+  assert.equal(locateNote({ ...n2, blockId: "no-existe" }, blocks), null);
+  // Lo mal formado se descarta al leer
+  assert.deepEqual(sanitizeNotes([{ id: "a", color: "negro", body: 5 }, { nope: 1 }, null, { id: "a" }]), [{ id: "a", blockId: "", quote: "", color: "amarillo", body: "5", resolved: false, createdAt: "" }]);
 });

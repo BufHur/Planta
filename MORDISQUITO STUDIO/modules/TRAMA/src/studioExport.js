@@ -6,6 +6,7 @@ import {
   sceneLabel,
 } from "../../../core/shared-data/studioProject.js";
 import { SCREENPLAY_PAGE, layoutScreenplay } from "./screenplayFormat.js";
+import { sanitizeNotes } from "./notes.js";
 import {
   createBlock,
   deriveCharacters,
@@ -51,7 +52,7 @@ export function bibleFromProject(project) {
   return bible;
 }
 
-export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {}, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null } = {}) {
+export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {}, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [] } = {}) {
   const scenes = deriveScenes(blocks, { knownCharacters });
   const numbering = sceneNumbering(blocks, { lock: numberLock });
   const measures = sceneMeasures(blocks);
@@ -128,6 +129,8 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
         ...(ignoredNames.length ? { ignoredNames } : {}),
         // Numeración bloqueada: el número (secuencia y letra) de cada escena en el momento de bloquearla.
         ...(numberLock?.numbers && Object.keys(numberLock.numbers).length ? { numberLock: { numbers: numberLock.numbers } } : {}),
+        // Notas del guion (color, texto, a qué van pegadas y si están resueltas). No son parte del guion.
+        ...(notes.length ? { notes: sanitizeNotes(notes) } : {}),
       },
     },
   };
@@ -145,6 +148,7 @@ export function screenplayExtrasFromProject(project) {
     // Cómo se numera (work.sceneNumbering; vacío = sin elegir) y los números bloqueados, si los hay.
     sceneNumbering: SCENE_NUMBERING.includes(chosen) ? chosen : "",
     numberLock: numbers && typeof numbers === "object" && Object.keys(numbers).length ? { numbers } : null,
+    notes: sanitizeNotes(saved.notes),
   };
 }
 

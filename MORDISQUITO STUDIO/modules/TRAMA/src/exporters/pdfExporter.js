@@ -77,7 +77,45 @@ export function downloadPdf(blocks, title, options = {}) {
       }
     });
   });
+  if (options.notes?.length) addNotesPages(doc, options.notes);
   doc.save(`${title || "guion"}.pdf`);
+}
+
+// Notas del guion al final del PDF: una por entrada, con su página, su escena, el fragmento y el texto.
+function addNotesPages(doc, notes) {
+  const left = 25;
+  const width = PAGE.width - 2 * left;
+  const bottom = 280;
+  doc.addPage();
+  let y = 30;
+  doc.setFont("helvetica", "bold").setFontSize(13).text("NOTAS DEL GUION", left, y);
+  y += 10;
+  const need = (height) => {
+    if (y + height <= bottom) return;
+    doc.addPage();
+    y = 25;
+  };
+  notes.forEach((note, index) => {
+    doc.setFont("helvetica", "normal").setFontSize(10);
+    const quote = note.quote ? doc.splitTextToSize(`«${note.quote}»`, width) : [];
+    const body = doc.splitTextToSize(note.body || "(sin texto)", width);
+    need(7 + (quote.length + body.length) * 4.6 + 4);
+    doc.setFont("helvetica", "bold").setFontSize(9.5);
+    const where = [note.page ? `Pág. ${note.page}` : "Sin sitio", note.scene ? `ESC. ${note.scene}` : "", note.color, note.resolved ? "RESUELTA" : ""].filter(Boolean).join(" · ");
+    doc.text(`${index + 1}. ${where}`, left, y, { maxWidth: width });
+    y += 5.2;
+    doc.setFont("helvetica", "italic").setFontSize(10);
+    quote.forEach((line) => {
+      doc.text(line, left + 3, y);
+      y += 4.6;
+    });
+    doc.setFont("helvetica", "normal").setFontSize(10);
+    body.forEach((line) => {
+      doc.text(line, left + 3, y);
+      y += 4.6;
+    });
+    y += 4;
+  });
 }
 
 // Portada: título, «Escrito por» y autor en el centro; productora y fecha abajo.

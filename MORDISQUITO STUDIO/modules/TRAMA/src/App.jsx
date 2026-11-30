@@ -15,6 +15,7 @@ import {
   Save,
   SaveAll,
   Search,
+  StickyNote,
 } from "lucide-react";
 import {
   BLOCK_TYPES,
@@ -60,6 +61,8 @@ import { detectCandidateNames, htmlToPlainText, renameCharacterInBlocks, replace
 import { adoptProjectScenes, bibleFromProject, characterIdsOf, effectiveNumbering, emptySheet, screenplayExtrasFromProject } from "./studioExport.js";
 import CharacterSheets from "./CharacterSheets.jsx";
 import FindBar from "./FindBar.jsx";
+import NotesPanel from "./NotesPanel.jsx";
+import { NOTE_COLORS, createNote, notesForPdf, notesWithPlaces, sortNotes } from "./notes.js";
 import { countMentions, findMatches, renameMentions, replaceAllMatches, replaceMatch } from "./searchTools.js";
 import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
 import { MORE_TEXT, SCREENPLAY_PAGE, fragmentText, layoutScreenplay } from "./screenplayFormat.js";
@@ -140,6 +143,7 @@ function loadInitialDocument() {
     ignoredNames: [],
     sceneNumbering: "none",
     numberLock: null,
+    notes: [],
     language: "es",
     activeId: "b-1",
     blocks: STARTER_BLOCKS,
@@ -164,6 +168,7 @@ function signatureOf(blocks, title, author, bible, lists = {}) {
     lists.ignoredNames ?? [],
     lists.sceneNumbering ?? "",
     lists.numberLock?.numbers ?? null,
+    lists.notes ?? [],
   ]);
 }
 
@@ -237,6 +242,10 @@ function App() {
   const [view, setView] = useState("guion");
   // Buscar y reemplazar (Ctrl+F / Ctrl+H).
   const [find, setFind] = useState({ open: false, query: "", replacement: "", matchCase: false, index: 0, token: 0 });
+  // Notas: qué lista se ve, cuál se acaba de crear (para ir a su texto) y si el PDF las lleva al final.
+  const [noteFilter, setNoteFilter] = useState("all");
+  const [noteFocusId, setNoteFocusId] = useState(null);
+  const [includeNotesInPdf, setIncludeNotesInPdf] = useState(false);
   const fileHandleRef = useRef(null);
   // Firma de lo último que se abrió o guardó en el archivo (M17): lo distinto de esto son cambios sin guardar.
   const savedSignature = useRef(null);
@@ -306,12 +315,12 @@ function App() {
     savePending.current = false;
     const base = linkRef.current ? { project: linkRef.current.project, baseWork: linkRef.current.baseWork } : null;
     const blocks = getLiveBlocks();
-    const { author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock } = docRef.current;
+    const { author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes } = docRef.current;
     const { characterIds, characterAliases } = renameExtras(base?.project, idOverridesRef.current);
     // El título de la obra es de la carcasa: TRAMA envía el que leyó, sin tocarlo.
     const title = base?.project?.work?.title || docRef.current.title;
     saving.current = saving.current
-      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [], sceneNumbering: numberingMode ?? "", numberLock: numberLock ?? null }))
+      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [], sceneNumbering: numberingMode ?? "", numberLock: numberLock ?? null, notes: notes ?? [] }))
       .then((saved) => {
         idOverridesRef.current = {};
         const next = { ...(linkRef.current ?? {}), project: saved, baseWork: saved.work, fileName: "", readOnly: false, savedAt: clock() };
@@ -360,7 +369,7 @@ function App() {
     savePending.current = true;
     const timer = window.setTimeout(() => saveNowRef.current?.(), 100);
     return () => window.clearTimeout(timer);
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, embedded.status]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, embedded.status]);
 
   useEffect(() => {
     const flush = () => {
@@ -412,6 +421,19 @@ function App() {
   const numberingMode = useMemo(() => effectiveNumbering(doc.sceneNumbering, doc.blocks), [doc.sceneNumbering, doc.blocks]);
   const numbering = useMemo(() => sceneNumbering(doc.blocks, { mode: numberingMode, lock: doc.numberLock }), [doc.blocks, numberingMode, doc.numberLock]);
   const measures = useMemo(() => sceneMeasures(doc.blocks), [doc.blocks]);
+  // Las notas con su sitio de ahora (página, escena) en el orden del guion, y los colores que marcan cada bloque.
+  const placedNotes = useMemo(
+    () => sortNotes(notesWithPlaces(doc.notes ?? [], doc.blocks, paginatedBlocks, numbering), doc.blocks),
+    [doc.notes, doc.blocks, paginatedBlocks, numbering],
+  );
+  const noteMarks = useMemo(() => {
+    const marks = new Map();
+    placedNotes.forEach((note) => {
+      if (note.resolved || !note.place) return;
+      marks.set(note.place.blockId, [...(marks.get(note.place.blockId) ?? []), note]);
+    });
+    return marks;
+  }, [placedNotes]);
   const activeBlock = doc.blocks.find((block) => block.id === doc.activeId) || doc.blocks[0];
   const activeScene = [...scenes].reverse().find((scene) => {
     const activeIndex = doc.blocks.findIndex((block) => block.id === activeBlock?.id);
@@ -430,7 +452,7 @@ function App() {
     });
     const payload = { ...doc, savedAt };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.language, doc.activeId]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.language, doc.activeId]);
 
   // La hoja se encoge para caber cuando la ventana es estrecha (nunca por debajo del 55 %).
   useLayoutEffect(() => {
@@ -1009,13 +1031,13 @@ function App() {
     return doc.blocks.length <= 2 || window.confirm("Se cerrará el guion abierto. Si no lo has guardado, guárdalo antes. ¿Seguir?");
   }
 
-  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null } = {}) {
+  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [] } = {}) {
     idOverridesRef.current = {};
     storeRenames(null, {});
     const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
     historyRef.current = { undo: [], redo: [] };
-    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock });
-    setDoc({ title, author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
+    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes });
+    setDoc({ title, author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
   }
 
   // Editar un campo de una ficha (por nombre de personaje). No llena el historial de deshacer.
@@ -1115,7 +1137,7 @@ function App() {
           // Con un proyecto abierto, el guion entra en él (sigue enlazado al archivo): las escenas con el
           // mismo encabezado conservan su id, y con él su planta y su plan.
           const adopted = adoptProjectScenes(blocks, open);
-          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [], sceneNumbering: doc.sceneNumbering ?? "", numberLock: doc.numberLock ?? null });
+          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [], sceneNumbering: doc.sceneNumbering ?? "", numberLock: doc.numberLock ?? null, notes: doc.notes ?? [] });
           setFileMessage(
             `Guion importado dentro del proyecto «${doc.title}»: ${adopted.matched} escena${adopted.matched === 1 ? "" : "s"} conserva${adopted.matched === 1 ? "" : "n"} su planta y su plan` +
               (adopted.unmatched ? `; ${adopted.unmatched} del proyecto no tiene${adopted.unmatched === 1 ? "" : "n"} ya un encabezado igual.` : "."),
@@ -1154,6 +1176,7 @@ function App() {
         ignoredNames: doc.ignoredNames ?? [],
         sceneNumbering: doc.sceneNumbering ?? "",
         numberLock: doc.numberLock ?? null,
+        notes: doc.notes ?? [],
       });
       let handle = asCopy ? null : fileHandleRef.current;
       if (!handle && window.showSaveFilePicker) {
@@ -1233,6 +1256,58 @@ function App() {
     patchDocument((current) => ({ ...current, numberLock: { numbers } }));
   }
 
+  // --- Notas ---
+  // Una nota nueva. «selection»: el fragmento seleccionado (o la línea del cursor); «line»: la línea activa;
+  // «scene»: el encabezado de la escena activa.
+  function addNote(kind = "selection") {
+    const editor = document.querySelector(".page-editor");
+    let blockId = null;
+    let quote = "";
+    if (kind === "selection" && editor) {
+      const selection = getEditorSelection(editor);
+      if (selection) {
+        blockId = selection.startBlockNode.dataset.blockId;
+        const text = liveBlockText(blockId);
+        const sameBlock = selection.startBlockNode === selection.endBlockNode || selection.endBlockNode.dataset.blockId === blockId;
+        quote = text.slice(selection.startOffset, sameBlock ? selection.endOffset : text.length);
+      } else {
+        const node = getSelectedBlockNode(editor);
+        blockId = node?.dataset.blockId ?? null;
+      }
+    }
+    if (kind === "scene") blockId = activeScene?.id ?? null;
+    if (!blockId) blockId = kind === "line" || kind === "selection" ? doc.activeId : null;
+    if (!blockId) return;
+    const note = createNote({ blockId, quote, color: "amarillo" });
+    patchDocument((current) => ({ ...current, notes: [...(current.notes ?? []), note] }));
+    setNoteFocusId(note.id);
+    setNoteFilter("all");
+    setView("notas");
+  }
+  function updateNote(id, patch) {
+    patchDocument((current) => ({ ...current, notes: (current.notes ?? []).map((note) => (note.id === id ? { ...note, ...patch } : note)) }));
+  }
+  function deleteNote(id) {
+    patchDocument((current) => ({ ...current, notes: (current.notes ?? []).filter((note) => note.id !== id) }));
+  }
+  function goToNote(note) {
+    if (!note.place) return;
+    setView("guion");
+    focusBlock(note.place.blockId, note.place.start ?? "start");
+  }
+
+  const addNoteRef = useRef(() => {});
+  addNoteRef.current = addNote;
+  useEffect(() => {
+    const onKey = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.shiftKey || event.key.toLowerCase() !== "n") return;
+      event.preventDefault();
+      addNoteRef.current("selection");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   function updateSceneMeta(sceneId, updates) {
     updateBlock(sceneId, updates);
   }
@@ -1252,6 +1327,7 @@ function App() {
       ignoredNames: [],
       sceneNumbering: "none",
       numberLock: null,
+      notes: [],
       language: doc.language,
       activeId: first.id,
       blocks: [first, createBlock("action", "")],
@@ -1572,10 +1648,17 @@ function App() {
               <span className="btn-label">Guardar como…</span>
             </button>
           )}
+          {(doc.notes ?? []).length > 0 && (
+            <label className="pdf-notes-toggle" title="Poner las notas al final del PDF, con su página y su escena">
+              <input type="checkbox" checked={includeNotesInPdf} onChange={(event) => setIncludeNotesInPdf(event.target.checked)} />
+              <span>Con notas</span>
+            </label>
+          )}
           <button
             className="primary-button"
             onClick={() =>
               downloadPdf(getLiveBlocks(), doc.title, {
+                notes: includeNotesInPdf ? notesForPdf(placedNotes, doc.blocks) : [],
                 author: doc.author,
                 production: link?.project?.work?.production,
                 language: doc.language,
@@ -1730,6 +1813,18 @@ function App() {
             <button className={view === "personajes" ? "tool-tab active" : "tool-tab"} onClick={() => setView("personajes")}>
               Personajes
             </button>
+            <button className={view === "notas" ? "tool-tab active" : "tool-tab"} onClick={() => setView("notas")}>
+              Notas{(doc.notes ?? []).some((note) => !note.resolved) ? ` (${(doc.notes ?? []).filter((note) => !note.resolved).length})` : ""}
+            </button>
+            <button
+              className="tool-tab icon-tab"
+              title="Añadir una nota al fragmento seleccionado (Ctrl+Alt+N)"
+              aria-label="Añadir una nota"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => addNote("selection")}
+            >
+              <StickyNote size={15} />
+            </button>
             <button className={find.open ? "tool-tab active icon-tab" : "tool-tab icon-tab"} title="Buscar y reemplazar (Ctrl+F)" aria-label="Buscar y reemplazar" onClick={() => (find.open ? closeFind() : openFind())}>
               <Search size={15} />
             </button>
@@ -1745,6 +1840,22 @@ function App() {
               onReplace={replaceCurrentMatch}
               onReplaceAll={replaceEveryMatch}
               onClose={closeFind}
+            />
+          )}
+
+          {view === "notas" && (
+            <NotesPanel
+              notes={placedNotes}
+              focusId={noteFocusId}
+              filter={noteFilter}
+              includeInPdf={includeNotesInPdf}
+              onFilter={setNoteFilter}
+              onIncludeInPdf={setIncludeNotesInPdf}
+              onChange={updateNote}
+              onDelete={deleteNote}
+              onGo={goToNote}
+              onAddForScene={() => addNote("scene")}
+              onAddForLine={() => addNote("line")}
             />
           )}
 
@@ -1844,6 +1955,7 @@ function App() {
                       before={before}
                       fragment={{ from, to, more, contCue }}
                       sceneCode={block.type === "scene-heading" ? numbering.get(block.id)?.label : null}
+                      noteMarks={noteMarks.get(block.id)}
                       label={block.dual && block.type === "character" ? `${labels[block.type]} ⇄ doble` : labels[block.type]}
                       active={block.id === doc.activeId}
                       suggestion={suggest?.blockId === block.id ? suggest : null}
@@ -2079,6 +2191,7 @@ function ScreenplayBlock({
   before,
   fragment,
   sceneCode,
+  noteMarks,
   suggestion,
   onPickSuggestion,
   setRef,
@@ -2099,6 +2212,13 @@ function ScreenplayBlock({
         {from === 0 && (
           <span className="block-label" contentEditable={false}>
             {label}
+          </span>
+        )}
+        {from === 0 && noteMarks?.length > 0 && (
+          <span className="script-note-marks" contentEditable={false} aria-hidden="true">
+            {noteMarks.slice(0, 4).map((note) => (
+              <i key={note.id} style={{ background: NOTE_COLORS.find((color) => color.key === note.color)?.css }} title={note.body || "Nota"} />
+            ))}
           </span>
         )}
         {sceneCode && (
@@ -2462,6 +2582,7 @@ function createDocSnapshot(doc) {
     ignoredNames: doc.ignoredNames ?? [],
     sceneNumbering: doc.sceneNumbering ?? "",
     numberLock: doc.numberLock ?? null,
+    notes: doc.notes ?? [],
     language: doc.language,
     activeId: doc.activeId,
     blocks: doc.blocks.map((block) => ({ ...block })),
@@ -2469,7 +2590,7 @@ function createDocSnapshot(doc) {
 }
 
 function hasMeaningfulDocumentChange(current, next) {
-  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames || (current.sceneNumbering ?? "") !== (next.sceneNumbering ?? "") || current.numberLock !== next.numberLock) return true;
+  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames || (current.sceneNumbering ?? "") !== (next.sceneNumbering ?? "") || current.numberLock !== next.numberLock || current.notes !== next.notes) return true;
   if (current.blocks.length !== next.blocks.length) return true;
   return current.blocks.some((block, index) => {
     const nextBlock = next.blocks[index];
