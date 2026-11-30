@@ -14,8 +14,12 @@ import {
   Plus,
   Save,
   SaveAll,
+  Maximize2,
+  Moon,
   Search,
   StickyNote,
+  Sun,
+  X,
 } from "lucide-react";
 import {
   BLOCK_TYPES,
@@ -249,6 +253,15 @@ function App() {
   const [noteFilter, setNoteFilter] = useState("all");
   const [noteFocusId, setNoteFocusId] = useState(null);
   const [includeNotesInPdf, setIncludeNotesInPdf] = useState(false);
+  // Modo concentración: sin paneles, la línea actual a media altura (máquina de escribir) y, si se quiere, oscuro.
+  const [focusMode, setFocusMode] = useState(false);
+  const [focusDark, setFocusDark] = useState(() => {
+    try {
+      return localStorage.getItem("trama.focusDark") === "1";
+    } catch {
+      return false;
+    }
+  });
   const fileHandleRef = useRef(null);
   // Firma de lo último que se abrió o guardó en el archivo (M17): lo distinto de esto son cambios sin guardar.
   const savedSignature = useRef(null);
@@ -480,6 +493,70 @@ function App() {
     observer.observe(stage);
     return () => observer.disconnect();
   }, [embedded.status]);
+
+  // Modo concentración: Esc sale; Ctrl+Mayús+F entra o sale. Con el modo puesto, el cursor se mantiene a media altura.
+  function toggleFocusMode(force) {
+    setFocusMode((current) => {
+      const next = typeof force === "boolean" ? force : !current;
+      if (next) {
+        setView("guion");
+        setFind((state) => ({ ...state, open: false }));
+      }
+      return next;
+    });
+  }
+  function toggleFocusDark() {
+    setFocusDark((current) => {
+      try {
+        localStorage.setItem("trama.focusDark", current ? "0" : "1");
+      } catch {
+        // sin almacenamiento: solo dura esta sesión
+      }
+      return !current;
+    });
+  }
+  useEffect(() => {
+    const onKey = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        toggleFocusMode();
+        return;
+      }
+      if (event.key === "Escape" && focusModeRef.current && !event.defaultPrevented) toggleFocusMode(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const focusModeRef = useRef(false);
+  focusModeRef.current = focusMode;
+  useEffect(() => {
+    if (!focusMode) return undefined;
+    let frame = 0;
+    const center = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const stage = stageRef.current;
+        const selection = window.getSelection();
+        if (!stage || !selection?.rangeCount || !selection.isCollapsed) return;
+        const anchor = selection.anchorNode;
+        const element = anchor?.nodeType === Node.ELEMENT_NODE ? anchor : anchor?.parentElement;
+        if (!element?.closest?.(".page-editor")) return;
+        let rect = selection.getRangeAt(0).getBoundingClientRect();
+        if (!rect.height) rect = element.getBoundingClientRect();
+        const box = stage.getBoundingClientRect();
+        const delta = rect.top + rect.height / 2 - (box.top + box.height / 2);
+        if (Math.abs(delta) > 2) stage.scrollTop += delta;
+      });
+    };
+    document.addEventListener("selectionchange", center);
+    window.addEventListener("resize", center);
+    center();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("selectionchange", center);
+      window.removeEventListener("resize", center);
+    };
+  }, [focusMode, doc.blocks]);
 
   // El menú Exportar se cierra al pulsar fuera o con Esc.
   useEffect(() => {
@@ -1522,7 +1599,7 @@ function App() {
   }
 
   return (
-    <main className={EMBEDDED ? "app-shell embedded" : "app-shell"}>
+    <main className={`${EMBEDDED ? "app-shell embedded" : "app-shell"}${focusMode ? ` focus-mode${focusDark ? " focus-dark" : ""}` : ""}`}>
       <header className="topbar">
         {EMBEDDED ? <div /> : <div className="brand-cluster">
           <div className="brand-lockup">
@@ -1841,10 +1918,25 @@ function App() {
             >
               <StickyNote size={15} />
             </button>
+            <button className="tool-tab icon-tab" title="Modo concentración (Ctrl+Mayús+F; Esc para salir)" aria-label="Modo concentración" onClick={() => toggleFocusMode(true)}>
+              <Maximize2 size={15} />
+            </button>
             <button className={find.open ? "tool-tab active icon-tab" : "tool-tab icon-tab"} title="Buscar y reemplazar (Ctrl+F)" aria-label="Buscar y reemplazar" onClick={() => (find.open ? closeFind() : openFind())}>
               <Search size={15} />
             </button>
           </div>
+
+          {focusMode && (
+            <div className="focus-controls" role="toolbar" aria-label="Modo concentración">
+              <button className="icon-button" title={focusDark ? "Modo claro" : "Modo oscuro"} aria-label={focusDark ? "Modo claro" : "Modo oscuro"} aria-pressed={focusDark} onClick={toggleFocusDark}>
+                {focusDark ? <Sun size={16} /> : <Moon size={16} />}
+              </button>
+              <button className="quiet-button" title="Salir del modo concentración (Esc)" onClick={() => toggleFocusMode(false)}>
+                <X size={15} />
+                Salir
+              </button>
+            </div>
+          )}
 
           {find.open && view === "guion" && (
             <FindBar

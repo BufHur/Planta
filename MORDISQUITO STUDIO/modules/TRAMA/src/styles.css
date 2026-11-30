@@ -1292,3 +1292,22 @@ button {
 .voice-cue { display: grid; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .voice-line, .voice-paren { width: 100%; font-family: "Courier Prime", "Courier New", monospace; font-size: 13px; }
 .voice-paren { font-style: italic; min-height: 28px; }
+
+/* Modo concentración */
+.focus-controls { display: none; }
+.app-shell.focus-mode { grid-template-rows: 0 1fr 0; }
+.app-shell.focus-mode .topbar, .app-shell.focus-mode .bottombar { display: none; }
+.app-shell.focus-mode .workspace { grid-template-columns: minmax(0, 1fr); }
+.app-shell.focus-mode .sidebar, .app-shell.focus-mode .resize-handle, .app-shell.focus-mode .floating-tools { display: none; }
+.app-shell.focus-mode .editor-stage { padding: 50vh 0; }
+.app-shell.focus-mode .screenplay-page { box-shadow: none; }
+.app-shell.focus-mode .block-label, .app-shell.focus-mode .script-note-marks { display: none; }
+.app-shell.focus-mode .focus-controls { position: fixed; top: 10px; right: 14px; z-index: 50; display: flex; gap: 6px; opacity: 0.35; transition: opacity 0.2s; }
+.app-shell.focus-mode .focus-controls:hover, .app-shell.focus-mode .focus-controls:focus-within { opacity: 1; }
+.app-shell.focus-mode .find-bar { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); }
+.app-shell.focus-dark { background: #14120f; }
+.app-shell.focus-dark .editor-stage { background: #14120f; }
+.app-shell.focus-dark .screenplay-page { background: #1c1a16; border-color: #2c2924; color: #e6e0d4; }
+.app-shell.focus-dark .screenplay-page .screenplay-block, .app-shell.focus-dark .screenplay-page .script-scene-number, .app-shell.focus-dark .screenplay-page .page-number, .app-shell.focus-dark .screenplay-page .ghost-line { color: #e6e0d4; }
+.app-shell.focus-dark .screenplay-page ::selection { color: #fff; background: rgba(139, 46, 35, 0.55); }
+.app-shell.focus-dark .focus-controls .icon-button, .app-shell.focus-dark .focus-controls .quiet-button { background: #26231e; color: #e6e0d4; border-color: #3a362f; }
