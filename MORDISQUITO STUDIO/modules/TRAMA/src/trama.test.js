@@ -1282,3 +1282,26 @@ test("Informes con «La cena»: cuadran con el guion (réplicas, palabras, escen
   const raw = doc.output();
   assert.ok(raw.startsWith("%PDF"));
 });
+
+test("Voz de un personaje: todas sus réplicas en orden, con escena y extensión, y corregirlas cambia el guion", async () => {
+  const { characterCues } = await import("./reports.js");
+  const { normalizeTextForType } = await import("./screenplayRules.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+  const lucia = characterCues(blocks, "LUCÍA");
+  // tantas réplicas como bloques de personaje de LUCÍA, en el orden del guion
+  const own = blocks.filter((b) => b.type === "character" && /^LUCÍA\b/.test(b.text));
+  assert.deepEqual(lucia.map((c) => c.id), own.map((b) => b.id));
+  assert.ok(lucia.every((c) => c.sceneLabel && c.sceneTitle && c.parts.length >= 1));
+  assert.equal(lucia[0].parts.map((p) => p.type).join(), "parenthetical,dialogue");
+  assert.equal(lucia[0].sceneLabel, "1A");
+  // la voz en off lleva su extensión
+  const madre = characterCues(blocks, "MADRE");
+  assert.equal(madre[0].extension, "V.O.");
+  assert.equal(characterCues(blocks, "NADIE").length, 0);
+  // corregir una réplica: el cambio se hace en el bloque del guion y las demás no se tocan
+  const edit = lucia[1].parts.find((p) => p.type === "dialogue");
+  const changed = blocks.map((b) => (b.id === edit.id ? { ...b, text: normalizeTextForType("dialogue", "  Te lo dije   ayer. ") } : b));
+  assert.equal(characterCues(changed, "LUCÍA")[1].parts.find((p) => p.type === "dialogue").text, "Te lo dije ayer.");
+  assert.deepEqual(changed.filter((b) => b.id !== edit.id), blocks.filter((b) => b.id !== edit.id));
+});

@@ -63,7 +63,7 @@ import CharacterSheets from "./CharacterSheets.jsx";
 import FindBar from "./FindBar.jsx";
 import NotesPanel from "./NotesPanel.jsx";
 import ReportsPanel from "./ReportsPanel.jsx";
-import { buildReports } from "./reports.js";
+import { buildReports, characterCues } from "./reports.js";
 import { downloadReportsPdf } from "./exporters/reportsPdf.js";
 import { NOTE_COLORS, createNote, notesForPdf, notesWithPlaces, sortNotes } from "./notes.js";
 import { countMentions, findMatches, renameMentions, replaceAllMatches, replaceMatch } from "./searchTools.js";
@@ -1939,6 +1939,12 @@ function App() {
               onUpdate={updateSheet}
               onRename={renameCharacter}
               mentionCount={(name) => countMentions(doc.blocks, name)}
+              cuesFor={(name) => characterCues(doc.blocks, name, { numbering })}
+              onEditPart={(id, type, text, final) => updateBlock(id, { text: final ? normalizeTextForType(type, text) : text })}
+              onOpenBlock={(id) => {
+                setView("guion");
+                focusBlock(id, "start");
+              }}
               onOpenScene={(sceneId) => {
                 setView("guion");
                 focusScene(sceneId);

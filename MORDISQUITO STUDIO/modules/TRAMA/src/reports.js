@@ -142,3 +142,41 @@ export function buildReports(blocks, { knownCharacters = [], numbering = null, m
     totals: { scenes: sceneRows.length, pages: pages.length, eighths, minutes: minutesOf(eighths) },
   };
 }
+
+// Todas las réplicas de un personaje, en el orden del guion: cada una con su escena, su extensión (V.O., O.S.) y sus
+// partes (acotaciones y diálogo) con el id de su bloque, para leerlas juntas y corregirlas en el guion.
+// Devuelve [{ id, sceneId, sceneLabel, sceneTitle, extension, parts: [{ id, type, text }] }].
+export function characterCues(blocks, name, { numbering = null } = {}) {
+  const info = numbering ?? sceneNumbering(blocks);
+  const target = characterNameOf(name);
+  const cues = [];
+  let scene = null;
+  let current = null;
+  blocks.forEach((block) => {
+    if (block.type === "scene-heading") {
+      scene = block;
+      current = null;
+      return;
+    }
+    if (block.type === "character") {
+      current = null;
+      if (characterNameOf(block.text) !== target) return;
+      current = {
+        id: block.id,
+        sceneId: scene?.id ?? null,
+        sceneLabel: scene ? info.get(scene.id)?.label ?? "" : "",
+        sceneTitle: scene?.text ?? "",
+        extension: String(block.text).match(/\(([^)]*)\)\s*$/)?.[1] ?? "",
+        parts: [],
+      };
+      cues.push(current);
+      return;
+    }
+    if (current && (block.type === "dialogue" || block.type === "parenthetical")) {
+      current.parts.push({ id: block.id, type: block.type, text: block.text });
+      return;
+    }
+    current = null;
+  });
+  return cues;
+}

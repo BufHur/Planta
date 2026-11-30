@@ -1283,3 +1283,12 @@ button {
 .presence-scene { flex: 0 0 var(--cell, 14px); width: var(--cell, 14px); font-size: 9px; text-align: center; color: var(--stone, #6f6f6f); overflow: hidden; }
 .presence-cell { flex: 0 0 var(--cell, 14px); width: var(--cell, 14px); height: 16px; padding: 0; border: 0; background: var(--line); opacity: 0.35; cursor: default; }
 .presence-cell.on { background: var(--ink, #111); opacity: 1; cursor: pointer; }
+
+/* Voz de un personaje */
+.sheet-voice { border: 1px solid var(--line); background: var(--paper-soft); padding: 8px 10px; }
+.sheet-voice summary { cursor: pointer; font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.voice-list { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.voice-where { display: flex; gap: 8px; align-items: baseline; font-size: 11.5px; color: var(--stone, #6f6f6f); }
+.voice-cue { display: grid; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.voice-line, .voice-paren { width: 100%; font-family: "Courier Prime", "Courier New", monospace; font-size: 13px; }
+.voice-paren { font-style: italic; min-height: 28px; }

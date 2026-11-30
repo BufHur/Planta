@@ -23,6 +23,9 @@ export default function CharacterSheets({
   onUpdate,
   onRename,
   mentionCount = () => 0,
+  cuesFor = () => [],
+  onEditPart = () => {},
+  onOpenBlock = () => {},
   onOpenScene,
   candidates = [],
   ignoredNames = [],
@@ -35,6 +38,7 @@ export default function CharacterSheets({
   const [draftName, setDraftName] = useState("");
   const [problem, setProblem] = useState("");
   const [renameMentions, setRenameMentions] = useState(true);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const fileInput = useRef(null);
 
   // Si el personaje elegido ya no existe (por ejemplo, tras renombrarlo), se elige el primero.
@@ -58,6 +62,8 @@ export default function CharacterSheets({
   const key = nameKey(selected ?? "");
   const sheet = { ...emptySheet(), ...(bible[key] ?? {}) };
   const appearsIn = scenes.filter((scene) => scene.characters.includes(selected));
+  const cues = voiceOpen ? cuesFor(selected) : [];
+  const voiceWords = cues.reduce((total, cue) => total + cue.parts.filter((part) => part.type === "dialogue").reduce((sum, part) => sum + (part.text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length, 0), 0);
 
   function commitName() {
     const result = onRename(selected, draftName, { mentions: renameMentions });
@@ -229,6 +235,49 @@ export default function CharacterSheets({
             </label>
           ))}
         </div>
+
+        <details className="sheet-voice" open={voiceOpen} onToggle={(event) => setVoiceOpen(event.currentTarget.open)}>
+          <summary>
+            Su voz: {cues.length} {cues.length === 1 ? "réplica" : "réplicas"} · {voiceWords} palabras
+          </summary>
+          {voiceOpen && (
+            <ol className="voice-list">
+              {cues.length === 0 && <li className="empty-note">Este personaje todavía no habla.</li>}
+              {cues.map((cue) => (
+                <li key={cue.id} className="voice-cue">
+                  <div className="voice-where">
+                    <button className="link-button" onClick={() => onOpenBlock(cue.id)} title="Ir a esta réplica en el guion">
+                      {cue.sceneLabel ? `ESC. ${cue.sceneLabel} · ` : ""}{cue.sceneTitle}
+                    </button>
+                    {cue.extension && <small>({cue.extension})</small>}
+                  </div>
+                  {cue.parts.map((part) =>
+                    part.type === "parenthetical" ? (
+                      <input
+                        key={part.id}
+                        className="voice-paren"
+                        value={part.text}
+                        aria-label="Acotación"
+                        onChange={(event) => onEditPart(part.id, part.type, event.target.value, false)}
+                        onBlur={(event) => onEditPart(part.id, part.type, event.target.value, true)}
+                      />
+                    ) : (
+                      <textarea
+                        key={part.id}
+                        className="voice-line"
+                        rows={Math.max(2, Math.ceil(part.text.length / 60))}
+                        value={part.text}
+                        aria-label={`Réplica de ${selected}`}
+                        onChange={(event) => onEditPart(part.id, part.type, event.target.value, false)}
+                        onBlur={(event) => onEditPart(part.id, part.type, event.target.value, true)}
+                      />
+                    ),
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </details>
 
         <div className="sheet-scenes">
           <h3>{appearsIn.length === 1 ? "Sale en 1 escena" : `Sale en ${appearsIn.length} escenas`}</h3>
