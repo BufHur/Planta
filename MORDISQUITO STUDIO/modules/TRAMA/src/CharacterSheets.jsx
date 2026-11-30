@@ -22,6 +22,7 @@ export default function CharacterSheets({
   bible,
   onUpdate,
   onRename,
+  mentionCount = () => 0,
   onOpenScene,
   candidates = [],
   ignoredNames = [],
@@ -33,6 +34,7 @@ export default function CharacterSheets({
   const [selected, setSelected] = useState(characters[0]?.name ?? null);
   const [draftName, setDraftName] = useState("");
   const [problem, setProblem] = useState("");
+  const [renameMentions, setRenameMentions] = useState(true);
   const fileInput = useRef(null);
 
   // Si el personaje elegido ya no existe (por ejemplo, tras renombrarlo), se elige el primero.
@@ -58,7 +60,7 @@ export default function CharacterSheets({
   const appearsIn = scenes.filter((scene) => scene.characters.includes(selected));
 
   function commitName() {
-    const result = onRename(selected, draftName);
+    const result = onRename(selected, draftName, { mentions: renameMentions });
     if (result?.ok === false) {
       setProblem(result.message);
       setDraftName(selected);
@@ -203,7 +205,13 @@ export default function CharacterSheets({
                 }
               }}
             />
-            <small>Al cambiarlo se renombra en todo el guion (no en las menciones dentro de acciones y diálogos).</small>
+            <small>Al cambiarlo se renombra en todo el guion y en su ficha; el personaje sigue siendo el mismo para SET y ORDEN.</small>
+            {mentionCount(selected) > 0 && (
+              <label className="sheet-check">
+                <input type="checkbox" checked={renameMentions} onChange={(event) => setRenameMentions(event.target.checked)} />
+                <span>Cambiar también las {mentionCount(selected)} {mentionCount(selected) === 1 ? "mención" : "menciones"} en la acción y los diálogos</span>
+              </label>
+            )}
           </label>
         </div>
         {problem && <p className="sheet-problem" role="status">{problem}</p>}

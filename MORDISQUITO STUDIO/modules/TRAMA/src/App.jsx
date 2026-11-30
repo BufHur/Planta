@@ -59,6 +59,8 @@ import { nameKey } from "../../../core/shared-data/studioProject.js";
 import { detectCandidateNames, htmlToPlainText, renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
 import { adoptProjectScenes, bibleFromProject, characterIdsOf, effectiveNumbering, emptySheet, screenplayExtrasFromProject } from "./studioExport.js";
 import CharacterSheets from "./CharacterSheets.jsx";
+import FindBar from "./FindBar.jsx";
+import { countMentions, findMatches, renameMentions, replaceAllMatches, replaceMatch } from "./searchTools.js";
 import { canWrite, forgetHandle, rememberHandle, rememberedHandle } from "./fileHandles.js";
 import { MORE_TEXT, SCREENPLAY_PAGE, fragmentText, layoutScreenplay } from "./screenplayFormat.js";
 import mordisquitoSlashes from "./assets/mordisquito-slashes-cutout.png";
@@ -233,6 +235,8 @@ function App() {
   const saveNowRef = useRef(null);
   const ignoreChange = useRef(false);
   const [view, setView] = useState("guion");
+  // Buscar y reemplazar (Ctrl+F / Ctrl+H).
+  const [find, setFind] = useState({ open: false, query: "", replacement: "", matchCase: false, index: 0, token: 0 });
   const fileHandleRef = useRef(null);
   // Firma de lo último que se abrió o guardó en el archivo (M17): lo distinto de esto son cambios sin guardar.
   const savedSignature = useRef(null);
@@ -1026,7 +1030,7 @@ function App() {
   }
 
   // Cambia el nombre de un personaje en todo el guion. Conserva su id del proyecto (y con él su ficha).
-  function renameCharacter(from, to) {
+  function renameCharacter(from, to, { mentions = false } = {}) {
     const name = String(to ?? "").replace(/\s+/g, " ").trim().toUpperCase();
     if (!name) return { ok: false, message: "El nombre no puede quedar vacío." };
     const fromKey = nameKey(from);
@@ -1044,7 +1048,8 @@ function App() {
       storeRenames(link?.project?.id, idOverridesRef.current);
     }
     patchDocument((current) => {
-      const { blocks } = renameCharacterInBlocks(current.blocks, from, name);
+      let { blocks } = renameCharacterInBlocks(current.blocks, from, name);
+      if (mentions) blocks = renameMentions(blocks, from, name).blocks;
       const bible = { ...(current.bible ?? {}) };
       if (toKey !== fromKey && bible[fromKey]) {
         bible[toKey] = bible[fromKey];
@@ -1326,6 +1331,88 @@ function App() {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "s") return;
       event.preventDefault();
       saveShortcut.current({ asCopy: event.shiftKey });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // --- Buscar y reemplazar ---
+  const findMatchesList = useMemo(
+    () => (find.open ? findMatches(doc.blocks, find.query, { matchCase: find.matchCase }) : []),
+    [find.open, find.query, find.matchCase, doc.blocks],
+  );
+  const findIndex = findMatchesList.length ? Math.min(find.index, findMatchesList.length - 1) : 0;
+
+  // Marca las coincidencias en la página (sin tocar el texto ni quitar el foco de la barra) y lleva la actual a la vista.
+  useEffect(() => {
+    if (!globalThis.CSS?.highlights || typeof Highlight === "undefined") return undefined;
+    CSS.highlights.delete("trama-find");
+    CSS.highlights.delete("trama-find-current");
+    if (!find.open || view !== "guion" || !findMatchesList.length) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const all = [];
+      let current = null;
+      findMatchesList.slice(0, 800).forEach((match, index) => {
+        const range = rangeForTextSpan(match.blockId, match.start, match.end);
+        if (!range) return;
+        if (index === findIndex) current = range;
+        else all.push(range);
+      });
+      CSS.highlights.set("trama-find", new Highlight(...all));
+      if (current) {
+        CSS.highlights.set("trama-find-current", new Highlight(current));
+        current.startContainer.parentElement?.scrollIntoView({ block: "center", behavior: "auto" });
+      }
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      CSS.highlights.delete("trama-find");
+      CSS.highlights.delete("trama-find-current");
+    };
+  }, [find.open, view, findMatchesList, findIndex, doc.blocks]);
+
+  function openFind() {
+    setView("guion");
+    const picked = String(window.getSelection?.()?.toString() ?? "");
+    setFind((current) => ({
+      ...current,
+      open: true,
+      query: picked && !picked.includes("\n") && picked.length < 80 ? picked : current.query,
+      index: 0,
+      token: current.token + 1,
+    }));
+  }
+  function closeFind() {
+    setFind((current) => ({ ...current, open: false }));
+  }
+  function stepFind(direction) {
+    if (!findMatchesList.length) return;
+    setFind((current) => ({ ...current, index: (findIndex + direction + findMatchesList.length) % findMatchesList.length }));
+  }
+  function replaceCurrentMatch() {
+    const match = findMatchesList[findIndex];
+    if (!match) return;
+    patchDocument((current) => {
+      const result = replaceMatch(current.blocks, match, find.replacement);
+      return result ? { ...current, blocks: result.blocks } : current;
+    });
+  }
+  function replaceEveryMatch() {
+    const total = findMatchesList.length;
+    if (!total) return;
+    patchDocument((current) => ({ ...current, blocks: replaceAllMatches(current.blocks, find.query, find.replacement, { matchCase: find.matchCase }).blocks }));
+    setFileMessage(`Se reemplazaron ${total} coincidencia${total === 1 ? "" : "s"}. Ctrl+Z lo deshace.`);
+  }
+
+  const openFindRef = useRef(() => {});
+  openFindRef.current = openFind;
+  useEffect(() => {
+    const onKey = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== "f" && key !== "h") return;
+      event.preventDefault();
+      openFindRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1643,7 +1730,23 @@ function App() {
             <button className={view === "personajes" ? "tool-tab active" : "tool-tab"} onClick={() => setView("personajes")}>
               Personajes
             </button>
+            <button className={find.open ? "tool-tab active icon-tab" : "tool-tab icon-tab"} title="Buscar y reemplazar (Ctrl+F)" aria-label="Buscar y reemplazar" onClick={() => (find.open ? closeFind() : openFind())}>
+              <Search size={15} />
+            </button>
           </div>
+
+          {find.open && view === "guion" && (
+            <FindBar
+              find={find}
+              total={findMatchesList.length}
+              focusToken={find.token}
+              onChange={(patch) => setFind((current) => ({ ...current, ...patch }))}
+              onStep={stepFind}
+              onReplace={replaceCurrentMatch}
+              onReplaceAll={replaceEveryMatch}
+              onClose={closeFind}
+            />
+          )}
 
           {view === "escaleta" && (
             <ol className="outline" aria-label="Escaleta">
@@ -1697,6 +1800,7 @@ function App() {
               onRestoreCandidate={restoreCandidate}
               onUpdate={updateSheet}
               onRename={renameCharacter}
+              mentionCount={(name) => countMentions(doc.blocks, name)}
               onOpenScene={(sceneId) => {
                 setView("guion");
                 focusScene(sceneId);
@@ -2266,6 +2370,51 @@ function firstLineLength(node) {
   const text = node.innerText.replace(/\n$/, "");
   const firstBreak = text.indexOf("\n");
   return firstBreak === -1 ? text.length : firstBreak;
+}
+
+// Un trozo del texto de un bloque (con sus tramos si cae entre dos hojas) como Range del navegador.
+function rangeForTextSpan(id, start, end) {
+  const nodes = fragmentNodes(id);
+  if (!nodes.length) return null;
+  const point = (node, offset) => {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let remaining = Math.max(0, offset);
+    let current = walker.nextNode();
+    let last = null;
+    while (current) {
+      if (remaining <= current.textContent.length) return [current, remaining];
+      remaining -= current.textContent.length;
+      last = current;
+      current = walker.nextNode();
+    }
+    return last ? [last, last.textContent.length] : null;
+  };
+  let base = 0;
+  let from = null;
+  let to = null;
+  for (const node of nodes) {
+    const length = nodeText(node).length;
+    if (!from && start <= base + length) from = point(node, start - base);
+    if (from && end <= base + length) {
+      to = point(node, end - base);
+      break;
+    }
+    base += length;
+  }
+  if (!from) return null;
+  if (!to) {
+    const lastNode = nodes.at(-1);
+    to = point(lastNode, nodeText(lastNode).length);
+  }
+  if (!to) return null;
+  try {
+    const range = document.createRange();
+    range.setStart(...from);
+    range.setEnd(...to);
+    return range;
+  } catch {
+    return null;
+  }
 }
 
 function setRangeAtTextOffset(range, node, offset) {

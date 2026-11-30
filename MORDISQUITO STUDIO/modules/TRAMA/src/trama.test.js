@@ -1129,3 +1129,49 @@ test("voiceOnlyRefs: quien en una escena solo habla en off (V.O., O.S.) no cuent
   const second = built.scenes.slice().sort((x, y) => x.order - y.order)[1];
   assert.ok(second.voiceOnlyIds.includes(madre));
 });
+
+test("Buscar y reemplazar: coincidencias, mayúsculas, reemplazar uno o todos y renombrar menciones", async () => {
+  const { findMatches, replaceMatch, replaceAllMatches, renameMentions, countMentions } = await import("./searchTools.js");
+  const b = (id, type, text) => ({ id, type, text });
+  const blocks = [
+    b("h", "scene-heading", "INT. CASA - DÍA"),
+    b("a", "action", "Lucía abre la puerta. LUCÍA mira la casa; la casa está vacía."),
+    b("c", "character", "LUCÍA"), b("d", "dialogue", "Lucía no está. ¿Y Lucíana?"),
+  ];
+  assert.equal(findMatches(blocks, "casa").length, 3);
+  assert.equal(findMatches(blocks, "casa", { matchCase: true }).length, 2);
+  assert.equal(findMatches(blocks, "").length, 0);
+  // reemplazar uno: los bloques en mayúsculas siguen en mayúsculas
+  const first = replaceMatch(blocks, findMatches(blocks, "casa")[0], "cabaña");
+  assert.equal(first.blocks[0].text, "INT. CABAÑA - DÍA");
+  assert.equal(first.caret.offset, 5 + "CABAÑA".length);
+  // reemplazar todo, también varias en un mismo bloque; y se puede deshacer porque no se toca el original
+  const all = replaceAllMatches(blocks, "casa", "cabaña");
+  assert.equal(all.count, 3);
+  assert.equal(all.blocks[1].text, "Lucía abre la puerta. LUCÍA mira la cabaña; la cabaña está vacía.");
+  assert.equal(blocks[1].text.includes("cabaña"), false);
+  // renombrar menciones: palabras enteras y respetando mayúsculas; no toca el bloque del personaje
+  assert.equal(countMentions(blocks, "LUCÍA"), 3);
+  const renamed = renameMentions(blocks, "LUCÍA", "MARTA");
+  assert.equal(renamed.count, 3);
+  assert.equal(renamed.blocks[1].text, "Marta abre la puerta. MARTA mira la casa; la casa está vacía.");
+  assert.equal(renamed.blocks[3].text, "Marta no está. ¿Y Lucíana?");
+  assert.equal(renamed.blocks[2].text, "LUCÍA");
+});
+
+test("Renombrar un personaje no cambia su id y puede cambiar también las menciones", async () => {
+  const { renameCharacterInBlocks } = await import("./screenplayRules.js");
+  const { renameMentions } = await import("./searchTools.js");
+  const blocks = [
+    { id: "h", type: "scene-heading", text: "INT. CASA - DÍA" },
+    { id: "a", type: "action", text: "Lucía llega." },
+    { id: "c", type: "character", text: "LUCÍA (V.O.)" }, { id: "d", type: "dialogue", text: "Hola." },
+  ];
+  const first = buildStudioProjectFromTrama(blocks, "Obra");
+  const id = first.characters.find((c) => c.name === "LUCÍA").id;
+  let next = renameCharacterInBlocks(blocks, "LUCÍA", "MARTA").blocks;
+  next = renameMentions(next, "LUCÍA", "MARTA").blocks;
+  assert.deepEqual(next.map((x) => x.text), ["INT. CASA - DÍA", "Marta llega.", "MARTA (V.O.)", "Hola."]);
+  const second = buildStudioProjectFromTrama(next, "Obra", first, "", { characterIds: { marta: id }, characterAliases: { marta: ["LUCÍA"] } });
+  assert.equal(second.characters.find((c) => c.name === "MARTA").id, id);
+});
