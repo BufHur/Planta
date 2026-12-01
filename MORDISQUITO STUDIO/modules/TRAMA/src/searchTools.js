@@ -1,6 +1,6 @@
 // Buscar y reemplazar en todo el guion (puro: no toca la pantalla).
 
-const UPPERCASE_TYPES = new Set(["scene-heading", "character", "transition", "shot"]);
+const UPPERCASE_TYPES = new Set(["scene-heading", "character", "transition", "shot", "cast"]);
 
 // Todas las coincidencias, en orden del guion: [{ blockId, start, end, index }].
 // Opciones: { matchCase } (por defecto no distingue mayúsculas de minúsculas).

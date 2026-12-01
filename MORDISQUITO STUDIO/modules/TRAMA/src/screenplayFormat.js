@@ -1,3 +1,5 @@
+import { printableBlocks } from "./printable.js";
+
 // Una sola cuenta de páginas para la pantalla, el PDF y los octavos que lee ORDEN.
 //
 // La página es la de un guion estándar: letra Courier de 12 pt (10 caracteres por pulgada) y
@@ -15,6 +17,8 @@ export const COLUMNS = {
   "scene-heading": 57,
   action: 57,
   shot: 57,
+  cast: 57,
+  lyrics: 33,
   character: 27,
   dialogue: 33,
   parenthetical: 22,
@@ -196,7 +200,8 @@ function trySplit(entries, used, cue) {
 // cabe todo, un diálogo o una acción se parten entre dos páginas con al menos 2 líneas a cada lado
 // (el diálogo lleva «(MÁS)» abajo y el personaje repetido con «(CONT.)» arriba de la siguiente);
 // si no se puede partir, el bloque pasa entero a la página siguiente.
-export function layoutScreenplay(blocks) {
+export function layoutScreenplay(allBlocks) {
+  const blocks = printableBlocks(allBlocks);
   const pages = [{ entries: [], usedLines: 0 }];
   let previous = null;
 

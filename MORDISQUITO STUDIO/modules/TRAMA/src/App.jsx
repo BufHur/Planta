@@ -70,6 +70,8 @@ import { detectCandidateNames, htmlToPlainText, renameCharacterInBlocks, replace
 import { adoptProjectScenes, bibleFromProject, characterIdsOf, effectiveNumbering, emptySheet, screenplayExtrasFromProject } from "./studioExport.js";
 import Ribbon from "./Ribbon.jsx";
 import ScriptMap from "./ScriptMap.jsx";
+import { OutlineAct, OutlineSequence, OutlineSummary } from "./OutlineRows.jsx";
+import { actRowText, blockLevels, insertNoteLines } from "./outline.js";
 import { actTargets, buildScriptMap, cursorPercent, pagesText, realPages } from "./scriptMap.js";
 import { NUMBERED_TYPES, formatClock, keyHelp, shortcutModifier, sceneSeconds, timePosition, typeForDigit } from "./timing.js";
 import { SUB_VIEWS, VIEWS, defaultViewOf, groupOfView } from "./views.js";
@@ -349,6 +351,8 @@ function App() {
   const [showRight, setShowRight] = useState(true);
   const [showShortcuts, setShowShortcuts] = useState(true);
   const [showMap, setShowMap] = useState(true);
+  // Esquema en la página: null = automático (encendido si hay actos o secuencias con título), true/false = lo que se eligió.
+  const [outlineChoice, setOutlineChoice] = useState(null);
   const [panelWidths, setPanelWidths] = useState(loadInitialLayout);
   const [resizePanel, setResizePanel] = useState(null);
   const blockRefs = useRef(new Map());
@@ -1429,10 +1433,13 @@ function App() {
     }
 
     // Ctrl+0…6 o Alt+0…6: el tipo de bloque por su número (el de la columna de Propiedades).
-    const digitKey = /^Digit([0-6])$/.exec(event.code)?.[1] ?? (/^[0-6]$/.test(event.key) ? event.key : null);
+    const digitKey = /^Digit([0-9])$/.exec(event.code)?.[1] ?? (/^[0-9]$/.test(event.key) ? event.key : null);
     if (digitKey !== null && !event.shiftKey && (event.altKey ? !event.ctrlKey && !event.metaKey : event.ctrlKey || event.metaKey)) {
       event.preventDefault();
+      if (digitKey === "8") return focusSummary();
+      if (digitKey === "9") return addInlineNote();
       const type = typeForDigit(digitKey);
+      if (!type) return;
       updateBlock(block.id, { type, text: normalizeTextForType(type, rawText) });
       return;
     }
@@ -2293,6 +2300,29 @@ function App() {
     }),
   };
   const showMapHere = ["guion", "revisar", "tarjetas"].includes(groupOfView(view));
+  // Esquema en la página: ver o no ver, las notas entre líneas dentro de las páginas y los niveles del margen.
+  const autoOutline = actMap.size > 0 || [...numbering.values()].some((info) => info.sequenceTitle);
+  const outlineOn = outlineChoice ?? autoOutline;
+  const renderPages = outlineOn ? insertNoteLines(paginatedBlocks, doc.blocks) : paginatedBlocks;
+  const levelMap = outlineOn ? blockLevels(doc.blocks, { actStarts: actMap, sequenceOf: (id) => (numberingMode === "sequences" ? numbering.get(id)?.sequence ?? null : null) }) : null;
+  const levelStyleOf = (blockId) => {
+    const level = levelMap?.get(blockId);
+    if (!level) return null;
+    return { act: level.act ? "var(--ink)" : null, sequence: level.sequence ? "var(--etiqueta-ocre)" : null, scene: level.scene ? sceneThreads.get(level.scene)?.css ?? "var(--muted)" : null };
+  };
+  function toggleOutline() {
+    setOutlineChoice(!outlineOn);
+  }
+  function focusSummary() {
+    setOutlineChoice(true);
+    if (view !== "guion") goView("guion");
+    const id = activeScene?.id;
+    setTimeout(() => document.querySelector(`[data-summary-for="${CSS.escape(id ?? "")}"]`)?.focus(), 80);
+  }
+  function addInlineNote() {
+    setOutlineChoice(true);
+    if (activeBlock) addBlockAfter(activeBlock.id, "note-line");
+  }
   // Dónde estás: página, tiempo (aproximado) y total.
   const timeInfo = timePosition(doc.blocks, measures, activeBlock?.id);
   const activePage = Math.max(1, paginatedBlocks.findIndex((page) => page.entries.some((entry) => entry.block.id === activeBlock?.id)) + 1);
@@ -2382,6 +2412,7 @@ function App() {
           { label: "Etiquetas", active: showTags, onClick: () => setShowTags((value) => !value), title: "Ver con su color lo etiquetado para el desglose" },
           { label: "Notas en la página", active: noteView !== "none", onClick: () => setNoteView((value) => (value === "none" ? "all" : "none")) },
           { label: "Guías de bloque", icon: showBlockGuides ? icon(Eye) : icon(EyeOff), active: showBlockGuides, onClick: () => setShowBlockGuides((value) => !value), title: "Mostrar u ocultar las etiquetas de bloque" },
+          { label: "Esquema en la página", active: outlineOn, onClick: toggleOutline, title: "Acto, secuencia, resumen y notas entre líneas; no se imprimen" },
           { label: "Mapa del guion", active: showMap, onClick: () => setShowMap((value) => !value) },
           { label: "Panel de escenas", active: showLeft, onClick: () => setShowLeft((value) => !value) },
           { label: "Propiedades", active: showRight, onClick: () => setShowRight((value) => !value) },
@@ -2397,6 +2428,10 @@ function App() {
           { label: "Nota en el texto", icon: icon(StickyNote), onClick: () => addNote("selection"), title: "Ctrl+Alt+N" },
           { label: "Nota en la línea", onClick: () => addNote("line") },
           { label: "Nota en la escena", onClick: () => addNote("scene") },
+        ] },
+        { name: "Esquema", items: [
+          { label: "Resumen de la escena", onClick: focusSummary, title: "Va al resumen de la escena (el de la tarjeta)" },
+          { label: "Nota entre líneas", onClick: addInlineNote, title: "No se imprime" },
         ] },
         { name: "Desglose", items: [{ label: "Etiqueta", icon: icon(Tag), onClick: () => openTagMenu(), title: "Ctrl+Alt+E" }] },
       ],
@@ -2744,7 +2779,7 @@ function App() {
               <button className="tool-tab icon-tab" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" onMouseDown={(event) => event.preventDefault()} onClick={() => undoDocumentChange()}>
                 <Undo2 size={15} />
               </button>
-              <select className="float-type" value={activeBlock?.type ?? "action"} onChange={(event) => setBlockType(event.target.value)} aria-label="Tipo de bloque" title={`Tipo de bloque (${shortcutModifier()}+0…6)`}>
+              <select className="float-type" value={activeBlock?.type ?? "action"} onChange={(event) => setBlockType(event.target.value)} aria-label="Tipo de bloque" title={`Tipo de bloque (${shortcutModifier()}+0…9)`}>
                 {NUMBERED_TYPES.map((type, index) => <option key={type} value={type}>{index} · {labels[type]}</option>)}
               </select>
               <button className={find.open ? "tool-tab active icon-tab" : "tool-tab icon-tab"} title="Buscar y reemplazar (Ctrl+F)" aria-label="Buscar y reemplazar" onClick={() => (find.open ? closeFind() : openFind())}>
@@ -2756,6 +2791,7 @@ function App() {
               <button className="tool-tab icon-tab" title="Etiquetar el texto seleccionado para el desglose (Ctrl+Alt+E)" aria-label="Etiquetar para el desglose" onMouseDown={(event) => event.preventDefault()} onClick={() => openTagMenu()}>
                 <Tag size={15} />
               </button>
+              <button className={outlineOn ? "tool-tab active" : "tool-tab"} title="Ver u ocultar el esquema dentro de la página (acto, secuencia, resumen y notas entre líneas; no se imprime)" aria-pressed={outlineOn} onClick={toggleOutline}>Esquema</button>
               <button className="tool-tab icon-tab" title="Modo concentración (Ctrl+Mayús+F; Esc para salir)" aria-label="Modo concentración" onClick={() => toggleFocusMode(true)}>
                 <Maximize2 size={15} />
               </button>
@@ -3009,7 +3045,7 @@ function App() {
           )}
 
           <div className={hasMarginNotes ? "screenplay-pages has-notes" : "screenplay-pages"} aria-label="Paginas A4 del guion" hidden={view !== "guion"}>
-            {paginatedBlocks.map((page, pageIndex) => (
+            {renderPages.map((page, pageIndex) => (
               <article
                 key={pageIndex}
                 className={showBlockGuides ? "screenplay-page" : "screenplay-page hide-guides"}
@@ -3047,8 +3083,21 @@ function App() {
                   onMouseUp={(event) => updateActiveBlockFromSelection(event.currentTarget)}
                 >
                   {page.entries.map(({ block, before, from, to, more, contCue }) => (
+                    <Fragment key={block.id + ":" + from}>
+                    {outlineOn && block.type === "scene-heading" && from === 0 && (
+                      <>
+                        {actMap.get(block.id) && <OutlineAct text={actRowText(actMap.get(block.id), beatNamesMap.get(block.id) ?? [])} />}
+                        {numberingMode === "sequences" && numbering.get(block.id)?.startsSequence && (
+                          <OutlineSequence
+                            label={`SEC. ${numbering.get(block.id).sequence}`}
+                            title={numbering.get(block.id).sequenceTitle ?? ""}
+                            onChange={(text) => updateSceneMeta(numbering.get(block.id).firstSceneId ?? block.id, { sequenceTitle: text })}
+                          />
+                        )}
+                      </>
+                    )}
                     <ScreenplayBlock
-                      key={block.id}
+                      levels={outlineOn ? levelStyleOf(block.id) : null}
                       block={block}
                       before={before}
                       fragment={{ from, to, more, contCue }}
@@ -3064,6 +3113,15 @@ function App() {
                         else blockRefs.current.delete(block.id);
                       }}
                     />
+                    {outlineOn && block.type === "scene-heading" && from === 0 && (
+                      <OutlineSummary
+                        sceneId={block.id}
+                        value={cardOf(doc.cards, { id: block.id, title: block.text }, doc.blocks).summary}
+                        placeholder={firstAction(doc.blocks, block.id) || "Resumen de la escena"}
+                        onChange={(text) => updateCard(block.id, { summary: text })}
+                      />
+                    )}
+                    </Fragment>
                   ))}
                 </div>
                 <span className="page-number">{pageIndex + 1}.</span>
@@ -3268,6 +3326,31 @@ function App() {
                 <span className="block-shortcut">{shortcutModifier()}+{index}</span>
               </button>
             ))}
+            <button
+              role="option"
+              aria-selected={activeBlock?.type === "cast"}
+              className={activeBlock?.type === "cast" ? "block-option active" : "block-option"}
+              onClick={() => setBlockType("cast")}
+              title="La lista de personajes de la escena, como línea impresa"
+            >
+              <span className="block-key">·</span>
+              {labels.cast}
+              <span className="block-shortcut" />
+            </button>
+          </div>
+
+          <div className="block-list no-print-list" aria-label="Esquema: no se imprime">
+            <div className="block-list-sep">No se imprime</div>
+            <button className="block-option" onClick={focusSummary} title="Va al resumen de la escena, que es el mismo de la tarjeta">
+              <span className="block-key">8</span>
+              Resumen
+              <span className="block-shortcut">{shortcutModifier()}+8</span>
+            </button>
+            <button className={activeBlock?.type === "note-line" ? "block-option active" : "block-option"} onClick={addInlineNote} title="Una nota entre las líneas del guion que no se imprime">
+              <span className="block-key">9</span>
+              Nota entre líneas
+              <span className="block-shortcut">{shortcutModifier()}+9</span>
+            </button>
           </div>
 
           <PanelHeader title={copy.review} number="05" compact />
@@ -3299,6 +3382,7 @@ function App() {
         </div>
         <div className="status-switches" role="group" aria-label="Qué se ve">
           {[
+            ["Esquema", outlineOn, toggleOutline],
             ["Mapa", showMap, () => setShowMap((value) => !value)],
             ["Notas", noteView !== "none", () => setNoteView((value) => (value === "none" ? "all" : "none"))],
             ["Etiquetas", showTags, () => setShowTags((value) => !value)],
@@ -3364,6 +3448,7 @@ function PanelHeader({ title, shortTitle, number, compact = false, collapsed = f
 }
 
 function ScreenplayBlock({
+  levels,
   block,
   label,
   active,
@@ -3386,8 +3471,8 @@ function ScreenplayBlock({
         </div>
       )}
       <div
-        className={`block-shell ${block.type} ${active ? "active" : ""}${revisionColor ? " revised" : ""}`}
-        style={{ marginTop: `${before * SCREENPLAY_PAGE.lineHeightPx}px`, ...(revisionColor ? { "--rev-color": revisionCss(revisionColor) } : {}) }}
+        className={`block-shell ${block.type} ${active ? "active" : ""}${revisionColor ? " revised" : ""}${levels ? " leveled" : ""}`}
+        style={{ marginTop: `${before * SCREENPLAY_PAGE.lineHeightPx}px`, ...(levels ? { "--gap": `${before * SCREENPLAY_PAGE.lineHeightPx}px`, "--lv-act": levels.act ?? "transparent", "--lv-seq": levels.sequence ?? "transparent", "--lv-scene": levels.scene ?? "transparent" } : {}), ...(revisionColor ? { "--rev-color": revisionCss(revisionColor) } : {}) }}
       >
         {revisionColor && (
           <span className="rev-mark" contentEditable={false} aria-hidden="true" title="Cambiado en una revisión">*</span>

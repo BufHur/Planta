@@ -42,7 +42,7 @@ test("Final Draft (.fdx): párrafos por tipo, texto con formato y entidades", ()
 <Paragraph Type="Action"><Text>Toni entra </Text><Text Style="Bold">empapado</Text><Text> &amp; serio.</Text></Paragraph>
 <Paragraph Type="Character"><Text>TONI</Text></Paragraph>
 <Paragraph Type="Dialogue"><Text>Un café.</Text></Paragraph>
-<Paragraph Type="Cast List"><Text>ignorar</Text></Paragraph>
+<Paragraph Type="New Act"><Text>ignorar</Text></Paragraph>
 </Content></FinalDraft>`);
   assert.deepEqual(types(blocks), ["scene-heading", "action", "character", "dialogue"]);
   assert.equal(blocks[1].text, "Toni entra empapado & serio.");
@@ -2187,10 +2187,11 @@ test("Tiempos de la barra de estado: un octavo de página son 7,5 s, «m:ss», d
   assert.equal(first.total, total);
   const last = T.timePosition(example.blocks, measures, example.blocks.at(-1).id);
   assert.ok(last.at > first.at && last.at <= total);
-  assert.equal(T.keyHelp("character", TYPE_LABELS.es), "Intro: Diálogo · Tab: Encabezado · Ctrl+0…6: tipo de bloque");
+  assert.equal(T.keyHelp("character", TYPE_LABELS.es), "Intro: Diálogo · Tab: Encabezado · Ctrl+0…9: tipo de bloque");
   assert.equal(T.typeForDigit(0), "scene-heading");
   assert.equal(T.typeForDigit(6), "shot");
-  assert.equal(T.typeForDigit(7), null);
+  assert.equal(T.typeForDigit(7), "lyrics");
+  assert.equal(T.typeForDigit(8), null);
 });
 
 test("Título corto de la escena: TRAMA lo publica en scenes.title, vuelve al abrir el proyecto y vacío no publica nada", async () => {
@@ -2261,4 +2262,70 @@ test("Ejemplo «La cena»: trae dos tramas con color y la estructura Tres actos,
   assert.deepEqual([...acts.values()], ["ACTO I", "ACTO II", "ACTO III"]);
   const map = buildScriptMap(heads.map((id) => ({ id, eighths: 8 })), { actStarts: acts });
   assert.deepEqual(map.acts.map((a) => a.name), ["Acto I", "Acto II", "Acto III"]);
+});
+
+test("Esquema en la página: la nota entre líneas se ve pero no cuenta en las páginas, no se imprime ni se exporta, y los niveles marcan el margen", async () => {
+  const { insertNoteLines, blockLevels, actRowText } = await import("./outline.js");
+  const { layoutScreenplay } = await import("./screenplayFormat.js");
+  const { buildScriptPdf } = await import("./exporters/pdfExporter.js");
+  const { blocksToFdx } = await import("./exporters/fdxExporter.js");
+  const { blocksToFountain } = await import("./exporters/fountainExporter.js");
+  const { blocksToText } = await import("./exporters/txtExporter.js");
+  const { sceneMeasures } = await import("./studioExport.js");
+  const { isPrintable } = await import("./screenplayRules.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+  const withNote = blocks.flatMap((b, i) => (i === 1 ? [b, { id: "nota-1", type: "note-line", text: "SECRETO-DE-LA-NOTA no se imprime" }, { id: "nota-2", type: "note-line", text: "otra" }] : [b]));
+  const lines = (pages) => pages.map((p) => [p.usedLines, p.entries.map((e) => e.block.id).join()]);
+  assert.deepEqual(lines(layoutScreenplay(withNote)), lines(layoutScreenplay(blocks)));
+  assert.equal(isPrintable(withNote[2]), false);
+  // En pantalla sí están, detrás de su bloque y en orden
+  const pages = insertNoteLines(layoutScreenplay(withNote), withNote);
+  const ids = pages.flatMap((p) => p.entries.map((e) => e.block.id));
+  assert.deepEqual(ids.slice(ids.indexOf(blocks[1].id), ids.indexOf(blocks[1].id) + 3), [blocks[1].id, "nota-1", "nota-2"]);
+  assert.equal(pages.flatMap((p) => p.entries).filter((e) => e.block.type === "note-line").length, 2);
+  // Una nota al principio del guion va la primera
+  const first = insertNoteLines(layoutScreenplay([{ id: "n0", type: "note-line", text: "x" }, ...blocks]), [{ id: "n0", type: "note-line", text: "x" }, ...blocks]);
+  assert.equal(first[0].entries[0].block.id, "n0");
+  // Ni el PDF, ni el .fdx, ni Fountain, ni el texto, ni la medida de ORDEN sacan la nota
+  const pdf = buildScriptPdf(withNote, "Obra", {}).output();
+  assert.ok(!String(pdf).includes("SECRETO-DE-LA-NOTA"));
+  assert.equal(buildScriptPdf(withNote, "Obra", {}).getNumberOfPages(), buildScriptPdf(blocks, "Obra", {}).getNumberOfPages());
+  [blocksToFdx(withNote, "Obra"), blocksToFountain(withNote, "Obra"), blocksToText(withNote, "Obra")].forEach((text) => assert.ok(!text.includes("SECRETO-DE-LA-NOTA") && !text.includes("otra")));
+  assert.deepEqual([...sceneMeasures(withNote).values()].map((m) => m.pageEighths), [...sceneMeasures(blocks).values()].map((m) => m.pageEighths));
+  // Niveles del margen: escena, acto y secuencia de cada bloque
+  const heads = blocks.filter((b) => b.type === "scene-heading").map((b) => b.id);
+  const levels = blockLevels(blocks, { actStarts: new Map([[heads[0], "ACTO I"], [heads[1], "ACTO II"], [heads[2], "ACTO III"]]), sequenceOf: (id) => (id === heads[2] ? "s2" : "s1") });
+  assert.deepEqual([levels.get(heads[0]).act, levels.get(heads[1]).act, levels.get(heads[2]).act], [1, 2, 3]);
+  assert.equal(levels.get(blocks[1].id).scene, heads[0]);
+  assert.equal(levels.get(heads[2]).sequence, "s2");
+  assert.equal(blockLevels(blocks).get(heads[0]).act, null);
+  assert.equal(actRowText("ACTO I · ACTO II", ["Primer punto de giro"]), "ACTO II · Primer punto de giro");
+  assert.equal(actRowText("ACTO I"), "ACTO I");
+});
+
+test("Personajes en escena y Letra se imprimen y se exportan: PDF con italic, .fdx (Cast List / TramaType), Fountain (~) y la vuelta", async () => {
+  const { blocksToFdx } = await import("./exporters/fdxExporter.js");
+  const { blocksToFountain } = await import("./exporters/fountainExporter.js");
+  const { blocksToText } = await import("./exporters/txtExporter.js");
+  const { buildScriptPdf } = await import("./exporters/pdfExporter.js");
+  const { layoutScreenplay } = await import("./screenplayFormat.js");
+  const blocks = [
+    { id: "h", type: "scene-heading", text: "INT. SALÓN - NOCHE" },
+    { id: "c", type: "cast", text: "LUCÍA, TONI" },
+    { id: "a", type: "action", text: "Suena una canción." },
+    { id: "l", type: "lyrics", text: "Ya no queda nadie en la mesa" },
+  ];
+  const types = (list) => list.map((b) => [b.type, b.text]);
+  assert.deepEqual(types(parseFdx(blocksToFdx(blocks, "Obra")).blocks), types(blocks));
+  assert.match(blocksToFdx(blocks, "Obra"), /Type="Cast List"/);
+  assert.deepEqual(types(parseFountain(blocksToFountain(blocks, "Obra")).blocks), types(blocks));
+  assert.match(blocksToFountain(blocks, "Obra"), /^~ Ya no queda nadie en la mesa$/m);
+  assert.match(blocksToText(blocks, "Obra"), /Ya no queda nadie/);
+  // La letra se alinea como un diálogo (33 columnas) y se imprime; el PDF no falla con la cursiva
+  const entries = layoutScreenplay(blocks)[0].entries;
+  assert.deepEqual(entries.map((e) => e.block.type), ["scene-heading", "cast", "action", "lyrics"]);
+  assert.ok(buildScriptPdf(blocks, "Obra", {}).getNumberOfPages() >= 2);
+  // «Personajes en escena» sale en mayúsculas
+  assert.equal((await import("./screenplayRules.js")).normalizeTextForType("cast", "lucía, toni"), "LUCÍA, TONI");
 });

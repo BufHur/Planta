@@ -20,6 +20,8 @@ const FORMAT = {
   parenthetical: { x: 78.74 },
   transition: { x: 139.7, width: 32.2, uppercase: true, align: "right" },
   shot: { x: 38.1, uppercase: true },
+  cast: { x: 38.1, uppercase: true },
+  lyrics: { x: 60.96, italic: true },
 };
 
 // Número de escena a los dos lados del encabezado, como en un guion de rodaje.
@@ -75,6 +77,7 @@ export function buildScriptPdf(blocks, title, options = {}) {
         line += 1;
       }
       const lines = blockTextLines({ ...block, text }).slice(from, to);
+      doc.setFont("courier", format.italic ? "italic" : "normal");
       lines.forEach((value, lineIndex) => {
         // Si un bloque enorme no cabe en la página, sigue en otra hoja en vez de salirse.
         if (line >= SCREENPLAY_PAGE.maxLines + 3) {
@@ -95,6 +98,7 @@ export function buildScriptPdf(blocks, title, options = {}) {
         }
         line += 1;
       });
+      if (format.italic) doc.setFont("courier", "normal");
       if (more) {
         doc.text(MORE_TEXT, FORMAT.character.x, PAGE.top + line * SCREENPLAY_PAGE.lineMm);
         line += 1;

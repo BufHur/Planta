@@ -6,7 +6,11 @@ const INDENT = {
   parenthetical: "               ",
   transition: "                              ",
   shot: "",
+  cast: "",
+  lyrics: "          ",
 };
+
+import { printableBlocks } from "../printable.js";
 
 function wrapLine(text, width) {
   const words = text.split(/\s+/).filter(Boolean);
@@ -25,7 +29,8 @@ function wrapLine(text, width) {
   return lines.length ? lines : [""];
 }
 
-export function blocksToText(blocks, title, author = "") {
+export function blocksToText(allBlocks, title, author = "") {
+  const blocks = printableBlocks(allBlocks);
   const lines = [
     title.toUpperCase(),
     ...(String(author).trim() ? [`por ${String(author).trim()}`] : []),

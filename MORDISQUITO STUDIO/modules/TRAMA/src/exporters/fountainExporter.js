@@ -1,5 +1,6 @@
 import { needsInternalCode, sceneNumbering } from "../studioExport.js";
 import { downloadText } from "./download.js";
+import { printableBlocks } from "../printable.js";
 
 // Exporta a Fountain (texto plano que abren Highland, Slugline, Beat, Fade In…).
 // Portada con Title / Credit / Author; cada encabezado lleva su número de escena (#1A#).
@@ -16,7 +17,8 @@ function tramaNote(parts) {
 const clean = (value) => String(value ?? "").replace(/[;=\[\]]/g, " ").replace(/\s+/g, " ").trim();
 
 // numbering: { mode, lock } — cómo se numera el guion (ver sceneNumbering); sin números, el encabezado va sin #número#.
-export function blocksToFountain(blocks, title, author = "", numbering = {}) {
+export function blocksToFountain(allBlocks, title, author = "", numbering = {}) {
+  const blocks = printableBlocks(allBlocks);
   const codes = sceneNumbering(blocks, numbering);
   const lines = [`Title: ${oneLine(title) || "Sin título"}`];
   if (oneLine(author)) {
@@ -62,6 +64,12 @@ export function blocksToFountain(blocks, title, author = "", numbering = {}) {
         break;
       case "transition":
         out.push(`> ${text.toUpperCase().replace(/^>\s*/, "")}`);
+        break;
+      case "cast":
+        out.push(`!${text.toUpperCase()}${tramaNote(["reparto"])}`);
+        break;
+      case "lyrics":
+        out.push(...text.split("\n").map((line) => `~ ${line.trim()}`));
         break;
       case "shot":
         out.push(`!${text.toUpperCase()}${tramaNote(["plano"])}`);

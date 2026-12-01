@@ -1,3 +1,5 @@
+export { NON_PRINTING_TYPES, isPrintable, printableBlocks } from "./printable.js";
+
 export const BLOCK_TYPES = [
   "scene-heading",
   "action",
@@ -6,6 +8,8 @@ export const BLOCK_TYPES = [
   "parenthetical",
   "transition",
   "shot",
+  "cast",
+  "lyrics",
 ];
 
 export const TYPE_LABELS = {
@@ -17,6 +21,9 @@ export const TYPE_LABELS = {
     parenthetical: "Acotación",
     transition: "Transición",
     shot: "Plano",
+    cast: "Personajes en escena",
+    lyrics: "Letra",
+    "note-line": "Nota entre líneas",
   },
   en: {
     "scene-heading": "Scene",
@@ -26,6 +33,9 @@ export const TYPE_LABELS = {
     parenthetical: "Parenthetical",
     transition: "Transition",
     shot: "Shot",
+    cast: "Cast in scene",
+    lyrics: "Lyrics",
+    "note-line": "Inline note",
   },
 };
 
@@ -167,7 +177,7 @@ export function typeForEmptyEnter(type) {
 
 export function normalizeTextForType(type, text) {
   const value = text.replace(/\s+/g, " ").trim();
-  if (["scene-heading", "character", "transition", "shot"].includes(type)) {
+  if (["scene-heading", "character", "transition", "shot", "cast"].includes(type)) {
     return value.toUpperCase();
   }
   if (type === "parenthetical" && value && !value.startsWith("(")) {
@@ -552,7 +562,7 @@ export function classifyPastedParagraphs(paragraphs, previousType = null, { know
 
 function softText(type, text) {
   const value = String(text).replace(/\t/g, " ");
-  return ["scene-heading", "character", "transition", "shot"].includes(type) ? value.toUpperCase() : value;
+  return ["scene-heading", "character", "transition", "shot", "cast"].includes(type) ? value.toUpperCase() : value;
 }
 
 // Sustituye un rango del guion por un texto. `range` = { firstId, lastId, startOffset, endOffset }:

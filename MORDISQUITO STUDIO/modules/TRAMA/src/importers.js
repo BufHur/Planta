@@ -14,6 +14,7 @@ const FDX_TYPES = {
   parenthetical: "parenthetical",
   transition: "transition",
   shot: "shot",
+  "cast list": "cast",
 };
 
 // Datos propios de TRAMA que viajan en una nota (Fountain: [[TRAMA: día=2; secuencia=La cena; sigue]]) o en
@@ -62,8 +63,9 @@ export function parseFdx(xml) {
   });
   const blocks = [];
   for (const match of content.matchAll(/<Paragraph\b([^>]*)>([\s\S]*?)<\/Paragraph>/gi)) {
-    const type = FDX_TYPES[(match[1].match(/\bType="([^"]*)"/i)?.[1] ?? "").toLowerCase()];
+    let type = FDX_TYPES[(match[1].match(/\bType="([^"]*)"/i)?.[1] ?? "").toLowerCase()];
     if (!type) continue;
+    if (type === "action" && /\bTramaType="lyrics"/i.test(match[1])) type = "lyrics";
     const value = [...match[2].matchAll(/<Text\b[^>]*>([\s\S]*?)<\/Text>/gi)].map((part) => decodeXml(part[1])).join("");
     if (!value.trim()) continue;
     const block = createBlock(type, normalizeTextForType(type, value));
@@ -127,7 +129,7 @@ export function parseFountain(source) {
     }
     const clean = rest.replace(/\*+|_+/g, "").trim();
     if (!clean) return;
-    const finalType = type === "action" && meta?.plano ? "shot" : type;
+    const finalType = type === "action" && meta?.plano ? "shot" : type === "action" && meta?.reparto ? "cast" : type;
     const block = createBlock(finalType, normalizeTextForType(finalType, clean));
     if (type === "scene-heading") Object.assign(block, sceneFields(code, meta));
     blocks.push(block);
@@ -176,7 +178,9 @@ export function parseFountain(source) {
       paragraph.push(lines[index].trim().replace(/^!/, ""));
       index += 1;
     }
-    add("action", paragraph.join(" "));
+    // «~ letra»: una canción en Fountain.
+    const lyric = paragraph.length > 0 && paragraph.every((item) => item.startsWith("~"));
+    add(lyric ? "lyrics" : "action", paragraph.map((item) => (lyric ? item.replace(/^~\s*/, "") : item)).join(" "));
   }
   return { title, author, blocks: mergeDialogue(blocks) };
 }

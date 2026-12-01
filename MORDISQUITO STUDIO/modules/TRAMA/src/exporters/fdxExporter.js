@@ -1,5 +1,6 @@
 import { needsInternalCode, sceneNumbering } from "../studioExport.js";
 import { downloadText } from "./download.js";
+import { printableBlocks } from "../printable.js";
 
 // Exporta a Final Draft (.fdx), que también abren Celtx, WriterDuet, Fade In y Arc Studio.
 const FDX_TYPES = {
@@ -10,10 +11,13 @@ const FDX_TYPES = {
   parenthetical: "Parenthetical",
   transition: "Transition",
   shot: "Shot",
+  cast: "Cast List",
+  lyrics: "Action", // Final Draft no tiene «letra»: va como acción y TRAMA la reconoce por TramaType
 };
 
 // numbering: { mode, lock } — cómo se numera el guion (ver sceneNumbering); sin números, el encabezado va sin Number.
-export function blocksToFdx(blocks, title, author = "", numbering = {}) {
+export function blocksToFdx(allBlocks, title, author = "", numbering = {}) {
+  const blocks = printableBlocks(allBlocks);
   const codes = sceneNumbering(blocks, numbering);
   const items = blocks
     .filter((block) => String(block.text ?? "").trim())
@@ -33,7 +37,8 @@ export function blocksToFdx(blocks, title, author = "", numbering = {}) {
       // En «Title» no va nada: otros programas lo usan como nombre de la escena. TRAMA no tiene un título aparte de la
       // escena (es el encabezado), así que va en un atributo propio que Final Draft y KIT Scenarist no enseñan.
       const properties = parts.length ? `\n      <SceneProperties TramaData="${escapeXml(parts.join("; "))}"/>` : "";
-      return { block, xml: `    <Paragraph Type="${type}"${number}>${properties}\n      <Text>${escapeXml(String(block.text).trim())}</Text>\n    </Paragraph>` };
+      const own = block.type === "lyrics" ? ` TramaType="lyrics"` : "";
+      return { block, xml: `    <Paragraph Type="${type}"${number}${own}>${properties}\n      <Text>${escapeXml(String(block.text).trim())}</Text>\n    </Paragraph>` };
     });
 
   // Cada personaje con lo que le sigue forma un grupo; el grupo del personaje marcado como doble se junta con
