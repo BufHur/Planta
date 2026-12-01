@@ -1704,3 +1704,15 @@ button {
 .cards-row { display: flex; gap: 10px; align-items: flex-start; }
 .cards-columns .scene-card.compact { width: 200px; flex: 0 0 200px; }
 .cards-columns .card-end { flex: 0 0 160px; align-self: stretch; }
+
+/* Notas con autor y tipo; las del profesor, en rojo */
+.margin-note-who, .note-who { color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.note-who.profesor { color: var(--red); }
+.margin-note-who-edit { display: flex; gap: 6px; margin: 4px 6px; }
+.margin-note-who-edit input { flex: 1; min-width: 0; font-size: 12px; }
+.margin-note-who-edit select { font-size: 12px; }
+.notes-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.sheet-arc { margin: 12px 0; }
+.sheet-arc > summary { cursor: pointer; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.sheet-first { margin: 6px 0; font-size: 12.5px; color: var(--muted); }
+.sheet-field.wide { grid-column: 1 / -1; }

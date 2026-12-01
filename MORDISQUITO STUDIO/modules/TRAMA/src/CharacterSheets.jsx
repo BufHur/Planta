@@ -15,6 +15,18 @@ const FIELDS = [
   { key: "notes", label: "Notas", rows: 3, placeholder: "Lo que quieras recordar" },
 ];
 
+// El arco del personaje (vista Historia): lo que quiere, lo que cree al empezar y al acabar, y qué le lleva a cambiar.
+const ARC = [
+  { key: "shortGoal", label: "Meta a corto plazo", rows: 2, placeholder: "Qué quiere conseguir ahora" },
+  { key: "longGoal", label: "Meta a largo plazo", rows: 2, placeholder: "Qué quiere de fondo" },
+  { key: "beliefStart", label: "Cree al empezar", rows: 2, placeholder: "Qué piensa de sí mismo y del mundo al principio" },
+  { key: "beliefEnd", label: "Cree al acabar", rows: 2, placeholder: "Qué ha cambiado en lo que cree" },
+  { key: "change", label: "¿Qué le lleva a cambiar?", rows: 2, placeholder: "El suceso o la persona que lo mueve", wide: true },
+  { key: "conflict", label: "Conflicto", rows: 2, placeholder: "Qué se le interpone" },
+  { key: "turningPoint", label: "Momento decisivo", rows: 2, placeholder: "La escena donde decide" },
+  { key: "dreamActor", label: "Actriz o actor soñado", rows: 1, placeholder: "Opcional" },
+];
+
 // Pestaña «Personajes»: lista de los personajes del guion y su ficha. Las fichas se guardan en el
 // proyecto (modules.BIBLIA) enlazadas al personaje, no a su nombre: renombrarlo no las rompe.
 export default function CharacterSheets({
@@ -67,6 +79,7 @@ export default function CharacterSheets({
 
   const key = nameKey(selected ?? "");
   const sheet = { ...emptySheet(), ...(bible[key] ?? {}) };
+  const firstScene = scenes.find((scene) => (scene.characters ?? []).some((name) => nameKey(name) === key));
   const appearsIn = scenes.filter((scene) => scene.characters.includes(selected));
   const cues = voiceOpen ? cuesFor(selected) : [];
   const voiceWords = cues.reduce((total, cue) => total + cue.parts.filter((part) => part.type === "dialogue").reduce((sum, part) => sum + (part.text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length, 0), 0);
@@ -259,6 +272,21 @@ export default function CharacterSheets({
             </label>
           ))}
         </div>
+
+        <details className="sheet-arc" open>
+          <summary>Arco del personaje</summary>
+          {firstScene && (
+            <p className="sheet-first">Primera aparición: <button className="link-button" onClick={() => onOpenScene(firstScene.id)}>{numbering.get(firstScene.id)?.label ? `ESC. ${numbering.get(firstScene.id).label} · ` : ""}{firstScene.title}</button></p>
+          )}
+          <div className="sheet-fields">
+            {ARC.map((field) => (
+              <label key={field.key} className={field.wide ? "sheet-field wide" : "sheet-field"}>
+                <span>{field.label}</span>
+                <textarea rows={field.rows} value={sheet[field.key] ?? ""} placeholder={field.placeholder} onChange={(event) => onUpdate(key, field.key, event.target.value)} />
+              </label>
+            ))}
+          </div>
+        </details>
 
         <details className="sheet-voice" open={voiceOpen} onToggle={(event) => setVoiceOpen(event.currentTarget.open)}>
           <summary>

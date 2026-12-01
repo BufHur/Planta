@@ -13,6 +13,18 @@ export const NOTE_COLORS = [
 
 const COLOR_KEYS = NOTE_COLORS.map((color) => color.key);
 
+// Quién escribe la nota: para clase es clave que el alumno vea qué le dice el profesor. Las del profesor van en rojo.
+export const NOTE_KINDS = [
+  { key: "propia", label: "Propia" },
+  { key: "profesor", label: "Profesor" },
+  { key: "direccion", label: "Dirección" },
+  { key: "produccion", label: "Producción" },
+];
+const KIND_KEYS = NOTE_KINDS.map((kind) => kind.key);
+export const noteKindLabel = (key) => NOTE_KINDS.find((kind) => kind.key === key)?.label ?? "Propia";
+// El color de la nota en pantalla: las del profesor, en rojo (el color de marca); las demás, el que se eligió.
+export const noteCss = (note) => (note.kind === "profesor" ? "var(--red)" : NOTE_COLORS.find((color) => color.key === note.color)?.css);
+
 export function noteColorLabel(key) {
   return NOTE_COLORS.find((color) => color.key === key)?.label ?? "Amarillo";
 }
@@ -23,7 +35,7 @@ export function newNoteId() {
   return `nt_${Date.now().toString(36)}${counter.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function createNote({ blockId, quote = "", start = null, color = "amarillo", body = "" }) {
+export function createNote({ blockId, quote = "", start = null, color = "amarillo", body = "", author = "", kind = "propia" }) {
   return {
     id: newNoteId(),
     blockId,
@@ -31,6 +43,8 @@ export function createNote({ blockId, quote = "", start = null, color = "amarill
     quote: String(quote ?? "").replace(/\s+/g, " ").trim().slice(0, 300),
     color: COLOR_KEYS.includes(color) ? color : "amarillo",
     body: String(body ?? ""),
+    author: String(author ?? "").trim().slice(0, 60),
+    kind: KIND_KEYS.includes(kind) ? kind : "propia",
     resolved: false,
     createdAt: new Date().toISOString(),
   };
@@ -49,6 +63,8 @@ export function sanitizeNotes(raw) {
       quote: String(note.quote ?? ""),
       color: COLOR_KEYS.includes(note.color) ? note.color : "amarillo",
       body: String(note.body ?? ""),
+      author: String(note.author ?? "").trim().slice(0, 60),
+      kind: KIND_KEYS.includes(note.kind) ? note.kind : "propia",
       resolved: Boolean(note.resolved),
       createdAt: typeof note.createdAt === "string" ? note.createdAt : "",
     }));

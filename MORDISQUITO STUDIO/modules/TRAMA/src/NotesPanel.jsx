@@ -1,11 +1,14 @@
 import { Check, MapPin } from "lucide-react";
-import { NOTE_COLORS } from "./notes.js";
+import { useState } from "react";
+import { NOTE_KINDS, noteCss, noteKindLabel } from "./notes.js";
 
 // Pestaña «Notas»: el índice de las notas del guion. Las notas se escriben y se corrigen en el margen de la página;
 // aquí se ven todas juntas, se marcan como resueltas y cada una lleva a su sitio.
 export default function NotesPanel({ notes, filter, includeInPdf, onFilter, onIncludeInPdf, onResolve, onGo, onAddForScene, onAddForLine }) {
   const open = notes.filter((note) => !note.resolved).length;
-  const shown = notes.filter((note) => (filter === "open" ? !note.resolved : filter === "resolved" ? note.resolved : true));
+  const [kind, setKind] = useState("all");
+  const byKind = notes.filter((note) => kind === "all" || (note.kind ?? "propia") === kind);
+  const shown = byKind.filter((note) => (filter === "open" ? !note.resolved : filter === "resolved" ? note.resolved : true));
 
   return (
     <div className="notes-panel">
@@ -28,6 +31,13 @@ export default function NotesPanel({ notes, filter, includeInPdf, onFilter, onIn
             </button>
           ))}
         </div>
+        <label className="notes-kind">
+          <span>De quién</span>
+          <select value={kind} onChange={(event) => setKind(event.target.value)} aria-label="Ver las notas por tipo">
+            <option value="all">Todas</option>
+            {NOTE_KINDS.map((item) => <option key={item.key} value={item.key}>{item.label} ({notes.filter((note) => (note.kind ?? "propia") === item.key).length})</option>)}
+          </select>
+        </label>
         <label className="notes-pdf">
           <input type="checkbox" checked={includeInPdf} onChange={(event) => onIncludeInPdf(event.target.checked)} />
           <span>Incluir las notas al final del PDF (con su página y su escena)</span>
@@ -42,9 +52,10 @@ export default function NotesPanel({ notes, filter, includeInPdf, onFilter, onIn
           <li
             key={note.id}
             className={note.resolved ? "note resolved index" : "note index"}
-            style={{ "--note-color": NOTE_COLORS.find((color) => color.key === note.color)?.css }}
+            style={{ "--note-color": noteCss(note) }}
           >
             <div className="note-meta">
+              <span className={note.kind === "profesor" ? "note-who profesor" : "note-who"}>{[note.author, noteKindLabel(note.kind)].filter(Boolean).join(" · ")}</span>
               <span className="note-where">
                 {note.place ? `${note.page ? `Pág. ${note.page}` : ""}${note.sceneLabel || note.sceneTitle ? ` · ${[note.sceneLabel && `ESC. ${note.sceneLabel}`, note.sceneTitle].filter(Boolean).join(" · ")}` : ""}` : "Sin sitio en el guion"}
               </span>

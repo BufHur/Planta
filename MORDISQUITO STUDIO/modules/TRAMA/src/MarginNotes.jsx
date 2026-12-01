@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Check, Trash2 } from "lucide-react";
-import { NOTE_COLORS } from "./notes.js";
+import { NOTE_COLORS, NOTE_KINDS, noteCss, noteKindLabel } from "./notes.js";
 
 // Notas en el margen derecho de la página, a la altura de su fragmento, como los comentarios de un procesador de texto.
 // Cerrada: el color y el texto recortado. Abierta (clic): se escribe y se corrige ahí mismo; Enter o clic fuera la
@@ -29,7 +29,7 @@ export default function MarginNotes({ items, activeId, focusId, onOpen, onClose,
 
 function MarginNote({ note, top, open, focus, onOpen, onClose, onChange, onDelete }) {
   const area = useRef(null);
-  const color = NOTE_COLORS.find((item) => item.key === note.color)?.css;
+  const color = noteCss(note);
 
   useEffect(() => {
     if (open && focus) {
@@ -47,12 +47,19 @@ function MarginNote({ note, top, open, focus, onOpen, onClose, onChange, onDelet
     >
       {!open ? (
         <button className="margin-note-summary" onClick={onOpen} title={note.body || "Nota vacía"}>
+          <span className="margin-note-who">{[note.author, noteKindLabel(note.kind)].filter(Boolean).join(" · ")}</span>
           {note.quote && <span className="margin-note-quote">«{note.quote}»</span>}
           <span>{note.body || "Nota vacía"}</span>
         </button>
       ) : (
         <>
           {note.quote && <div className="margin-note-quote">«{note.quote}»</div>}
+          <div className="margin-note-who-edit">
+            <input value={note.author ?? ""} placeholder="Autor" aria-label="Autor de la nota" maxLength={60} onChange={(event) => onChange({ author: event.target.value }, { history: false })} onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), event.currentTarget.blur())} />
+            <select value={note.kind ?? "propia"} aria-label="Tipo de nota" onChange={(event) => onChange({ kind: event.target.value })}>
+              {NOTE_KINDS.map((kind) => <option key={kind.key} value={kind.key}>{kind.label}</option>)}
+            </select>
+          </div>
           <textarea
             ref={area}
             rows={3}

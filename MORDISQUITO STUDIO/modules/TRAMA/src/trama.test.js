@@ -1223,7 +1223,7 @@ test("Notas: se guardan en modules.TRAMA, vuelven al abrir el .mordi, SET y ORDE
   assert.equal(locateNote(n1, blocks.filter((b) => b.id !== action.id))?.blockId ?? null, blocks.find((b) => b !== action && b.text.includes(quote))?.blockId ?? null);
   assert.equal(locateNote({ ...n2, blockId: "no-existe" }, blocks), null);
   // Lo mal formado se descarta al leer
-  assert.deepEqual(sanitizeNotes([{ id: "a", color: "negro", body: 5 }, { nope: 1 }, null, { id: "a" }]), [{ id: "a", blockId: "", quote: "", color: "amarillo", body: "5", resolved: false, createdAt: "" }]);
+  assert.deepEqual(sanitizeNotes([{ id: "a", color: "negro", body: 5 }, { nope: 1 }, null, { id: "a" }]), [{ id: "a", blockId: "", quote: "", color: "amarillo", body: "5", author: "", kind: "propia", resolved: false, createdAt: "" }]);
 });
 
 test("Informes con «La cena»: cuadran con el guion (réplicas, palabras, escenas, localizaciones, día/noche, duración)", async () => {
@@ -2337,4 +2337,24 @@ test("Personajes en escena y Letra se imprimen y se exportan: PDF con italic, .f
   assert.ok(buildScriptPdf(blocks, "Obra", {}).getNumberOfPages() >= 2);
   // «Personajes en escena» sale en mayúsculas
   assert.equal((await import("./screenplayRules.js")).normalizeTextForType("cast", "lucía, toni"), "LUCÍA, TONI");
+});
+
+test("Notas con autor y tipo (Profesor, Dirección, Producción, Propia): se guardan, se leen de un archivo viejo como Propia y las del profesor van en rojo; la ficha suma el arco", async () => {
+  const N = await import("./notes.js");
+  const { SHEET_FIELDS, ARC_FIELDS, emptySheet, isEmptySheet } = await import("./studioExport.js");
+  const note = N.createNote({ blockId: "b", quote: "x", body: "Más seco", author: "  Marta ", kind: "profesor" });
+  assert.deepEqual([note.author, note.kind], ["Marta", "profesor"]);
+  assert.equal(N.createNote({ blockId: "b", kind: "rara" }).kind, "propia");
+  assert.deepEqual(N.NOTE_KINDS.map((k) => k.label), ["Propia", "Profesor", "Dirección", "Producción"]);
+  assert.equal(N.noteKindLabel("direccion"), "Dirección");
+  assert.equal(N.noteCss({ kind: "profesor", color: "azul" }), "var(--red)");
+  assert.equal(N.noteCss({ kind: "propia", color: "azul" }), "#a9c9ee");
+  // Un archivo viejo (sin autor ni tipo) se lee como Propia; lo guardado conserva autor y tipo
+  const [old] = N.sanitizeNotes([{ id: "a", blockId: "b", body: "hola" }]);
+  assert.deepEqual([old.author, old.kind], ["", "propia"]);
+  assert.deepEqual(N.sanitizeNotes([note]).map((n) => [n.author, n.kind]), [["Marta", "profesor"]]);
+  // La ficha del personaje: el arco se guarda como el resto de campos y una ficha con solo arco no está vacía
+  ARC_FIELDS.forEach((field) => assert.ok(SHEET_FIELDS.includes(field)));
+  assert.equal(isEmptySheet({ ...emptySheet(), conflict: "Le quiere pero no quiere esperar" }), false);
+  assert.equal(isEmptySheet(emptySheet()), true);
 });

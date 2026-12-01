@@ -205,6 +205,22 @@ const hasName = (list, name) => (list ?? []).some((item) => nameKey(item) === na
 const withName = (list, name) => (hasName(list, name) ? list ?? [] : [...(list ?? []), String(name).trim().toUpperCase()]);
 const withoutName = (list, name) => (list ?? []).filter((item) => nameKey(item) !== nameKey(name));
 
+// El autor con el que se firman las notas nuevas (comodidad de esta persona, no se guarda en el proyecto).
+function rememberedNoteAuthor() {
+  try {
+    return localStorage.getItem("trama.noteAuthor") || "";
+  } catch {
+    return "";
+  }
+}
+function rememberNoteAuthor(value) {
+  try {
+    localStorage.setItem("trama.noteAuthor", String(value ?? "").trim());
+  } catch {
+    // sin almacenamiento: no pasa nada
+  }
+}
+
 function signatureOf(blocks, title, author, bible, lists = {}) {
   const squash = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
   return JSON.stringify([
@@ -1902,7 +1918,7 @@ function App() {
     if (kind === "scene") blockId = activeScene?.id ?? null;
     if (!blockId) blockId = kind === "line" || kind === "selection" ? doc.activeId : null;
     if (!blockId) return;
-    const note = createNote({ blockId, quote, start });
+    const note = createNote({ blockId, quote, start, author: rememberedNoteAuthor() || doc.author || "" });
     patchDocument((current) => ({ ...current, notes: [...(current.notes ?? []), note] }));
     // La nota se escribe en el margen de la página, a la altura de su fragmento: no se salta a la pestaña Notas.
     setNoteView((mode) => (mode === "none" ? "all" : mode));
@@ -1911,6 +1927,7 @@ function App() {
     setNoteFocusId(note.id);
   }
   function updateNote(id, patch, options = {}) {
+    if (typeof patch.author === "string") rememberNoteAuthor(patch.author);
     patchDocument((current) => ({ ...current, notes: (current.notes ?? []).map((note) => (note.id === id ? { ...note, ...patch } : note)) }), options);
   }
   function deleteNote(id) {

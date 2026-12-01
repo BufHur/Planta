@@ -31,7 +31,9 @@ import {
 // se escribe sobre un proyecto que empezó en otra app. Sin secuencia, cada escena abre la
 // siguiente con la letra A.
 // Campos de la ficha de personaje (modules.BIBLIA). El nombre sale del propio personaje.
-export const SHEET_FIELDS = ["age", "physical", "personality", "goal", "relations", "notes", "image"];
+// El arco: metas, creencias, qué le lleva a cambiar, conflicto, momento decisivo y actriz o actor soñado.
+export const ARC_FIELDS = ["shortGoal", "longGoal", "beliefStart", "beliefEnd", "change", "conflict", "turningPoint", "dreamActor"];
+export const SHEET_FIELDS = ["age", "physical", "personality", "goal", "relations", "notes", "image", ...ARC_FIELDS];
 
 export function emptySheet() {
   return Object.fromEntries(SHEET_FIELDS.map((field) => [field, ""]));
