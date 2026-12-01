@@ -45,11 +45,12 @@ export function sanitizeRelations(raw) {
   return { links, layout };
 }
 
-// Del proyecto al documento: los ids pasan a nombre normalizado (solo personajes que están en el guion).
+// Del proyecto al documento: los ids pasan a nombre normalizado. Se conservan también las relaciones de personajes que ya no
+// están en el guion (el mapa solo dibuja los que están): así vuelven con ellos.
 // project.characters: [{ id, name, status }]; nameKey: la función del contrato.
 export function relationsFromProject(project, nameKey) {
   const saved = sanitizeRelations(project?.modules?.BIBLIA?.relations);
-  const keyOf = new Map((project?.characters ?? []).filter((character) => character.status !== "missing").map((character) => [character.id, nameKey(character.name)]));
+  const keyOf = new Map((project?.characters ?? []).map((character) => [character.id, nameKey(character.name)]));
   const links = saved.links.filter((link) => keyOf.has(link.from) && keyOf.has(link.to)).map((link) => ({ ...link, from: keyOf.get(link.from), to: keyOf.get(link.to) }));
   const layout = {};
   Object.entries(saved.layout).forEach(([id, point]) => {
@@ -58,28 +59,28 @@ export function relationsFromProject(project, nameKey) {
   return { links, layout };
 }
 
-// Del documento al proyecto: nombre normalizado → id. `idOf(key)` da el id (o null si el personaje no tiene). `stored` son las
-// relaciones que ya había en el proyecto (por id): las de personajes que no están ahora en el guion se conservan.
-export function relationsToProject(relations, idOf, stored, presentIds) {
+// Del documento al proyecto: nombre normalizado → id. `idOf(key)` da el id (o null si el personaje ya no tiene). Una relación cuyo
+// personaje no se puede resolver (porque ya no sale en el guion) se queda como estaba guardada, por id.
+export function relationsToProject(relations, idOf, stored) {
   const previous = sanitizeRelations(stored);
   const links = [];
   (relations?.links ?? []).forEach((link) => {
     const from = idOf(link.from);
     const to = idOf(link.to);
     if (from && to) links.push({ ...link, from, to });
+    else {
+      const old = previous.links.find((item) => item.id === link.id);
+      if (old) links.push(old);
+    }
   });
   const layout = {};
   Object.entries(relations?.layout ?? {}).forEach(([key, point]) => {
     const id = idOf(key);
     if (id) layout[id] = point;
   });
-  const present = new Set(presentIds);
-  // Lo guardado de personajes que ya no salen (o relaciones con ellos) se queda, por si vuelven.
-  previous.links.filter((link) => !present.has(link.from) || !present.has(link.to)).forEach((link) => {
-    if (!links.some((own) => own.id === link.id)) links.push(link);
-  });
+  // El sitio de personajes que ya no salen también se guarda, por si vuelven.
   Object.entries(previous.layout).forEach(([id, point]) => {
-    if (!present.has(id) && !layout[id]) layout[id] = point;
+    if (!layout[id] && !Object.values(layout).includes(point)) layout[id] = point;
   });
   return { links, layout };
 }

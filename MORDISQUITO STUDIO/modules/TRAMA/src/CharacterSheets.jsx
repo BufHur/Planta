@@ -3,6 +3,8 @@ import { ImagePlus, Trash2 } from "lucide-react";
 import { nameKey } from "../../../core/shared-data/studioProject.js";
 import { emptySheet, isEmptySheet } from "./studioExport.js";
 import { reduceImage } from "./imageTools.js";
+import RelationsMap from "./RelationsMap.jsx";
+import { relationsLine } from "./relations.js";
 
 const FIELDS = [
   { key: "age", label: "Edad", rows: 1, placeholder: "30" },
@@ -23,6 +25,9 @@ export default function CharacterSheets({
   onUpdate,
   onRename,
   mentionCount = () => 0,
+  relations = { links: [], layout: {} },
+  onRelations = () => {},
+  onExportRelations = () => {},
   cuesFor = () => [],
   onEditPart = () => {},
   onOpenBlock = () => {},
@@ -39,6 +44,7 @@ export default function CharacterSheets({
   const [problem, setProblem] = useState("");
   const [renameMentions, setRenameMentions] = useState(true);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [mode, setMode] = useState("fichas");
   const fileInput = useRef(null);
 
   // Si el personaje elegido ya no existe (por ejemplo, tras renombrarlo), se elige el primero.
@@ -92,8 +98,25 @@ export default function CharacterSheets({
   const withAge = candidates.filter((candidate) => candidate.age);
   const isKnownOnly = knownOnly.has(key);
 
+  const modeTabs = (
+    <div className="characters-mode" role="group" aria-label="Fichas o relaciones">
+      <button className={mode === "fichas" ? "tool-tab active" : "tool-tab"} onClick={() => setMode("fichas")}>Fichas</button>
+      <button className={mode === "relaciones" ? "tool-tab active" : "tool-tab"} onClick={() => setMode("relaciones")}>Relaciones</button>
+    </div>
+  );
+  if (mode === "relaciones") {
+    return (
+      <div className="character-sheets relations-mode">
+        {modeTabs}
+        <RelationsMap characters={characters} relations={relations} bible={bible} scenes={scenes} onChange={onRelations} onExportPdf={onExportRelations} />
+      </div>
+    );
+  }
+  const relationsText = relationsLine(relations?.links ?? [], key, (otherKey) => characters.find((character) => nameKey(character.name) === otherKey)?.name ?? otherKey);
+
   return (
     <div className="character-sheets">
+      <div className="characters-mode-slot">{modeTabs}</div>
       <div className="cast-column">
       {candidates.length > 0 && (
         <section className="candidates" aria-label="Posibles personajes">
@@ -221,6 +244,7 @@ export default function CharacterSheets({
           </label>
         </div>
         {problem && <p className="sheet-problem" role="status">{problem}</p>}
+        {relationsText && <p className="sheet-relations"><b>Relaciones:</b> {relationsText}</p>}
 
         <div className="sheet-fields">
           {FIELDS.map((field) => (

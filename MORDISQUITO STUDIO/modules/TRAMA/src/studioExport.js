@@ -203,7 +203,7 @@ export function buildStudioProjectFromTrama(blocks, title, project = createStudi
   if (extras.relations) {
     const refs = result.refs.characters ?? {};
     const idOf = (key) => refs[key] ?? extras.characterIds?.[key] ?? null;
-    const relations = relationsToProject(extras.relations, idOf, next.modules.BIBLIA?.relations, Object.values(refs));
+    const relations = relationsToProject(extras.relations, idOf, next.modules.BIBLIA?.relations);
     if (!isEmptyRelations(relations) || next.modules.BIBLIA) {
       next = { ...next, modules: { ...next.modules, BIBLIA: { ...(next.modules.BIBLIA ?? {}), relations } } };
     }

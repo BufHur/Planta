@@ -81,6 +81,7 @@ import { emptyRelations, renameInRelations } from "./relations.js";
 import { DRAFTS_WARN_BYTES, blocksOfDraft, createDraft, diffBlocks, draftsSize, formatBytes, formatDraftDate } from "./drafts.js";
 import { cardOf, moveScene, newSceneAfter, newThreadId, threadCss } from "./cards.js";
 import { downloadStoryPdf } from "./exporters/storyPdf.js";
+import { downloadRelationsPdf } from "./exporters/relationsPdf.js";
 import { downloadCardsPdf } from "./exporters/cardsPdf.js";
 import { buildReports, characterCues } from "./reports.js";
 import { downloadReportsPdf } from "./exporters/reportsPdf.js";
@@ -747,6 +748,17 @@ function App() {
     const diff = diffBlocks(draft.blocks, other ? other.blocks : doc.blocks);
     return { mode: "compare", title: draft.name, otherTitle: other ? `«${other.name}»` : "el guion actual", rows: diff.rows, summaryText: diff.text };
   }, [versionView, drafts, doc.blocks]);
+
+  function exportRelationsPdf({ weighted = false } = {}) {
+    const work = link?.project?.work ?? {};
+    downloadRelationsPdf(
+      characters.map((character) => ({ key: nameKey(character.name), name: character.name })),
+      doc.relations ?? emptyRelations(),
+      { title: work.title || doc.title, production: work.production, direction: work.direction, logo: work.logo },
+      { weighted, scenes },
+      `${doc.title || "guion"} - relaciones`,
+    );
+  }
 
   // Informes: solo se calculan al abrir la pestaña.
   const report = useMemo(
@@ -2629,6 +2641,9 @@ function App() {
               onUpdate={updateSheet}
               onRename={renameCharacter}
               mentionCount={(name) => countMentions(doc.blocks, name)}
+              relations={doc.relations ?? emptyRelations()}
+              onRelations={(next, options) => patchDocument((current) => ({ ...current, relations: next }), options)}
+              onExportRelations={exportRelationsPdf}
               cuesFor={(name) => characterCues(doc.blocks, name, { numbering })}
               onEditPart={(id, type, text, final) => updateBlock(id, { text: final ? normalizeTextForType(type, text) : text })}
               onOpenBlock={(id) => {

@@ -1915,3 +1915,86 @@ test("Línea de tiempo: orden del guion y de la historia, cruces, flashback, «S
   assert.deepEqual(screenplayExtrasFromProject(readProjectFile(writeProjectFile(project, { app: "TRAMA", appVersion: "t" })).project).timeline, T.sanitizeTimeline(timeline));
   assert.deepEqual(T.sanitizeTimeline({ order: { a: 1, b: "x" }, notFlashback: ["z", "z", 3] }), { order: { a: 1 }, notFlashback: ["z"] });
 });
+
+test("Relaciones: por id de personaje, sobreviven a renombrar y a que el personaje desaparezca, vuelven al abrir el .mordi y el PDF del mapa sale en una página", async () => {
+  const R = await import("./relations.js");
+  const { buildRelationsPdf } = await import("./exporters/relationsPdf.js");
+  const { screenplayExtrasFromProject } = await import("./studioExport.js");
+  const { importModuleData, nameKey } = await import("../../../core/shared-data/studioProject.js");
+  const { writeProjectFile, readProjectFile } = await import("../../../core/shared-data/projectFile.js");
+  const { deriveScenes } = await import("./screenplayRules.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+
+  // Lucía y Toni como pareja; la Madre a Toni como «madre de», con flecha
+  const relations = {
+    links: [
+      { id: "r1", from: "lucia", to: "toni", type: "pareja", label: "pareja", mutual: true },
+      { id: "r2", from: "madre", to: "toni", type: "familia", label: "madre de", mutual: false },
+    ],
+    layout: { lucia: { x: 200, y: 300 } },
+  };
+  const project = buildStudioProjectFromTrama(blocks, example.title, undefined, "", { relations });
+  const id = (name) => project.characters.find((c) => c.name === name).id;
+  const saved = project.modules.BIBLIA.relations;
+  assert.deepEqual(saved.links.map((l) => [l.id, l.from, l.to, l.type, l.label, l.mutual]), [["r1", id("LUCÍA"), id("TONI"), "pareja", "pareja", true], ["r2", id("MADRE"), id("TONI"), "familia", "madre de", false]]);
+  assert.deepEqual(saved.layout, { [id("LUCÍA")]: { x: 200, y: 300 } });
+  // Vuelven al abrir: de id a nombre, igual que se pusieron
+  assert.deepEqual(screenplayExtrasFromProject(project).relations, relations);
+  assert.deepEqual(screenplayExtrasFromProject(readProjectFile(writeProjectFile(project, { app: "TRAMA", appVersion: "t" })).project).relations, relations);
+  // SET encima no las pierde
+  assert.deepEqual(screenplayExtrasFromProject(importModuleData(project, "SET", { data: { plants: [] } }).project).relations, relations);
+  // Las fichas (modules.BIBLIA.sheets) conviven con ellas
+  const withSheet = buildStudioProjectFromTrama(blocks, example.title, project, "", { relations, bible: { toni: { age: "32", physical: "", personality: "", goal: "", relations: "", notes: "", image: "" } } });
+  assert.ok(withSheet.modules.BIBLIA.sheets[id("TONI")]);
+  assert.equal(withSheet.modules.BIBLIA.relations.links.length, 2);
+
+  // Renombrar a Toni conserva sus relaciones (siguen por id)
+  const renamedBlocks = blocks.map((b) => (b.type === "character" && /^TONI/.test(b.text) ? { ...b, text: "TONIO" } : b));
+  const renamed = R.renameInRelations(relations, "toni", "tonio");
+  assert.deepEqual(renamed.links.map((l) => [l.from, l.to]), [["lucia", "tonio"], ["madre", "tonio"]]);
+  const afterRename = buildStudioProjectFromTrama(renamedBlocks, example.title, project, "", { relations: renamed, characterIds: { tonio: id("TONI") }, characterAliases: { tonio: ["TONI"] } });
+  assert.equal(afterRename.characters.find((c) => c.name === "TONIO").id, id("TONI"));
+  assert.deepEqual(afterRename.modules.BIBLIA.relations.links.map((l) => [l.from, l.to]), saved.links.map((l) => [l.from, l.to]));
+
+  // Si un personaje desaparece (sin diálogos ni menciones), sus relaciones se guardan y vuelven con él
+  const madreBlock = blocks.findIndex((b) => b.type === "character" && /^MADRE/.test(b.text));
+  const noMadre = blocks.filter((_, index) => index !== madreBlock && index !== madreBlock + 1).map((b) => ({ ...b, text: b.text.replace(/Mamá|madre/gi, "alguien") }));
+  const without = buildStudioProjectFromTrama(noMadre, example.title, project, "", { relations });
+  assert.equal(without.characters.find((c) => c.name === "MADRE")?.status, "missing");
+  assert.equal(without.modules.BIBLIA.relations.links.some((l) => l.id === "r2"), true, "la relación de la Madre se guarda");
+  assert.equal(without.modules.BIBLIA.relations.links.find((l) => l.id === "r2").from, id("MADRE"));
+  const reopened = screenplayExtrasFromProject(without).relations;
+  assert.deepEqual(reopened.links.map((l) => l.id), ["r1", "r2"]); // el documento las conserva (el mapa solo dibuja a quien está)
+  const back = buildStudioProjectFromTrama(blocks, example.title, without, "", { relations: reopened });
+  assert.deepEqual(screenplayExtrasFromProject(back).relations.links.map((l) => [l.id, l.from, l.to]), relations.links.map((l) => [l.id, l.from, l.to])); // vuelve con ella
+  assert.equal(back.characters.find((c) => c.name === "MADRE").id, id("MADRE"));
+
+  // Datos mal formados, sitios y flechas
+  assert.deepEqual(R.sanitizeRelations({ links: [{ id: "a", from: "x", to: "x" }, { id: "b", from: "x", to: "y", type: "rara" }, { from: "x", to: "y" }], layout: { x: { x: 1, y: "no" }, z: { x: 5.55, y: 6 } } }), { links: [{ id: "b", from: "x", to: "y", type: "otra", label: "", mutual: true }], layout: { z: { x: 5.6, y: 6 } } });
+  assert.deepEqual(R.RELATION_TYPES.map((t) => t.key), ["familia", "pareja", "amistad", "conflicto", "trabajo", "otra"]);
+  assert.ok(R.RELATION_TYPES.every((t) => t.css.startsWith("var(--etiqueta-")));
+  const keys = ["a", "b", "c", "d"];
+  const placed = R.layoutFor(keys, { b: { x: 1, y: 2 } });
+  assert.deepEqual(placed.b, { x: 1, y: 2 });
+  keys.forEach((k) => assert.ok(placed[k].x > 0 && placed[k].x < 1000 && placed[k].y > 0 && placed[k].y < 600));
+  assert.deepEqual(R.movePoint({ x: 995, y: 5 }, 40, -40), { x: 970, y: 30 });
+  // Escenas compartidas y la línea de la ficha
+  const scenes = deriveScenes(blocks);
+  assert.equal(R.sharedScenes(scenes, "LUCÍA", "TONI") >= 1, true);
+  assert.equal(R.sharedScenes(scenes, "LUCÍA", "NADIE"), 0);
+  const nameOf = (key) => ({ lucia: "Lucía", toni: "Toni", madre: "Madre" })[key];
+  assert.equal(R.relationsLine(relations.links, "toni", nameOf), "Lucía: pareja · ← Madre: madre de");
+  assert.equal(R.relationsLine(relations.links, "madre", nameOf), "Toni: madre de");
+  assert.equal(R.relationsLine(relations.links, "lucia", nameOf), "Toni: pareja");
+
+  // PDF del mapa: una página, con la cabecera y el pie, sin letras fuera de la fuente estándar
+  const characters = ["LUCÍA", "TONI", "MADRE"].map((name) => ({ key: nameKey(name), name }));
+  const pdf = buildRelationsPdf(characters, relations, { title: "La cena", production: "El Mordisquito Films" }, { weighted: true, scenes });
+  assert.equal(pdf.getNumberOfPages(), 1);
+  assert.equal(pdf.__pdfReplaced, 0);
+  const text = pdf.internal.pages[1].join("\n");
+  assert.match(text, /Mapa de relaciones/);
+  assert.match(text, /madre de/);
+  assert.match(text, /1 \/ 1/);
+});
