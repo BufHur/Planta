@@ -19,6 +19,10 @@ navegador y en el Beat Board.
 y la secuencia tienen que viajar en otro sitio que los demás programas no enseñen. TRAMA debe
 seguir leyendo los `.fdx` antiguos con el formato actual.
 
+**Arreglado el 01-12-2026** (TRAMA, commit c1fedbc): los datos propios van en el atributo
+`TramaData` y no se escribe `Title`. Comprobado en KIT: las tarjetas ya se llaman «1. INT. SALÓN -
+NOCHE», etc. Cuando exista el título legible de la escena (acción pendiente), irá en `Title`.
+
 ## Lo que hace bien
 
 1. **Barra lateral de módulos** a la izquierda, con icono y nombre: Empezar · Investigación ·
@@ -85,7 +89,7 @@ seguir leyendo los `.fdx` antiguos con el formato actual.
 
 | Prioridad | Acción | Origen |
 | --- | --- | --- |
-| **Alta (fallo)** | `.fdx`: no poner «TRAMA: día=…; secuencia=…» en el título de la escena. Poner el título legible o nada, llevar los datos propios a otro sitio y seguir leyendo los `.fdx` antiguos | KIT (lo destapó) |
+| ~~Alta (fallo)~~ **Hecho** | `.fdx`: no poner «TRAMA: día=…; secuencia=…» en el título de la escena. Poner el título legible o nada, llevar los datos propios a otro sitio y seguir leyendo los `.fdx` antiguos | KIT (lo destapó) |
 | Alta | Columna de tipos de bloque con **atajo numérico** (0-9), el bloque actual resaltado y ↑/↓ para el bloque anterior y el siguiente | KIT, STARC |
 | Alta | Duración siempre visible: «posición actual \| total», en la barra de estado | KIT |
 | Media | Gráfico de ritmo: duración de cada escena, acción frente a diálogo y personajes a lo largo del guion (en Informes) | KIT |
