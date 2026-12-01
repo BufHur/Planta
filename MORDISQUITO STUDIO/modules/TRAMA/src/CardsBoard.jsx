@@ -20,6 +20,8 @@ export default function CardsBoard({
   onUndo,
   beats = [],
   onBeat = () => {},
+  lanes = { acts: [], sequences: [] },
+  onShortTitle = () => {},
 }) {
   const [dragId, setDragId] = useState(null);
   const [overId, setOverId] = useState(null);
@@ -120,6 +122,39 @@ export default function CardsBoard({
       {filtering && <p className="cards-note">Con una trama filtrada no se pueden mover las tarjetas: elige «Todas» para reordenar.</p>}
       {items.length === 0 && <p className="empty-note">Aún no hay escenas. Crea la primera tarjeta o escribe un encabezado en el guion.</p>}
 
+      {(lanes.acts.length > 0 || lanes.sequences.length > 0) && (
+        <div className="cards-lanes">
+          {lanes.acts.length > 0 && (
+            <div className="cards-lane">
+              <span className="cards-lane-label">Actos</span>
+              <div className="cards-lane-row">
+                {lanes.acts.map((act) => (
+                  <div key={act.id} className="lane-card act">
+                    <h4>{act.name}</h4>
+                    {act.target && <div className="lane-goal">Objetivo: {act.target}</div>}
+                    <small>En tu guion: {act.real}{act.over ? " · se pasa del objetivo" : ""}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {lanes.sequences.length > 0 && (
+            <div className="cards-lane">
+              <span className="cards-lane-label">Secuencias</span>
+              <div className="cards-lane-row">
+                {lanes.sequences.map((sequence) => (
+                  <div key={sequence.id} className="lane-card sequence">
+                    <h4>{sequence.name}</h4>
+                    <small>{sequence.scenes} {sequence.scenes === 1 ? "escena" : "escenas"} · {sequence.real}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <span className="cards-lane-label">Escenas</span>
+        </div>
+      )}
+
       <div className="cards-grid">
         {shown.map((item) => {
           const position = items.findIndex((entry) => entry.id === item.id);
@@ -165,6 +200,13 @@ export default function CardsBoard({
                   {CARD_STATUSES.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}
                 </select>
               </div>
+              <input
+                className="card-short"
+                value={item.shortTitle ?? ""}
+                placeholder="Título corto"
+                aria-label="Título corto de la escena"
+                onChange={(event) => onShortTitle(item.id, event.target.value)}
+              />
               <input
                 className="card-title"
                 value={item.title}

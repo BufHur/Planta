@@ -2196,7 +2196,8 @@ test("Tiempos de la barra de estado: un octavo de página son 7,5 s, «m:ss», d
 test("Título corto de la escena: TRAMA lo publica en scenes.title, vuelve al abrir el proyecto y vacío no publica nada", async () => {
   const { blocksFromProject, screenplayExtrasFromProject } = await import("./studioExport.js");
   const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
-  const blocks = example.blocks.map((b, i) => (i === 0 ? { ...b, shortTitle: "  Lucía espera " } : b));
+  assert.deepEqual(example.blocks.filter((b) => b.type === "scene-heading").map((b) => b.shortTitle), ["Lucía espera", "La llamada", "Alguien llama"]);
+  const blocks = example.blocks.map(({ shortTitle, ...b }, i) => (i === 0 ? { ...b, shortTitle: "  Lucía espera " } : b));
   const project = buildStudioProjectFromTrama(blocks, example.title, undefined, "");
   const active = project.scenes.filter((s) => s.status === "active");
   assert.equal(active[0].title, "Lucía espera");
@@ -2204,4 +2205,44 @@ test("Título corto de la escena: TRAMA lo publica en scenes.title, vuelve al ab
   assert.equal(blocksFromProject(project)[0].shortTitle, "Lucía espera");
   assert.equal(blocksFromProject(project).filter((b) => b.shortTitle).length, 1);
   void screenplayExtrasFromProject;
+});
+
+test("Mapa del guion: carriles de actos, secuencias y escenas a la misma escala, páginas, cursor y objetivo de páginas por acto", async () => {
+  const M = await import("./scriptMap.js");
+  const scenes = [
+    { id: "a", label: "1A", title: "Lucía espera", eighths: 8, color: "red", sequence: "1", sequenceTitle: "La cena" },
+    { id: "b", label: "1B", title: "La llamada", eighths: 24, color: "blue", sequence: "1" },
+    { id: "c", label: "2A", title: "Alguien llama", eighths: 8, color: "red", sequence: "2", sequenceTitle: "La mañana" },
+  ];
+  const map = M.buildScriptMap(scenes, { actStarts: new Map([["a", "ACTO I"], ["b", "ACTO II"]]), sequences: true });
+  assert.equal(map.eighths, 40);
+  assert.equal(map.pages, 5);
+  assert.deepEqual(map.scenes.map((s) => [s.id, Math.round(s.start), Math.round(s.size)]), [["a", 0, 20], ["b", 20, 60], ["c", 80, 20]]);
+  assert.deepEqual(map.acts.map((a) => [a.name, Math.round(a.start), Math.round(a.size)]), [["Acto I", 0, 20], ["Acto II", 20, 80]]);
+  assert.deepEqual(map.sequences.map((q) => [q.name, Math.round(q.size), q.scenes]), [["La cena", 80, 2], ["La mañana", 20, 1]]);
+  assert.deepEqual(map.ticks.map((t) => t.label), ["1", "2", "3", "4", "5"]);
+  assert.equal(Math.round(map.ticks[1].percent), 20);
+  assert.deepEqual(M.realPages(map.acts[1]), { from: 2, to: 5 });
+  // Sin actos ni secuencias: un solo nivel
+  const flat = M.buildScriptMap(scenes);
+  assert.deepEqual([flat.acts.length, flat.sequences.length, flat.scenes.length], [0, 0, 3]);
+  // El cursor cae dentro de su escena, según lo escrito antes
+  const blocks = [
+    { id: "a", type: "scene-heading", text: "INT. A - DÍA" }, { id: "a1", type: "action", text: "x".repeat(40) }, { id: "a2", type: "action", text: "y".repeat(40) },
+    { id: "b", type: "scene-heading", text: "INT. B - DÍA" }, { id: "b1", type: "action", text: "z" },
+  ];
+  assert.equal(M.cursorPercent(map, blocks, "a"), 0);
+  const mid = M.cursorPercent(map, blocks, "a2");
+  assert.ok(mid > 5 && mid < 20);
+  assert.ok(M.cursorPercent(map, blocks, "b1") >= 20);
+  assert.equal(M.cursorPercent(map, blocks, "nada"), null);
+  // Objetivo de páginas: solo Tres actos; la guía acaba el I hacia el 22,5 % y el II hacia el 75 %
+  assert.deepEqual(M.actTargets("tres-actos", 30), [{ from: 1, to: 7 }, { from: 8, to: 23 }, { from: 24, to: 30 }]);
+  assert.equal(M.actTargets("save-the-cat", 30), null);
+  assert.equal(M.pagesText(1, 7), "págs. 1-7");
+  assert.equal(M.pagesText(3, 3), "pág. 3");
+  // En un guion de dos páginas no salen rangos al revés
+  M.actTargets("tres-actos", 2).forEach((range) => assert.ok(range.from <= range.to));
+  // Muchas páginas: las marcas no se amontonan
+  assert.ok(M.buildScriptMap([{ id: "z", eighths: 800 }]).ticks.length <= 17);
 });

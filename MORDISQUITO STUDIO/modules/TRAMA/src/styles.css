@@ -1296,7 +1296,7 @@ button {
 /* Modo concentración */
 .focus-controls { display: none; }
 .app-shell.focus-mode { grid-template-rows: 0 1fr 0; }
-.app-shell.focus-mode .topbar, .app-shell.focus-mode .bottombar { display: none; }
+/* (la cabecera y la cinta se ocultan más abajo sin salir de la cuadrícula) */
 .app-shell.focus-mode .workspace { grid-template-columns: minmax(0, 1fr); }
 .app-shell.focus-mode .sidebar, .app-shell.focus-mode .resize-handle, .app-shell.focus-mode .floating-tools { display: none; }
 .app-shell.focus-mode .editor-stage { padding: 50vh 0; }
@@ -1528,8 +1528,9 @@ button {
 .tags-orphans { opacity: 0.85; border-style: dashed; }
 
 /* ===== Pantalla nueva: cinta plegada, cinco vistas, panel con pestañas, Propiedades y barra de estado ===== */
-.app-shell { grid-template-rows: auto 76px minmax(0, 1fr) 34px; }
-.app-shell.embedded { grid-template-rows: auto 64px minmax(0, 1fr) 34px; }
+.app-shell { grid-template-rows: auto 76px auto minmax(0, 1fr) 34px; }
+.app-shell.embedded { grid-template-rows: auto 64px auto minmax(0, 1fr) 34px; }
+.map-slot { min-width: 0; }
 
 .ribbon { border-bottom: 1px solid var(--line); background: var(--paper-soft); }
 .ribbon-tabs { display: flex; align-items: stretch; flex-wrap: wrap; min-height: 28px; padding: 0 14px; }
@@ -1581,8 +1582,9 @@ button {
 .status-switch { padding: 3px 9px; border: 1px solid var(--line); background: none; color: var(--muted); font-size: 11px; }
 .status-switch.on { border-color: var(--ink); color: var(--ink); }
 
-.app-shell.focus-mode { grid-template-rows: 0 0 minmax(0, 1fr) 34px; }
-.app-shell.focus-mode .ribbon, .app-shell.focus-mode .topbar { display: none; }
+.app-shell.focus-mode { grid-template-rows: 0 0 0 minmax(0, 1fr) 34px; }
+/* Ocultos sin quitarlos de la cuadrícula (si no, el espacio de trabajo subiría a una fila de altura 0) */
+.app-shell.focus-mode .ribbon, .app-shell.focus-mode .topbar, .app-shell.focus-mode .map-slot { height: 0; overflow: hidden; visibility: hidden; border: 0; }
 .app-shell.focus-mode .bottombar { display: flex; }
 .app-shell.focus-mode .status-switches { display: none; }
 
@@ -1614,3 +1616,34 @@ button {
 .float-type { min-height: 28px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 12px; }
 .status-info b { color: var(--ink); }
 .status-keys { color: var(--muted); }
+
+/* Paso 3: mapa del guion en carriles y tarjetas en carriles */
+.script-map { display: grid; grid-template-columns: 92px minmax(0, 1fr) 34px; border-bottom: 1px solid var(--line); background: var(--paper-soft); font-size: 11px; }
+.script-map.closed { grid-template-columns: minmax(0, 1fr) 34px; }
+.map-closed-note { padding: 6px 14px; color: var(--muted); font-style: italic; font-size: 12px; }
+.map-labels, .map-lanes { display: grid; grid-auto-rows: 20px; padding: 4px 0 6px; }
+.map-labels { padding-left: 14px; color: var(--muted); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; align-items: center; }
+.map-labels .map-label.ruler { align-self: center; }
+.map-lanes { position: relative; }
+.map-lane { position: relative; }
+.map-ruler { border-bottom: 1px solid var(--line); color: var(--muted); }
+.map-ruler span { position: absolute; top: 2px; font-size: 10px; }
+.map-span { position: absolute; top: 2px; bottom: 2px; display: flex; align-items: center; min-width: 0; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 0; border-left: 2px solid; font-size: 10.5px; font-weight: 600; }
+.map-span.act { color: var(--ink); border-color: var(--ink); background: var(--control); }
+.map-span.sequence { color: var(--etiqueta-ocre); border-color: var(--etiqueta-ocre); background: var(--control); }
+.map-span.scene { top: 3px; bottom: 3px; color: var(--paper-soft); border-color: transparent; cursor: pointer; text-align: left; }
+.map-span.scene.selected { outline: 2px solid var(--ink); outline-offset: 1px; }
+.map-cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); pointer-events: none; }
+.map-toggle { align-self: start; margin-top: 3px; border: 0; background: none; color: var(--muted); }
+
+.cards-lanes { display: grid; gap: 10px; margin: 0 0 14px; }
+.cards-lane { display: grid; gap: 4px; }
+.cards-lane-label { color: var(--muted); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+.cards-lane-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.lane-card { display: grid; gap: 3px; min-width: 190px; padding: 10px 14px; border: 1px solid var(--line); border-top: 3px solid var(--ink); background: var(--paper-soft); }
+.lane-card.sequence { border-top-color: var(--etiqueta-ocre); }
+.lane-card h4 { margin: 0; font-size: 14px; }
+.lane-card small, .lane-goal { color: var(--muted); font-size: 11px; }
+.card-short { width: 100%; border: 0; border-bottom: 1px dashed var(--line); background: none; font-size: 14px; font-weight: 700; }
+.app-shell.focus-mode .workspace { min-height: 0; overflow: hidden; }
+.app-shell.focus-mode .bottombar { position: relative; z-index: 5; background: var(--paper-soft); }

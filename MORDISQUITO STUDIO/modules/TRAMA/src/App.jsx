@@ -69,7 +69,9 @@ import { nameKey } from "../../../core/shared-data/studioProject.js";
 import { detectCandidateNames, htmlToPlainText, renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
 import { adoptProjectScenes, bibleFromProject, characterIdsOf, effectiveNumbering, emptySheet, screenplayExtrasFromProject } from "./studioExport.js";
 import Ribbon from "./Ribbon.jsx";
-import { NUMBERED_TYPES, formatClock, keyHelp, sceneSeconds, timePosition, typeForDigit } from "./timing.js";
+import ScriptMap from "./ScriptMap.jsx";
+import { actTargets, buildScriptMap, cursorPercent, pagesText, realPages } from "./scriptMap.js";
+import { NUMBERED_TYPES, formatClock, keyHelp, shortcutModifier, sceneSeconds, timePosition, typeForDigit } from "./timing.js";
 import { SUB_VIEWS, VIEWS, defaultViewOf, groupOfView } from "./views.js";
 import CharacterSheets from "./CharacterSheets.jsx";
 import FindBar from "./FindBar.jsx";
@@ -346,6 +348,7 @@ function App() {
   const [showLeft, setShowLeft] = useState(true);
   const [showRight, setShowRight] = useState(true);
   const [showShortcuts, setShowShortcuts] = useState(true);
+  const [showMap, setShowMap] = useState(true);
   const [panelWidths, setPanelWidths] = useState(loadInitialLayout);
   const [resizePanel, setResizePanel] = useState(null);
   const blockRefs = useRef(new Map());
@@ -558,6 +561,7 @@ function App() {
           id: scene.id,
           label: info?.label ?? "",
           title: doc.blocks.find((block) => block.id === scene.id)?.text ?? scene.title,
+          shortTitle: doc.blocks.find((block) => block.id === scene.id)?.shortTitle ?? "",
           ownSummary: card.summary,
           firstAction: firstAction(doc.blocks, scene.id),
           status: card.status,
@@ -1422,10 +1426,11 @@ function App() {
       return;
     }
 
-    // Ctrl+0…6: el tipo de bloque por su número (el de la columna de Propiedades).
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && /^[0-6]$/.test(event.key)) {
+    // Ctrl+0…6 o Alt+0…6: el tipo de bloque por su número (el de la columna de Propiedades).
+    const digitKey = /^Digit([0-6])$/.exec(event.code)?.[1] ?? (/^[0-6]$/.test(event.key) ? event.key : null);
+    if (digitKey !== null && !event.shiftKey && (event.altKey ? !event.ctrlKey && !event.metaKey : event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      const type = typeForDigit(event.key);
+      const type = typeForDigit(digitKey);
       updateBlock(block.id, { type, text: normalizeTextForType(type, rawText) });
       return;
     }
@@ -2260,6 +2265,32 @@ function App() {
   }
 
   const openNoteCount = placedNotes.filter((note) => !note.resolved).length;
+  // Mapa del guion en carriles y lo mismo en las tarjetas.
+  const scriptMap = buildScriptMap(
+    scenes.map((scene) => ({
+      id: scene.id,
+      label: numbering.get(scene.id)?.label ?? "",
+      title: doc.blocks.find((block) => block.id === scene.id)?.shortTitle?.trim() || scene.title,
+      eighths: measures.get(scene.id)?.pageEighths ?? 0,
+      color: sceneThreads.get(scene.id)?.css ?? null,
+      sequence: numbering.get(scene.id)?.sequence,
+      sequenceTitle: numbering.get(scene.id)?.sequenceTitle ?? "",
+    })),
+    { actStarts: actMap, sequences: numberingMode === "sequences" },
+  );
+  const mapTargets = actTargets(structure.template, scriptMap.pages);
+  const cardLanes = {
+    acts: scriptMap.acts.map((act, index) => {
+      const real = realPages(act);
+      const target = mapTargets?.[index];
+      return { id: act.id, name: act.name, target: target ? pagesText(target.from, target.to) : "", real: pagesText(real.from, real.to), over: Boolean(target) && real.to > target.to };
+    }),
+    sequences: scriptMap.sequences.map((sequence) => {
+      const real = realPages(sequence);
+      return { id: sequence.id, name: sequence.name, scenes: sequence.scenes, real: pagesText(real.from, real.to) };
+    }),
+  };
+  const showMapHere = ["guion", "revisar", "tarjetas"].includes(groupOfView(view));
   // Dónde estás: página, tiempo (aproximado) y total.
   const timeInfo = timePosition(doc.blocks, measures, activeBlock?.id);
   const activePage = Math.max(1, paginatedBlocks.findIndex((page) => page.entries.some((entry) => entry.block.id === activeBlock?.id)) + 1);
@@ -2349,6 +2380,7 @@ function App() {
           { label: "Etiquetas", active: showTags, onClick: () => setShowTags((value) => !value), title: "Ver con su color lo etiquetado para el desglose" },
           { label: "Notas en la página", active: noteView !== "none", onClick: () => setNoteView((value) => (value === "none" ? "all" : "none")) },
           { label: "Guías de bloque", icon: showBlockGuides ? icon(Eye) : icon(EyeOff), active: showBlockGuides, onClick: () => setShowBlockGuides((value) => !value), title: "Mostrar u ocultar las etiquetas de bloque" },
+          { label: "Mapa del guion", active: showMap, onClick: () => setShowMap((value) => !value) },
           { label: "Panel de escenas", active: showLeft, onClick: () => setShowLeft((value) => !value) },
           { label: "Propiedades", active: showRight, onClick: () => setShowRight((value) => !value) },
         ] },
@@ -2551,6 +2583,22 @@ function App() {
         </div>
       </header>
 
+      <div className="map-slot">
+        {showMapHere && !focusMode && (
+          <ScriptMap
+            map={scriptMap}
+            cursor={cursorPercent(scriptMap, doc.blocks, activeBlock?.id)}
+            activeId={activeScene?.id}
+            open={showMap}
+            onToggle={() => setShowMap((value) => !value)}
+            onGo={(sceneId) => {
+              if (view !== "guion") goView("guion");
+              focusScene(sceneId);
+            }}
+          />
+        )}
+      </div>
+
       <section
         className={`workspace${resizePanel ? " resizing" : ""}${showLeft ? "" : " no-left"}${showRight ? "" : " no-right"}`}
         style={{
@@ -2694,7 +2742,7 @@ function App() {
               <button className="tool-tab icon-tab" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" onMouseDown={(event) => event.preventDefault()} onClick={() => undoDocumentChange()}>
                 <Undo2 size={15} />
               </button>
-              <select className="float-type" value={activeBlock?.type ?? "action"} onChange={(event) => setBlockType(event.target.value)} aria-label="Tipo de bloque" title="Tipo de bloque (Ctrl+0…6)">
+              <select className="float-type" value={activeBlock?.type ?? "action"} onChange={(event) => setBlockType(event.target.value)} aria-label="Tipo de bloque" title={`Tipo de bloque (${shortcutModifier()}+0…6)`}>
                 {NUMBERED_TYPES.map((type, index) => <option key={type} value={type}>{index} · {labels[type]}</option>)}
               </select>
               <button className={find.open ? "tool-tab active icon-tab" : "tool-tab icon-tab"} title="Buscar y reemplazar (Ctrl+F)" aria-label="Buscar y reemplazar" onClick={() => (find.open ? closeFind() : openFind())}>
@@ -2847,6 +2895,8 @@ function App() {
               onTitleChange={updateCardTitle}
               onMove={moveCard}
               onNew={newCard}
+              lanes={cardLanes}
+              onShortTitle={(id, text) => updateBlock(id, { shortTitle: text })}
               onOpen={openCard}
               onThreads={(next) => patchDocument((current) => ({ ...current, threads: next, cards: Object.fromEntries(Object.entries(current.cards ?? {}).map(([id, card]) => [id, next.some((thread) => thread.id === card.threadId) ? card : { ...card, threadId: null }])) }))}
               onPrint={printCards}
@@ -3184,7 +3234,7 @@ function App() {
               >
                 <span className="block-key">{index}</span>
                 {labels[type]}
-                <span className="block-shortcut">Ctrl+{index}</span>
+                <span className="block-shortcut">{shortcutModifier()}+{index}</span>
               </button>
             ))}
           </div>
@@ -3214,10 +3264,11 @@ function App() {
           <span>Pág. <b>{activePage}</b> de {pageCount}</span>
           <span title="Tiempo aproximado: una página, un minuto"><b>{formatClock(timeInfo.at)}</b> de {formatClock(timeInfo.total)}</span>
           {activeScene && <span>Escena <b>{numbering.get(activeScene.id)?.label ?? activeScene.number}</b>{activeBlock ? ` · ${labels[activeBlock.type]}` : ""}</span>}
-          {activeBlock && <span className="status-keys">{keyHelp(activeBlock.type, labels)}</span>}
+          {activeBlock && <span className="status-keys">{keyHelp(activeBlock.type, labels, shortcutModifier())}</span>}
         </div>
         <div className="status-switches" role="group" aria-label="Qué se ve">
           {[
+            ["Mapa", showMap, () => setShowMap((value) => !value)],
             ["Notas", noteView !== "none", () => setNoteView((value) => (value === "none" ? "all" : "none"))],
             ["Etiquetas", showTags, () => setShowTags((value) => !value)],
             ["Guías", showBlockGuides, () => setShowBlockGuides((value) => !value)],

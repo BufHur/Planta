@@ -39,10 +39,15 @@ export function timePosition(blocks, measures, activeId) {
 }
 
 // Ayuda de teclas según el bloque donde estás: qué hacen Intro (bloque lógico siguiente) y Tab.
-export function keyHelp(type, labels) {
+export function keyHelp(type, labels, modifier = "Ctrl") {
   const name = (value) => labels[value] ?? value;
-  return `Intro: ${name(nextLogicalType(type))} · Tab: ${name(tabType(type))} · Ctrl+0…6: tipo de bloque`;
+  return `Intro: ${name(nextLogicalType(type))} · Tab: ${name(tabType(type))} · ${modifier}+0…6: tipo de bloque`;
 }
+
+// En la app de escritorio llega Ctrl+número; en el navegador Chrome se queda Ctrl+1…8, así que se enseña Alt+número (que
+// vale en los dos sitios).
+export const isDesktopApp = () => typeof navigator !== "undefined" && /Electron/i.test(navigator.userAgent);
+export const shortcutModifier = () => (isDesktopApp() ? "Ctrl" : "Alt");
 
 // Los tipos de bloque con su número (Ctrl+0…6), en el orden de la columna de Propiedades.
 export const NUMBERED_TYPES = ["scene-heading", "action", "character", "dialogue", "parenthetical", "transition", "shot"];

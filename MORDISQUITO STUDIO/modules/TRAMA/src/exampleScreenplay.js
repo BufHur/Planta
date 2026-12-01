@@ -7,7 +7,7 @@ import { createBlock } from "./screenplayRules.js";
 export const EXAMPLE_TITLE = "LA CENA";
 
 export function createExampleScreenplay() {
-  const heading = (text, sequenceTitle, storyDay) => ({ ...createBlock("scene-heading", text), sequence: "", letter: "", storyDay, ...(sequenceTitle ? { sequenceTitle } : {}) });
+  const heading = (text, sequenceTitle, storyDay, shortTitle) => ({ ...createBlock("scene-heading", text), sequence: "", letter: "", storyDay, ...(sequenceTitle ? { sequenceTitle } : {}), ...(shortTitle ? { shortTitle } : {}) });
   const action = (text) => createBlock("action", text);
   const character = (text) => createBlock("character", text);
   const dialogue = (text) => createBlock("dialogue", text);
@@ -15,7 +15,7 @@ export function createExampleScreenplay() {
   const transition = (text) => createBlock("transition", text);
 
   const blocks = [
-    heading("INT. SALÓN - NOCHE", "La cena", "1"),
+    heading("INT. SALÓN - NOCHE", "La cena", "1", "Lucía espera"),
     action("Un salón pequeño. Una mesa para dos y una vela casi gastada. La ventana, entreabierta, deja entrar el ruido de la calle."),
     action("LUCÍA (30) cena despacio. TONI (32) no ha tocado su plato."),
     character("LUCÍA"),
@@ -32,7 +32,7 @@ export function createExampleScreenplay() {
     dialogue("Nunca lo es."),
     transition("CORTE A:"),
 
-    heading("INT./EXT. COCHE DE TONI - NOCHE", "", "1"),
+    heading("INT./EXT. COCHE DE TONI - NOCHE", "", "1", "La llamada"),
     action("Toni conduce bajo la lluvia. En el retrovisor, la ventana del salón sigue encendida."),
     action("Suena el móvil. En la pantalla: MAMÁ. Toni duda y contesta."),
     character("MADRE (V.O.)"),
@@ -42,7 +42,7 @@ export function createExampleScreenplay() {
     action("Cuelga. Los limpiaparabrisas van y vienen."),
     transition("CORTE A:"),
 
-    heading("INT. SALÓN - AMANECER", "", "2"),
+    heading("INT. SALÓN - AMANECER", "", "2", "Alguien llama"),
     action("La vela, apagada. Dos platos sin recoger. Lucía duerme en el sofá, vestida. Alguien llama a la puerta."),
     character("LUCÍA"),
     parenthetical("(a sí misma)"),
