@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAMA · maqueta de la nueva pantalla</title>
+<!-- Maqueta del chat central (01-12-2026). Usa el diseño común real; no guarda nada. Ver docs/TRAMA-INTERFAZ.md -->
+<link rel="stylesheet" href="../../../design-system/fonts.css">
+<link rel="stylesheet" href="../../../design-system/tokens.css">
+<link rel="stylesheet" href="../../../design-system/components.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--papel); color: var(--tinta); font-family: var(--fuente-interfaz); font-size: var(--texto-m); }
+  button { font: inherit; }
+  .app { display: grid; grid-template-rows: auto auto auto auto 1fr 30px; height: 100vh; min-width: 1100px; }
+
+  /* Aviso de maqueta */
+  .maqueta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 16px; background: var(--aviso); border-bottom: 1px solid var(--aviso-borde); font-size: var(--texto-s); }
+  .maqueta b { color: var(--mordisco); letter-spacing: .08em; }
+  .maqueta label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+
+  /* Cinta (barra común de la suite + pestañas de TRAMA), plegada por defecto */
+  .cinta { border-bottom: 1px solid var(--linea); background: var(--papel-claro); }
+  .cinta-pestanas { display: flex; align-items: stretch; height: 28px; padding: 0 14px; }
+  .cinta-pestanas button { position: relative; padding: 0 11px; border: 0; background: none; color: var(--piedra); font-size: var(--texto-s); font-weight: 600; cursor: pointer; }
+  .cinta-pestanas button:hover { color: var(--tinta); }
+  .cinta-pestanas button.comun { color: var(--tinta); }
+  .cinta-pestanas button.abierta { color: var(--mordisco); }
+  .cinta-pestanas button.abierta::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; border-bottom: 2px solid var(--mordisco); }
+  .cinta-pestanas .sep { width: 1px; margin: 7px 6px; background: var(--linea); }
+  .cinta-pestanas .pista { margin-left: auto; align-self: center; color: var(--piedra); font: italic 12px var(--fuente-titulos); }
+  .cinta-grupos { display: none; gap: 0; padding: 8px 14px 6px; border-top: 1px solid var(--linea-fina); }
+  .cinta.abierta .cinta-grupos { display: flex; }
+  .grupo { display: grid; grid-template-rows: auto 14px; padding: 0 14px; border-right: 1px solid var(--linea-fina); }
+  .grupo:last-child { border-right: 0; }
+  .grupo-botones { display: flex; gap: 4px; align-items: flex-start; }
+  .grupo-botones button { display: grid; justify-items: center; gap: 3px; min-width: 54px; padding: 5px 6px; border: 1px solid transparent; background: none; color: var(--tinta); font-size: 11px; cursor: pointer; }
+  .grupo-botones button:hover { border-color: var(--linea); background: var(--control); }
+  .grupo-botones i { font-style: normal; font-size: 16px; line-height: 18px; color: var(--mordisco); }
+  .grupo-nombre { text-align: center; color: var(--piedra); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+
+  /* Cabecera de tres zonas */
+  .ms-cabecera { background: var(--papel); }
+  .vistas { display: inline-flex; border: 1px solid var(--linea); }
+  .vistas button { height: 32px; padding: 0 15px; border: 0; border-right: 1px solid var(--linea); background: none; color: var(--piedra); font-size: var(--texto-s); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+  .vistas button:last-child { border-right: 0; }
+  .vistas button:hover { color: var(--tinta); background: var(--control); }
+  .vistas button.activa { color: var(--papel-claro); background: var(--tinta); }
+  .ms-contexto .ms-estado-guardado { justify-content: center; }
+  .punto { width: 6px; height: 6px; border-radius: 50%; background: var(--etiqueta-verde); }
+
+  /* Mapa del guion en carriles */
+  .mapa { display: grid; grid-template-columns: 92px 1fr 34px; border-bottom: 1px solid var(--linea); background: var(--papel-claro); font-size: 11px; }
+  .mapa.oculto .mapa-carriles, .mapa.oculto .mapa-rotulos { display: none; }
+  .mapa-rotulos { display: grid; grid-template-rows: 16px 18px 18px 22px; padding: 4px 0 6px 14px; color: var(--piedra); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; align-items: center; }
+  .mapa-carriles { position: relative; display: grid; grid-template-rows: 16px 18px 18px 22px; gap: 0; padding: 4px 0 6px; }
+  .regla { position: relative; border-bottom: 1px solid var(--linea); color: var(--piedra); }
+  .regla span { position: absolute; top: 0; transform: translateX(-50%); font-size: 10px; }
+  .carril { position: relative; }
+  .tramo { position: absolute; top: 2px; bottom: 2px; display: flex; align-items: center; padding: 0 6px; overflow: hidden; white-space: nowrap; border-left: 2px solid; font-size: 10.5px; font-weight: 600; cursor: pointer; }
+  .tramo.acto { color: var(--tinta); border-color: var(--tinta); background: rgba(17,17,17,.06); }
+  .tramo.secuencia { color: var(--etiqueta-ocre); border-color: var(--etiqueta-ocre); background: rgba(197,141,66,.12); }
+  .tramo.escena { top: 3px; bottom: 3px; color: var(--papel-claro); border-color: transparent; }
+  .tramo.escena.sel { outline: 2px solid var(--tinta); outline-offset: 1px; }
+  .cursor-mapa { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--mordisco); pointer-events: none; }
+  .cursor-mapa::before { content: ""; position: absolute; top: 0; left: -4px; border: 5px solid transparent; border-top-color: var(--mordisco); }
+  .mapa-boton { align-self: start; margin-top: 3px; border: 0; background: none; color: var(--piedra); cursor: pointer; font-size: 12px; }
+  .mapa.oculto { grid-template-columns: 1fr 34px; }
+  .mapa.oculto::before { content: "Mapa del guion oculto · clic en ▾ para verlo"; padding: 6px 14px; color: var(--piedra); font: italic 12px var(--fuente-titulos); }
+
+  /* Cuerpo: panel izquierdo · lienzo · propiedades */
+  .cuerpo { display: grid; grid-template-columns: 290px 1fr 270px; min-height: 0; }
+  .cuerpo.sin-izq { grid-template-columns: 0 1fr 270px; }
+  .cuerpo.sin-der { grid-template-columns: 290px 1fr 0; }
+  .cuerpo.sin-izq.sin-der { grid-template-columns: 0 1fr 0; }
+  .lateral { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; overflow: hidden; border-right: 1px solid var(--linea); }
+  .derecho { border-right: 0; border-left: 1px solid var(--linea); }
+  .lateral .ms-panel { padding-top: 10px; }
+  .pie-panel { display: flex; justify-content: space-between; padding: 9px 16px; border-top: 1px solid var(--linea); color: var(--piedra); font-size: var(--texto-s); }
+  .pie-panel b { color: var(--tinta); }
+
+  /* Lista de escenas */
+  .escena-fila { display: grid; grid-template-columns: 4px 26px 1fr auto; gap: 0 8px; padding: 9px 6px 9px 0; border-bottom: 1px solid var(--linea-fina); cursor: pointer; }
+  .escena-fila:hover { background: var(--control); }
+  .escena-fila.sel { background: var(--mordisco-suave); }
+  .escena-fila .color { grid-row: span 3; }
+  .escena-fila .num { grid-row: span 3; color: var(--mordisco); font: italic 600 15px var(--fuente-titulos); text-align: right; }
+  .escena-fila .titulo { font-weight: 600; }
+  .escena-fila .dur { color: var(--piedra); font-size: var(--texto-s); font-variant-numeric: tabular-nums; }
+  .escena-fila .enc { grid-column: 3 / 5; color: var(--piedra); font-size: 11px; letter-spacing: .04em; }
+  .escena-fila .linea { grid-column: 3 / 5; color: var(--piedra); font: italic 13px/1.3 var(--fuente-titulos); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .notas-cuenta { margin-left: 6px; padding: 0 5px; color: var(--mordisco); border: 1px solid var(--mordisco); font-size: 10px; font-weight: 600; }
+  .grupo-lista { margin: 12px 0 4px; }
+
+  /* Lienzo */
+  .lienzo { position: relative; min-height: 0; overflow: auto; background: var(--papel-hondo); }
+  .flotante { position: sticky; top: 12px; z-index: 3; display: flex; width: max-content; margin: 12px auto 0; align-items: center; gap: 2px; padding: 3px; background: var(--papel-claro); border: 1px solid var(--linea); box-shadow: 0 3px 12px rgba(17,17,17,.08); }
+  .flotante button { height: 28px; min-width: 28px; padding: 0 7px; border: 0; background: none; color: var(--piedra); cursor: pointer; font-size: 12px; }
+  .flotante button:hover { color: var(--mordisco); background: var(--control); }
+  .flotante select { height: 28px; border: 0; background: var(--control); font: 600 12px var(--fuente-interfaz); padding: 0 6px; }
+  .flotante .sep { width: 1px; height: 18px; background: var(--linea); margin: 0 3px; }
+  .hoja-envoltura { position: relative; width: 820px; margin: 18px auto 40px; }
+  .hoja { position: relative; width: 640px; min-height: 905px; margin: 0 auto 0 40px; padding: 72px 72px 72px 108px; background: #fff; box-shadow: 0 1px 3px rgba(17,17,17,.12), 0 8px 26px rgba(17,17,17,.06); font: 12px/1.0 "Courier Prime", "Courier New", monospace; }
+  .hoja p { margin: 0 0 12px; white-space: pre-wrap; }
+  .num-pag { position: absolute; top: 36px; right: 72px; }
+  .b-enc { text-transform: uppercase; font-weight: 700; margin-top: 24px !important; }
+  .b-enc .cod { position: absolute; left: 62px; font-weight: 400; color: var(--piedra); }
+  .b-per { margin: 0 0 0 !important; padding-left: 158px; text-transform: uppercase; }
+  .b-par { margin: 0 !important; padding-left: 118px; }
+  .b-dia { padding: 0 110px 0 72px; }
+  .b-tra { text-align: right; text-transform: uppercase; }
+  .actual { background: rgba(139,46,35,.06); box-shadow: -10px 0 0 rgba(139,46,35,.06), 10px 0 0 rgba(139,46,35,.06); }
+  .actual::after { content: "▍"; color: var(--mordisco); animation: parpadeo 1s steps(1) infinite; }
+  @keyframes parpadeo { 50% { opacity: 0; } }
+
+  /* Esquema dentro de la página (no se imprime) */
+  .esq { margin: 0 0 12px -36px !important; padding: 5px 8px; font: 12px/1.35 var(--fuente-interfaz); border-left: 3px solid; }
+  .esq b { letter-spacing: .1em; text-transform: uppercase; font-size: 10.5px; }
+  .esq span { display: block; margin-top: 2px; color: var(--piedra); font: italic 13px/1.3 var(--fuente-titulos); }
+  .esq.acto { color: var(--tinta); border-color: var(--tinta); background: rgba(17,17,17,.04); }
+  .esq.sec { color: var(--etiqueta-ocre); border-color: var(--etiqueta-ocre); background: rgba(197,141,66,.08); }
+  .esq.res { color: var(--piedra); border-color: var(--piedra-suave); background: none; }
+  .esq.nota-linea { color: var(--etiqueta-azul); border-color: var(--etiqueta-azul); border-left-style: dashed; background: rgba(74,111,143,.06); }
+  .sin-esquema .esq { display: none; }
+  .lineas-margen { position: absolute; top: 0; bottom: 0; left: 0; width: 40px; pointer-events: none; }
+  .lineas-margen div { position: absolute; width: 3px; }
+  .sin-esquema .lineas-margen { display: none; }
+
+  /* Etiquetas de desglose y notas en el margen */
+  .tag { padding: 0 1px; border-bottom: 2px solid; }
+  .tag.props { border-color: var(--etiqueta-violeta); background: rgba(122,90,138,.12); }
+  .tag.wardrobe { border-color: var(--etiqueta-gris); background: rgba(111,111,111,.12); }
+  .tag.sound { border-color: var(--etiqueta-turquesa); background: rgba(79,143,138,.12); }
+  .sin-etiquetas .tag { border: 0; background: none; }
+  .sub-nota { background: rgba(197,141,66,.25); }
+  .margen-notas { position: absolute; top: 0; right: 0; width: 140px; }
+  .exp-notas { left: -26px; top: 300px; }
+  .nota-m { position: absolute; right: 0; width: 140px; padding: 7px 8px; background: var(--papel-claro); border: 1px solid var(--linea); border-left: 3px solid var(--etiqueta-ocre); font-size: 11.5px; line-height: 1.35; }
+  .nota-m .quien { display: flex; justify-content: space-between; margin-bottom: 3px; color: var(--piedra); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+  .nota-m.profe { border-left-color: var(--mordisco); }
+  .nota-m.profe .quien b { color: var(--mordisco); }
+  .sin-notas .margen-notas { display: none; }
+  .sin-notas .sub-nota { background: none; }
+
+  /* Propiedades */
+  .prop-grupo { display: grid; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--linea); }
+  .prop-grupo:last-child { border-bottom: 0; }
+  .ms-campo input, .ms-campo select { height: 30px; font-size: var(--texto-m); }
+  .fila2 { display: grid; grid-template-columns: 80px 1fr; gap: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { padding: 3px 7px; border: 1px solid var(--linea); font-size: 11.5px; }
+  .chip .c { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; }
+  .bloques { display: grid; gap: 1px; }
+  .bloques button { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; height: 27px; padding: 0 8px; border: 0; background: none; text-align: left; color: var(--tinta); font-size: var(--texto-m); cursor: pointer; }
+  .bloques button:hover { background: var(--control); }
+  .bloques button.activo { color: var(--papel-claro); background: var(--mordisco); }
+  .bloques button .tecla { color: var(--piedra); font: 600 11px var(--fuente-interfaz); }
+  .bloques button.activo .tecla { color: var(--papel-claro); }
+  .bloques button .atajo { color: var(--piedra); font-size: 10.5px; }
+  .bloques button.activo .atajo { color: var(--mordisco-suave); }
+  .bloques .no-imprime { color: var(--etiqueta-azul); }
+  .bloques .sep-b { height: 1px; margin: 4px 0; background: var(--linea-fina); }
+  .sin-atajos .bloques .tecla, .sin-atajos .bloques .atajo { visibility: hidden; }
+  .check { display: flex; align-items: center; gap: 7px; color: var(--piedra); font-size: var(--texto-s); cursor: pointer; }
+
+  /* Barra de estado */
+  .estado { display: flex; align-items: center; gap: 16px; padding: 0 14px; border-top: 1px solid var(--linea); background: var(--papel-claro); color: var(--piedra); font-size: var(--texto-s); white-space: nowrap; }
+  .estado b { color: var(--tinta); font-weight: 600; }
+  .estado .teclas { color: var(--piedra); font: italic 13px var(--fuente-titulos); }
+  .estado .derecha { margin-left: auto; display: flex; gap: 4px; }
+  .estado .derecha button { height: 22px; padding: 0 8px; border: 1px solid var(--linea); background: none; color: var(--piedra); font-size: 11px; font-weight: 600; cursor: pointer; }
+  .estado .derecha button.on { color: var(--mordisco); border-color: var(--mordisco); background: var(--mordisco-suave); }
+
+  /* Otras vistas */
+  .vista { display: none; }
+  .vista.activa { display: block; }
+  .tablero { padding: 22px 26px; }
+  .carril-tarjetas { display: grid; grid-template-columns: 110px 1fr; gap: 10px; margin-bottom: 12px; align-items: stretch; }
+  .carril-tarjetas > .ms-rotulo { padding-top: 10px; }
+  .fila-tarjetas { display: flex; gap: 12px; }
+  .tarjeta { width: 220px; min-height: 120px; padding: 10px 12px; background: var(--papel-claro); border: 1px solid var(--linea); border-top: 4px solid; box-shadow: 0 2px 6px rgba(17,17,17,.05); }
+  .tarjeta .t-num { color: var(--mordisco); font: italic 600 15px var(--fuente-titulos); }
+  .tarjeta h4 { margin: 2px 0 2px; font: 600 18px/1.1 var(--fuente-titulos); }
+  .tarjeta .t-enc { color: var(--piedra); font-size: 10.5px; letter-spacing: .05em; }
+  .tarjeta p { margin: 8px 0 0; font: 14px/1.3 var(--fuente-titulos); }
+  .tarjeta .t-pie { display: flex; justify-content: space-between; margin-top: 10px; color: var(--piedra); font-size: 11px; }
+  .tarjeta.ancha { min-height: 0; }
+  .objetivo { margin-top: 6px; color: var(--piedra); font-size: 11px; }
+  .documento { max-width: 760px; margin: 26px auto; padding: 34px 44px; background: var(--papel-claro); border: 1px solid var(--linea); }
+  .documento h2 { margin: 0 0 4px; font: 600 var(--titulo-m) var(--fuente-titulos); }
+  .documento .ms-ayuda { margin-bottom: 18px; }
+  .arco { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+  .arco .ancho { grid-column: span 2; }
+  .arco .ms-campo div { min-height: 34px; padding: 7px 10px; background: var(--control); border-bottom: 1px solid var(--piedra-suave); font: 15px/1.35 var(--fuente-titulos); }
+  .arbol { list-style: none; margin: 8px 0 0; padding: 0; }
+  .arbol li { padding: 7px 8px; cursor: pointer; border-bottom: 1px solid var(--linea-fina); }
+  .arbol li.sel { background: var(--mordisco-suave); color: var(--mordisco); font-weight: 600; }
+  .arbol li.sub { padding-left: 24px; color: var(--piedra); }
+  .nota-lista { display: grid; gap: 8px; margin-top: 12px; }
+  .nota-lista .nota-m { position: static; width: auto; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+  .filtros button { padding: 3px 8px; border: 1px solid var(--linea); background: none; font-size: 11px; color: var(--piedra); cursor: pointer; }
+  .filtros button.on { color: var(--papel-claro); background: var(--tinta); border-color: var(--tinta); }
+  .cat { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--linea-fina); }
+  .cat .c { width: 12px; height: 12px; }
+
+  /* Explicaciones numeradas */
+  .exp { display: none; position: absolute; z-index: 20; width: 20px; height: 20px; border-radius: 50%; background: var(--mordisco); color: var(--papel-claro); font: 600 11px/20px var(--fuente-interfaz); text-align: center; box-shadow: 0 0 0 3px var(--papel-claro); cursor: help; }
+  .con-explicaciones .exp { display: block; }
+  .rel { position: relative; }
+  .leyenda { display: none; position: fixed; right: 16px; bottom: 40px; z-index: 30; width: 380px; max-height: 70vh; overflow: auto; padding: 14px 16px; background: var(--papel-claro); border: 1px solid var(--linea); box-shadow: 0 10px 30px rgba(17,17,17,.15); }
+  .con-explicaciones.con-leyenda .leyenda { display: block; }
+  .leyenda .cerrar { float: right; border: 0; background: none; color: var(--piedra); font-size: 18px; cursor: pointer; }
+  .maqueta .ms-boton { height: 24px; }
+  .leyenda h3 { margin: 0 0 8px; font: 600 18px var(--fuente-titulos); }
+  .leyenda ol { margin: 0; padding-left: 20px; font-size: 12.5px; line-height: 1.45; }
+  .leyenda li { margin-bottom: 5px; }
+  .leyenda li::marker { color: var(--mordisco); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="app con-explicaciones" id="app">
+
+  <div class="maqueta">
+    <span><b>MAQUETA</b> · Así se vería TRAMA con la nueva pantalla. Los colores, letras y tamaños son los reales; los botones solo enseñan, no guardan nada.</span>
+    <span style="display:flex;gap:12px;align-items:center"><label><input type="checkbox" id="verExp" checked> Números</label><button class="ms-boton" id="btnLeyenda">Qué es cada cosa</button></span>
+  </div>
+
+  <!-- 1. Cinta plegada -->
+  <div class="cinta rel" id="cinta">
+    <span class="exp" style="right:10px;top:4px" title="Cinta">1</span>
+    <div class="cinta-pestanas" id="cintaPestanas">
+      <button class="comun" data-tab="archivo">Archivo</button>
+      <button data-tab="inicio">Inicio</button>
+      <button class="comun" data-tab="edicion">Edición</button>
+      <button class="comun" data-tab="ver">Ver</button>
+      <span class="sep"></span>
+      <button data-tab="insertar">Insertar</button>
+      <button data-tab="formato">Formato</button>
+      <button data-tab="documento">Documento</button>
+      <button data-tab="herramientas">Herramientas</button>
+      <button data-tab="produccion">Producción</button>
+      <span class="sep"></span>
+      <button class="comun" data-tab="ayuda">Ayuda</button>
+      <span class="pista" style="margin-right:26px">Plegada: clic en una pestaña para abrirla, otro clic la cierra</span>
+    </div>
+    <div class="cinta-grupos" id="cintaGrupos"></div>
+  </div>
+
+  <!-- 2. Cabecera de tres zonas -->
+  <header class="ms-cabecera rel">
+    <span class="exp" style="left:250px;top:10px" title="Cabecera">2</span>
+    <div class="ms-marca">
+      <div class="ms-marca-nombre">TRAMA <img class="ms-marca-mordisco" src="../../../design-system/icons/mordisquito-slashes-red.png" alt=""></div>
+      <div class="ms-marca-sub"><span>Editor de guion</span><small>por El Mordisquito Films</small></div>
+    </div>
+    <div class="ms-contexto">
+      <nav class="vistas" id="vistas">
+        <button data-v="historia">Historia</button>
+        <button data-v="tarjetas">Tarjetas</button>
+        <button data-v="guion" class="activa">Guion</button>
+        <button data-v="revisar">Revisar</button>
+        <button data-v="desglose">Desglose</button>
+      </nav>
+      <div class="ms-estado-guardado"><span class="punto"></span><b style="color:var(--tinta)">La cena</b> · Borrador 2 · guardado hace un momento</div>
+    </div>
+    <div class="ms-acciones">
+      <button class="ms-boton-icono" title="Concentración: solo la página" id="btnConc">◱</button>
+      <button class="ms-boton">Guardar</button>
+      <button class="ms-boton-principal">Exportar PDF</button>
+    </div>
+  </header>
+
+  <!-- 3. Mapa del guion en carriles -->
+  <section class="mapa rel" id="mapa">
+    <span class="exp" style="right:40px;top:4px" title="Mapa">3</span>
+    <div class="mapa-rotulos"><span>Páginas</span><span>Actos</span><span>Secuencias</span><span>Escenas</span></div>
+    <div class="mapa-carriles" id="carriles">
+      <div class="regla"><span style="left:0%">1</span><span style="left:25%">1¼</span><span style="left:50%">1½</span><span style="left:75%">1¾</span><span style="left:100%;transform:translateX(-100%)">2</span></div>
+      <div class="carril">
+        <div class="tramo acto" style="left:0;width:49%">Planteamiento</div>
+        <div class="tramo acto" style="left:49.3%;width:31%">Nudo</div>
+        <div class="tramo acto" style="left:80.6%;width:19.4%">Desenlace</div>
+      </div>
+      <div class="carril">
+        <div class="tramo secuencia" style="left:0;width:80.3%">La cena</div>
+        <div class="tramo secuencia" style="left:80.6%;width:19.4%">La mañana</div>
+      </div>
+      <div class="carril">
+        <div class="tramo escena sel" data-e="1" style="left:0;width:49%;background:var(--etiqueta-rojo)">1 · Lucía espera</div>
+        <div class="tramo escena" data-e="2" style="left:49.3%;width:31%;background:var(--etiqueta-azul)">2 · La llamada</div>
+        <div class="tramo escena" data-e="3" style="left:80.6%;width:19.4%;background:var(--etiqueta-rojo)">3 · Alguien llama</div>
+      </div>
+      <div class="cursor-mapa" style="left:31%"></div>
+    </div>
+    <button class="mapa-boton" id="mapaBoton" title="Ocultar el mapa">▴</button>
+  </section>
+
+  <!-- Cuerpo -->
+  <main class="cuerpo" id="cuerpo">
+
+    <!-- 4. Panel izquierdo -->
+    <aside class="lateral rel" id="izq">
+      <span class="exp" style="right:8px;top:40px" title="Panel izquierdo">4</span>
+      <div class="ms-pestanas" id="pestIzq">
+        <button class="activa">Escenas</button><button>Personajes</button><button>Lugares</button><button>Notas</button>
+      </div>
+      <div class="ms-panel" id="panelIzq">
+        <div class="ms-rotulo grupo-lista">Planteamiento · La cena</div>
+        <div class="escena-fila sel" data-e="1">
+          <span class="color" style="background:var(--etiqueta-rojo)"></span><span class="num">1</span>
+          <span class="titulo">Lucía espera <span class="notas-cuenta" title="2 notas">2</span></span><span class="dur">0:33</span>
+          <span class="enc">INT. SALÓN – NOCHE · DÍA 1</span>
+          <span class="linea">Un salón pequeño. Una mesa para dos y una vela casi gastada.</span>
+        </div>
+        <div class="ms-rotulo grupo-lista">Nudo · La cena</div>
+        <div class="escena-fila" data-e="2">
+          <span class="color" style="background:var(--etiqueta-azul)"></span><span class="num">2</span>
+          <span class="titulo">La llamada</span><span class="dur">0:21</span>
+          <span class="enc">INT./EXT. COCHE DE TONI – NOCHE · DÍA 1</span>
+          <span class="linea">Toni conduce bajo la lluvia. En el retrovisor, la ventana del salón…</span>
+        </div>
+        <div class="ms-rotulo grupo-lista">Desenlace · La mañana</div>
+        <div class="escena-fila" data-e="3">
+          <span class="color" style="background:var(--etiqueta-rojo)"></span><span class="num">3</span>
+          <span class="titulo">Alguien llama</span><span class="dur">0:13</span>
+          <span class="enc">INT. SALÓN – AMANECER · DÍA 2</span>
+          <span class="linea">La vela, apagada. Dos platos sin recoger.</span>
+        </div>
+        <p class="ms-ayuda" style="margin-top:14px">Arrastra una escena para moverla. El color es su trama: <span style="color:var(--etiqueta-rojo)">■ Lucía y Toni</span> · <span style="color:var(--etiqueta-azul)">■ La madre</span>.</p>
+      </div>
+      <div class="pie-panel"><span>3 escenas · 2 páginas</span><span>Duración <b>1:07</b></span></div>
+    </aside>
+
+    <!-- 5. Lienzo -->
+    <section class="lienzo rel" id="lienzo">
+
+      <!-- Vista GUION -->
+      <div class="vista activa" data-vista="guion">
+        <div class="flotante rel">
+          <span class="exp" style="left:-26px;top:5px" title="Barra flotante">5</span>
+          <button title="Deshacer">↶</button><button title="Rehacer">↷</button><span class="sep"></span>
+          <select title="Tipo de bloque" id="selBloque"><option>Encabezado</option><option selected>Acción</option><option>Personaje</option><option>Diálogo</option><option>Acotación</option><option>Transición</option></select>
+          <span class="sep"></span>
+          <button title="Buscar (Ctrl+F)">Buscar</button><button title="Nota en el margen">+ Nota</button><button title="Etiquetar para el desglose">Etiquetar</button>
+          <span class="sep"></span>
+          <button title="Ver esquema" id="btnEsq">Esquema ✓</button>
+        </div>
+        <div class="hoja-envoltura" id="envoltura">
+          <div class="hoja" id="hoja">
+            <span class="exp" style="left:-30px;top:120px" title="Esquema en la página">6</span>
+            <div class="lineas-margen">
+              <div style="left:8px;top:64px;bottom:40px;background:var(--tinta);opacity:.6"></div>
+              <div style="left:15px;top:118px;bottom:40px;background:var(--etiqueta-ocre)"></div>
+            </div>
+            <span class="num-pag">1.</span>
+            <p class="esq acto"><b>Acto · Planteamiento</b><span>Lucía espera a Toni para decirle algo importante.</span></p>
+            <p class="esq sec"><b>Secuencia · La cena</b><span>Una cena que nadie quiere terminar.</span></p>
+            <p class="esq res"><b>Resumen de la escena</b><span>Lucía le pregunta si va a decírselo a su madre. Toni esquiva.</span></p>
+            <p class="b-enc"><span class="cod">1</span>INT. SALÓN - NOCHE</p>
+            <p>Un salón pequeño. Una mesa para dos y una <span class="tag props">vela</span> casi gastada. La ventana, entreabierta, deja entrar el <span class="tag sound">ruido de la calle</span>.</p>
+            <p>LUCÍA (30) cena despacio. TONI (32) no ha tocado su plato.</p>
+            <p class="b-per">LUCÍA</p>
+            <p class="b-par">(sin mirarlo)</p>
+            <p class="b-dia"><span class="sub-nota">¿Vas a decírselo?</span></p>
+            <p class="esq nota-linea"><b>Nota entre líneas</b><span>Probar sin la acotación en la lectura del jueves.</span></p>
+            <p>Toni aparta la mirada. Juega con el tenedor.</p>
+            <p class="b-per">LUCÍA</p>
+            <p class="b-dia">Mañana viene. Tienes hasta entonces.</p>
+            <p class="b-per">TONI</p>
+            <p class="b-dia"><span class="sub-nota">No es tan fácil.</span></p>
+            <p class="actual">Lucía deja los cubiertos. Se levanta y camina hacia la ventana con la <span class="tag wardrobe">bata azul</span> puesta.</p>
+            <p class="b-per">LUCÍA</p>
+            <p class="b-par">(de espaldas)</p>
+            <p class="b-dia">Nunca lo es.</p>
+            <p class="b-tra">CORTE A:</p>
+            <p class="esq res"><b>Resumen de la escena</b><span>Toni conduce; llama su madre y él miente.</span></p>
+            <p class="b-enc"><span class="cod">2</span>INT./EXT. COCHE DE TONI - NOCHE</p>
+            <p>Toni conduce bajo la lluvia. En el retrovisor, la ventana del salón sigue encendida.</p>
+          </div>
+          <div class="margen-notas">
+            <span class="exp" style="left:-26px;top:300px" title="Notas en el margen">7</span>
+            <div class="nota-m profe" style="top:335px"><div class="quien"><b>Profesor · Marta</b><span>hoy</span></div>¿Hace falta preguntarlo? Que se vea en cómo lo mira.</div>
+            <div class="nota-m" style="top:470px"><div class="quien"><b>Propia</b><span>ayer</span></div>Más seco. Quizá solo «No.»</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vista TARJETAS -->
+      <div class="vista" data-vista="tarjetas">
+        <div class="tablero">
+          <div class="carril-tarjetas"><span class="ms-rotulo">Actos</span>
+            <div class="fila-tarjetas">
+              <div class="tarjeta ancha" style="border-top-color:var(--tinta)"><h4>Planteamiento</h4><p>Lucía espera a Toni para decirle algo importante.</p><div class="objetivo">Objetivo: págs. 1 – 1½ · real ✓</div></div>
+              <div class="tarjeta ancha" style="border-top-color:var(--tinta)"><h4>Nudo</h4><p>La madre llama.</p><div class="objetivo">Objetivo: págs. 1½ – 1¾</div></div>
+              <div class="tarjeta ancha" style="border-top-color:var(--tinta)"><h4>Desenlace</h4><p>La mañana siguiente.</p><div class="objetivo">Objetivo: págs. 1¾ – 2</div></div>
+            </div>
+          </div>
+          <div class="carril-tarjetas"><span class="ms-rotulo">Secuencias</span>
+            <div class="fila-tarjetas">
+              <div class="tarjeta ancha" style="border-top-color:var(--etiqueta-ocre);width:452px"><h4>La cena</h4><p>Una cena que nadie quiere terminar.</p></div>
+              <div class="tarjeta ancha" style="border-top-color:var(--etiqueta-ocre)"><h4>La mañana</h4><p>Lo que queda.</p></div>
+            </div>
+          </div>
+          <div class="carril-tarjetas"><span class="ms-rotulo">Escenas</span>
+            <div class="fila-tarjetas">
+              <div class="tarjeta" style="border-top-color:var(--etiqueta-rojo)"><span class="t-num">1</span><h4>Lucía espera</h4><div class="t-enc">INT. SALÓN – NOCHE</div><p>Lucía le pregunta si va a decírselo a su madre. Toni esquiva.</p><div class="t-pie"><span>Lucía, Toni</span><span>0:33 · 2 notas</span></div></div>
+              <div class="tarjeta" style="border-top-color:var(--etiqueta-azul)"><span class="t-num">2</span><h4>La llamada</h4><div class="t-enc">INT./EXT. COCHE DE TONI – NOCHE</div><p>Toni conduce; llama su madre y él miente.</p><div class="t-pie"><span>Toni, Madre (V.O.)</span><span>0:21</span></div></div>
+              <div class="tarjeta" style="border-top-color:var(--etiqueta-rojo)"><span class="t-num">3</span><h4>Alguien llama</h4><div class="t-enc">INT. SALÓN – AMANECER</div><p>Lucía se ha dormido esperando. Llaman a la puerta.</p><div class="t-pie"><span>Lucía</span><span>0:13</span></div></div>
+            </div>
+          </div>
+          <p class="ms-ayuda">Las tarjetas son el guion: moverlas mueve las escenas; el título corto y el resumen son los mismos que en la página y en el mapa.</p>
+        </div>
+      </div>
+
+      <!-- Vista HISTORIA -->
+      <div class="vista" data-vista="historia">
+        <div class="documento">
+          <div class="ms-rotulo">Personajes · Lucía</div>
+          <h2>Lucía</h2>
+          <p class="ms-ayuda">Protagonista · 30 años · Quiere que Toni deje de esconderse.</p>
+          <div class="arco">
+            <label class="ms-campo"><span>Meta a corto plazo</span><div>Que Toni se lo diga a su madre esta noche.</div></label>
+            <label class="ms-campo"><span>Meta a largo plazo</span><div>Una vida con él sin secretos.</div></label>
+            <label class="ms-campo"><span>Cree al empezar</span><div>Si le aprieta, él cambiará.</div></label>
+            <label class="ms-campo"><span>Cree al acabar</span><div>No puede decidir por él.</div></label>
+            <label class="ms-campo ancho"><span>¿Qué la lleva a cambiar?</span><div>Despertar sola, con la vela apagada.</div></label>
+            <label class="ms-campo"><span>Conflicto</span><div>Le quiere, pero no quiere esperar más.</div></label>
+            <label class="ms-campo"><span>Momento decisivo</span><div>Escena 3 · llaman a la puerta.</div></label>
+            <label class="ms-campo"><span>Primera aparición</span><div>Escena 1 · pág. 1</div></label>
+            <label class="ms-campo"><span>Actriz soñada</span><div>—</div></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vista REVISAR -->
+      <div class="vista" data-vista="revisar">
+        <div class="documento">
+          <div class="ms-rotulo">Revisar</div>
+          <h2>Notas del guion</h2>
+          <p class="ms-ayuda">Todas las notas del margen en una lista. Filtra por quién las escribió; clic para ir al texto.</p>
+          <div class="filtros"><button class="on">Todas · 3</button><button>Profesor · 1</button><button>Dirección · 0</button><button>Producción · 1</button><button>Propias · 1</button></div>
+          <div class="nota-lista">
+            <div class="nota-m profe"><div class="quien"><b>Profesor · Marta · Esc. 1</b><span>hoy</span></div>¿Hace falta preguntarlo? Que se vea en cómo lo mira.</div>
+            <div class="nota-m"><div class="quien"><b>Propia · Esc. 1</b><span>ayer</span></div>Más seco. Quizá solo «No.»</div>
+            <div class="nota-m" style="border-left-color:var(--etiqueta-verde)"><div class="quien"><b>Producción · Esc. 2</b><span>28-11</span></div>Coche bajo lluvia: ¿lluvia artificial o esperamos día de lluvia?</div>
+          </div>
+          <div class="ms-rotulo" style="margin-top:24px">También en Revisar</div>
+          <p class="ms-ayuda">Versiones y comparar · modo revisión (colores de página) · marca de agua · informes y gráfico de ritmo.</p>
+        </div>
+      </div>
+
+      <!-- Vista DESGLOSE -->
+      <div class="vista" data-vista="desglose">
+        <div class="hoja-envoltura"><div class="hoja" style="min-height:420px">
+          <span class="num-pag">1.</span>
+          <p class="b-enc"><span class="cod">1</span>INT. SALÓN - NOCHE</p>
+          <p>Un salón pequeño. Una mesa para dos y una <span class="tag props">vela</span> casi gastada. La ventana, entreabierta, deja entrar el <span class="tag sound">ruido de la calle</span>.</p>
+          <p>LUCÍA (30) cena despacio. TONI (32) no ha tocado su plato.</p>
+          <p>Lucía deja los cubiertos. Se levanta y camina hacia la ventana con la <span class="tag wardrobe">bata azul</span> puesta.</p>
+          <p class="ms-ayuda" style="font-size:14px">Selecciona una palabra y elige la categoría a la derecha. Lo etiquetado llega solo a ORDEN.</p>
+        </div></div>
+      </div>
+    </section>
+
+    <!-- 8. Propiedades -->
+    <aside class="lateral derecho rel" id="der">
+      <span class="exp" style="left:150px;top:14px" title="Propiedades">8</span>
+      <div class="ms-panel" style="padding-top:16px">
+        <div class="ms-panel-titulo">Propiedades <span class="ms-panel-indice">escena 1</span></div>
+        <div class="prop-grupo">
+          <label class="ms-campo"><span>Título corto</span><input value="Lucía espera"></label>
+          <label class="ms-campo"><span>Encabezado</span><input value="INT. SALÓN – NOCHE"></label>
+          <div class="fila2">
+            <label class="ms-campo"><span>Día de ficción</span><input value="1"></label>
+            <label class="ms-campo"><span>Trama</span><select><option>Lucía y Toni</option><option>La madre</option></select></label>
+          </div>
+          <div class="ms-campo"><span>Personajes en escena</span>
+            <div class="chips"><span class="chip"><span class="c" style="background:var(--etiqueta-rojo)"></span>Lucía</span><span class="chip"><span class="c" style="background:var(--etiqueta-azul)"></span>Toni</span></div>
+          </div>
+          <div class="fila2" style="color:var(--piedra);font-size:12px"><span>4/8 pág.</span><span style="text-align:right">0:33</span></div>
+        </div>
+        <div class="prop-grupo" id="grupoBloques">
+          <div class="ms-rotulo" style="display:flex;justify-content:space-between">Escribiendo <label class="check" style="letter-spacing:0;text-transform:none;font-weight:500"><input type="checkbox" id="verAtajos" checked> Mostrar atajos</label></div>
+          <div class="bloques" id="bloques">
+            <button><span class="tecla">0</span>Encabezado<span class="atajo">Ctrl+0</span></button>
+            <button class="activo"><span class="tecla">1</span>Acción<span class="atajo">Ctrl+1</span></button>
+            <button><span class="tecla">2</span>Personaje<span class="atajo">Tab</span></button>
+            <button><span class="tecla">3</span>Diálogo<span class="atajo">Ctrl+3</span></button>
+            <button><span class="tecla">4</span>Acotación<span class="atajo">(</span></button>
+            <button><span class="tecla">5</span>Transición<span class="atajo">Ctrl+5</span></button>
+            <button><span class="tecla">6</span>Plano<span class="atajo">Ctrl+6</span></button>
+            <button><span class="tecla">7</span>Letra (canción)<span class="atajo">Ctrl+7</span></button>
+            <span class="sep-b"></span>
+            <button class="no-imprime"><span class="tecla">8</span>Acto · Secuencia<span class="atajo">Ctrl+8</span></button>
+            <button class="no-imprime"><span class="tecla">9</span>Resumen · Nota entre líneas<span class="atajo">Ctrl+9</span></button>
+          </div>
+          <p class="ms-ayuda" style="margin:4px 0 0">En azul, lo que no se imprime.</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 9. Barra de estado -->
+  <footer class="estado rel">
+    <span class="exp" style="left:50%;top:-10px" title="Barra de estado">9</span>
+    <span>Pág. <b>1</b> de 2</span>
+    <span><b>0:21</b> de 1:07</span>
+    <span>Escena <b>1</b> · Acción</span>
+    <span class="teclas">Intro: Personaje · Tab: Encabezado · Ctrl+0…9: tipo de bloque</span>
+    <span class="derecha">
+      <button class="on" data-t="sin-esquema">Esquema</button>
+      <button class="on" data-t="sin-notas">Notas</button>
+      <button class="on" data-t="sin-etiquetas">Etiquetas</button>
+      <button class="on" data-p="izq">Panel izq.</button>
+      <button class="on" data-p="der">Propiedades</button>
+    </span>
+  </footer>
+
+  <div class="leyenda">
+    <button class="cerrar" id="cerrarLeyenda" title="Cerrar">×</button><h3>Qué es cada cosa</h3>
+    <ol>
+      <li><b>Cinta plegada.</b> Archivo, Edición, Ver y Ayuda son iguales en TRAMA, SET y ORDEN (en negro). En medio, las pestañas propias de TRAMA. Plegada solo ocupa una línea; se abre con un clic, como en Word.</li>
+      <li><b>Cabecera común</b> (como SET): marca · las <b>cinco vistas</b> y el nombre del proyecto · Guardar y un solo botón rojo, Exportar PDF. ◱ es el modo concentración.</li>
+      <li><b>Mapa del guion</b> (de Final Draft 13): páginas, actos, secuencias y escenas en carriles, con el color de la trama. La raya roja es dónde estás. Clic en una escena para ir a ella; ▴ lo oculta.</li>
+      <li><b>Panel izquierdo</b>: Escenas (título corto, duración, encabezado, primera línea y nº de notas), Personajes, Lugares y Notas. Abajo, la duración total (de STARC y KIT).</li>
+      <li><b>Barra flotante mínima</b> (de STARC): deshacer, tipo de bloque, buscar, nota, etiquetar y ver esquema. Nada más sobre la página.</li>
+      <li><b>Esquema dentro de la página</b>: acto, secuencia, resumen y nota entre líneas, en color y <b>sin imprimirse</b>. Las rayas del margen marcan hasta dónde llega cada uno.</li>
+      <li><b>Notas en el margen</b>, a la altura del texto, con autor y tipo. En rojo, las del profesor.</li>
+      <li><b>Propiedades</b>: datos de la escena, con su <b>título corto</b> («Lucía espera»), y la columna de tipos de bloque con número y atajo (de KIT).</li>
+      <li><b>Barra de estado</b>: página, tiempo (dónde estás · total, de KIT), bloque actual, ayuda de teclas e interruptores para ver u ocultar esquema, notas, etiquetas y paneles.</li>
+    </ol>
+    <p class="ms-ayuda" style="margin:8px 0 0">Prueba las vistas de arriba: Historia (ficha con arco), Tarjetas (en carriles con objetivo de páginas), Revisar (notas por tipo) y Desglose.</p>
+  </div>
+</div>
+
+<script>
+  const app = document.getElementById("app");
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  // Explicaciones
+  $("#verExp").addEventListener("change", (e) => app.classList.toggle("con-explicaciones", e.target.checked));
+
+  $("#btnLeyenda").addEventListener("click", () => { app.classList.add("con-explicaciones", "con-leyenda"); $("#verExp").checked = true; });
+  $("#cerrarLeyenda").addEventListener("click", () => app.classList.remove("con-leyenda"));
+
+  // Cinta
+  const GRUPOS = {
+    archivo: [["Proyecto", [["＋", "Nuevo"], ["▤", "Plantilla"], ["⌂", "Abrir"], ["↧", "Guardar"]]], ["Exportar", [["■", "PDF"], ["FD", "Final Draft"], ["F", "Fountain"], ["W", "Word"]]], ["Importar", [["↥", "Importar"]]], ["Versiones", [["⧉", "Versiones"]]]],
+    inicio: [["Bloque", [["¶", "Tipo"], ["⇆", "Diálogo doble"]]], ["Marcar", [["✎", "Nota"], ["◆", "Etiquetar"]]], ["Buscar", [["⌕", "Buscar"]]], ["Vistas", [["H", "Historia"], ["T", "Tarjetas"], ["G", "Guion"], ["R", "Revisar"], ["D", "Desglose"]]]],
+    edicion: [["Deshacer", [["↶", "Deshacer"], ["↷", "Rehacer"]]], ["Texto", [["⌕", "Reemplazar"], ["→", "Ir a escena"], ["Aa", "Renombrar personaje"]]]],
+    ver: [["Mostrar", [["▭", "Mapa"], ["≡", "Esquema"], ["✎", "Notas"], ["◆", "Etiquetas"], ["◧", "Paneles"]]], ["Modo", [["◱", "Concentración"], ["◐", "Oscuro"], ["⊕", "Zoom"]]]],
+    insertar: [["Guion", [["＋", "Escena"], ["Ⅰ", "Acto"], ["§", "Secuencia"], ["≡", "Resumen"]]], ["Marcas", [["✎", "Nota"], ["◆", "Etiqueta"], ["⇄", "Alternativa de diálogo"], ["↵", "Salto de página"]]]],
+    formato: [["Letra", [["B", "Negrita"], ["I", "Cursiva"], ["U", "Subrayado"], ["AA", "Mayúsculas"]]], ["Personaje", [["▌", "Resaltar diálogos"]]]],
+    documento: [["Páginas", [["▤", "Portada"], ["…", "(MÁS)/(CONT.)"], ["≋", "Marca de agua"]]], ["Escenas", [["#", "Numeración"], ["⏱", "Duración objetivo"]]]],
+    herramientas: [["Análisis", [["▥", "Informes"], ["∿", "Ritmo"], ["⧉", "Comparar"]]], ["Escribir", [["⏲", "Temporizador"], ["◎", "Objetivos"]]]],
+    produccion: [["Escenas", [["#", "Números"], ["🔒", "Bloquear"], ["⊘", "Omitir"]]], ["Revisión", [["●", "Modo revisión"], ["✱", "Marcas"]]], ["Desglose", [["◆", "Desglose"]]]],
+    ayuda: [["Aprender", [["?", "Guía"], ["▶", "Ejemplo «La cena»"], ["⌨", "Atajos"]]], ["Opinar", [["✉", "Dar mi opinión"]]]],
+  };
+  const cinta = $("#cinta"), grupos = $("#cintaGrupos");
+  $$("#cintaPestanas button").forEach((b) => b.addEventListener("click", () => {
+    const ya = b.classList.contains("abierta");
+    $$("#cintaPestanas button").forEach((x) => x.classList.remove("abierta"));
+    if (ya) { cinta.classList.remove("abierta"); return; }
+    b.classList.add("abierta"); cinta.classList.add("abierta");
+    grupos.innerHTML = GRUPOS[b.dataset.tab].map(([n, bs]) => `<div class="grupo"><div class="grupo-botones">${bs.map(([i, t]) => `<button><i>${i}</i>${t}</button>`).join("")}</div><div class="grupo-nombre">${n}</div></div>`).join("");
+  }));
+
+  // Vistas
+  const mapa = $("#mapa");
+  $$("#vistas button").forEach((b) => b.addEventListener("click", () => {
+    $$("#vistas button").forEach((x) => x.classList.toggle("activa", x === b));
+    $$(".vista").forEach((v) => v.classList.toggle("activa", v.dataset.vista === b.dataset.v));
+    mapa.style.display = ["guion", "revisar", "tarjetas"].includes(b.dataset.v) ? "" : "none";
+  }));
+
+  // Mapa: ocultar y elegir escena
+  $("#mapaBoton").addEventListener("click", () => {
+    const oculto = mapa.classList.toggle("oculto");
+    $("#mapaBoton").textContent = oculto ? "▾" : "▴";
+  });
+  const elegir = (n) => {
+    $$("[data-e]").forEach((el) => el.classList.toggle("sel", el.dataset.e === n));
+    $(".ms-panel-indice").textContent = "escena " + n;
+  };
+  $$("[data-e]").forEach((el) => el.addEventListener("click", () => elegir(el.dataset.e)));
+
+  // Pestañas del panel izquierdo (solo cambia la marca)
+  $$("#pestIzq button").forEach((b) => b.addEventListener("click", () => $$("#pestIzq button").forEach((x) => x.classList.toggle("activa", x === b))));
+
+  // Tipos de bloque
+  $$("#bloques button").forEach((b) => b.addEventListener("click", () => $$("#bloques button").forEach((x) => x.classList.toggle("activo", x === b))));
+  $("#verAtajos").addEventListener("change", (e) => $("#grupoBloques").classList.toggle("sin-atajos", !e.target.checked));
+
+  // Interruptores de la barra de estado
+  const lienzo = $("#lienzo"), cuerpo = $("#cuerpo");
+  $$(".estado [data-t]").forEach((b) => b.addEventListener("click", () => {
+    const on = b.classList.toggle("on");
+    lienzo.classList.toggle(b.dataset.t, !on);
+    if (b.dataset.t === "sin-esquema") $("#btnEsq").textContent = on ? "Esquema ✓" : "Esquema";
+  }));
+  $("#btnEsq").addEventListener("click", () => $('.estado [data-t="sin-esquema"]').click());
+  $$(".estado [data-p]").forEach((b) => b.addEventListener("click", () => {
+    const on = b.classList.toggle("on");
+    cuerpo.classList.toggle("sin-" + b.dataset.p, !on);
+    $("#" + b.dataset.p).style.visibility = on ? "" : "hidden";
+  }));
+
+  // Concentración: solo página y barra de estado
+  let conc = false;
+  $("#btnConc").addEventListener("click", () => {
+    conc = !conc;
+    for (const sel of ["#cinta", ".maqueta", "#mapa"]) $(sel).style.display = conc ? "none" : "";
+    for (const p of ["izq", "der"]) { cuerpo.classList.toggle("sin-" + p, conc); $("#" + p).style.visibility = conc ? "hidden" : ""; }
+  });
+</script>
+</body>
+</html>

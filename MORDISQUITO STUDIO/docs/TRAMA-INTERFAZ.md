@@ -206,6 +206,10 @@ cabecera de tres zonas de siempre, con el botón rojo de exportar.
 
 1. **Boceto fiel** (central): una página HTML con los colores, letras y tamaños reales del
    `design-system`, que Juan abre en el navegador. Decide sobre eso.
+   **Hecho el 01-12-2026:** `docs/maquetas/trama/index.html` (con el lanzador de pruebas,
+   `http://localhost:4311/docs/maquetas/trama/`). Recoge además lo de `STARC-NOTAS.md` y
+   `KIT-NOTAS.md`: título corto de escena, barra flotante mínima, columna de bloques con números,
+   «Nota entre líneas», tiempo «dónde estás · total», notas con autor y ficha con arco.
 2. **TRAMA** reorganiza su pantalla según el boceto aprobado (Sonnet), y añade el mapa del guion
    y las alternativas de diálogo.
 3. **Programas separados** (central): tres ejecutables o tres entradas en la web.
