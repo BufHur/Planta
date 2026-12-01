@@ -2135,3 +2135,28 @@ test("Etiquetas: el texto de las otras apariciones va en singular con 1 y en plu
   assert.equal(othersLabel(1, true), "Aplicar también a la otra aparición");
   assert.equal(othersLabel(3, true), "Aplicar también a las otras 3 apariciones");
 });
+
+test("FDX: el Title de la escena queda libre (no lleva «TRAMA:») y lo propio de TRAMA va en TramaData; los .fdx antiguos se siguen leyendo", async () => {
+  const { blocksToFdx } = await import("./exporters/fdxExporter.js");
+  const heading = (id, text, extra = {}) => ({ id, type: "scene-heading", text, ...extra });
+  const blocks = [
+    heading("h1", "INT. SALÓN - NOCHE", { sequence: "2", letter: "A", storyDay: "3", sequenceTitle: "La cena" }),
+    { id: "a1", type: "action", text: "Cenan." },
+    heading("h2", "EXT. CALLE - NOCHE", { sequence: "2", letter: "B", storyDay: "3", joinPrevious: true }),
+    { id: "a2", type: "action", text: "Llueve." },
+  ];
+  const fields = (list) => list.filter((b) => b.type === "scene-heading").map((b) => [b.text, b.sequence ?? "", b.letter ?? "", b.storyDay ?? "", b.sequenceTitle ?? "", Boolean(b.joinPrevious)]);
+  for (const numbering of [{}]) {
+    const fdx = blocksToFdx(blocks, "Obra", "Ana", numbering);
+    assert.doesNotMatch(fdx, /TRAMA:/);
+    assert.doesNotMatch(fdx, /\bTitle="/); // solo la portada usa Type="Title"
+    assert.match(fdx, /<SceneProperties TramaData="día=3; secuencia=La cena"\/>/);
+    assert.deepEqual(fields(parseFdx(fdx).blocks), fields(blocks));
+  }
+  // Un .fdx antiguo, con «TRAMA: …» en el Title, se lee igual
+  const old = parseFdx(`<FinalDraft><Content><Paragraph Type="Scene Heading" Number="2A"><SceneProperties Title="TRAMA: día=3; secuencia=La cena; sigue"/><Text>INT. SALÓN - NOCHE</Text></Paragraph></Content></FinalDraft>`);
+  assert.deepEqual(fields(old.blocks), [["INT. SALÓN - NOCHE", "2", "A", "3", "La cena", true]]);
+  // Un Title normal de otro programa no se toma por datos de TRAMA
+  const other = parseFdx(`<FinalDraft><Content><Paragraph Type="Scene Heading"><SceneProperties Title="La cena"/><Text>INT. SALÓN - NOCHE</Text></Paragraph></Content></FinalDraft>`);
+  assert.deepEqual(fields(other.blocks), [["INT. SALÓN - NOCHE", "", "", "", "", false]]);
+});

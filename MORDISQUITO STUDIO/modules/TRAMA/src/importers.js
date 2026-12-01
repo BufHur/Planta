@@ -17,7 +17,7 @@ const FDX_TYPES = {
 };
 
 // Datos propios de TRAMA que viajan en una nota (Fountain: [[TRAMA: día=2; secuencia=La cena; sigue]]) o en
-// SceneProperties/Title (.fdx): día de ficción, título de la secuencia, «sigue la anterior», plano y
+// SceneProperties/TramaData (.fdx; antes en Title): día de ficción, título de la secuencia, «sigue la anterior», plano y
 // personaje sin diálogo. Otras herramientas ignoran la nota.
 export function parseTramaMeta(raw) {
   const meta = {};
@@ -70,8 +70,11 @@ export function parseFdx(xml) {
     if (type === "character" && /\bDual="Yes"/i.test(match[1])) block.dual = true;
     if (type === "scene-heading") {
       const code = match[1].match(/\bNumber="([^"]*)"/i)?.[1] ?? "";
+      // Lo propio de TRAMA: atributo TramaData; los .fdx antiguos lo traían en Title como «TRAMA: …». Un Title normal de
+      // otro programa es el nombre de la escena y TRAMA no tiene dónde guardarlo (el título es el encabezado): se ignora.
+      const data = match[2].match(/<SceneProperties\b[^>]*\bTramaData="([^"]*)"/i)?.[1];
       const title = match[2].match(/<SceneProperties\b[^>]*\bTitle="([^"]*)"/i)?.[1];
-      const meta = title && /^\s*TRAMA\s*:/i.test(decodeXml(title)) ? parseTramaMeta(decodeXml(title)) : null;
+      const meta = data ? parseTramaMeta(decodeXml(data)) : title && /^\s*TRAMA\s*:/i.test(decodeXml(title)) ? parseTramaMeta(decodeXml(title)) : null;
       Object.assign(block, sceneFields(decodeXml(code), meta));
     }
     blocks.push(block);

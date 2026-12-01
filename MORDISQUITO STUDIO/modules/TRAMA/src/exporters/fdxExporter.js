@@ -20,7 +20,7 @@ export function blocksToFdx(blocks, title, author = "", numbering = {}) {
     .map((block) => {
       const type = FDX_TYPES[block.type] ?? "Action";
       const number = block.type === "scene-heading" && codes.get(block.id)?.label ? ` Number="${escapeXml(codes.get(block.id).label)}"` : "";
-      // Lo propio de TRAMA (día de ficción, título de secuencia, «sigue») va en SceneProperties/Title.
+      // Lo propio de TRAMA (día de ficción, título de secuencia, «sigue») va en SceneProperties/TramaData.
       const parts = [];
       if (block.type === "scene-heading") {
         if (String(block.storyDay ?? "").trim()) parts.push(`día=${clean(block.storyDay)}`);
@@ -30,7 +30,9 @@ export function blocksToFdx(blocks, title, author = "", numbering = {}) {
         const info = codes.get(block.id);
         if (info && needsInternalCode(info)) parts.push(`codigo=${info.code}`);
       }
-      const properties = parts.length ? `\n      <SceneProperties Title="${escapeXml(`TRAMA: ${parts.join("; ")}`)}"/>` : "";
+      // En «Title» no va nada: otros programas lo usan como nombre de la escena. TRAMA no tiene un título aparte de la
+      // escena (es el encabezado), así que va en un atributo propio que Final Draft y KIT Scenarist no enseñan.
+      const properties = parts.length ? `\n      <SceneProperties TramaData="${escapeXml(parts.join("; "))}"/>` : "";
       return { block, xml: `    <Paragraph Type="${type}"${number}>${properties}\n      <Text>${escapeXml(String(block.text).trim())}</Text>\n    </Paragraph>` };
     });
 
