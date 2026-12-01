@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { sceneParts, formatEighths, numberedCast, sceneInfo, scenesInPlanOrder, sheetNumber, shortIntExt } from "./plan.js";
 import { canWriteField, scenePages, writeFields } from "./contract.js";
+import { detachFromScript, dropElement, isFromScript } from "./fromScript.js";
 import { CATEGORIES, FX_TYPES, SOURCES, addElement, hasSheet, removeElement, sceneSheet, setSheetNotes, sourcingSummary, updateElement } from "./desglose.js";
 
 const formatDate = (value) => (value ? new Date(`${value}T12:00:00`).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -98,14 +99,15 @@ function Category({ project, plan, sceneId, category, info, elements, onChange }
     <section className="categoria">
       <h3><i style={{ background: rgb(category.rgb) }}>{category.mark === "■" ? "" : category.mark}</i>{category.label}</h3>
       {elements.map((element) => (
-        <div key={element.id} className="elemento">
+        <div key={element.id} className={`elemento ${element.goneFromScript ? "ya-no" : ""}`}>
+          {isFromScript(element) && <span className="marca-guion" title="Viene del guion (etiquetado en TRAMA): su nombre, categoría y personaje se actualizan desde el guion" aria-label="del guion">G</span>}
           {category.fields.includes("character") && (
-            <select value={element.characterId} onChange={(event) => update(element.id, { characterId: event.target.value })} title="Personaje">
+            <select value={element.characterId} disabled={isFromScript(element) && !element.goneFromScript} title={isFromScript(element) ? "Viene del guion" : "Personaje"} onChange={(event) => update(element.id, { characterId: event.target.value })} title="Personaje">
               <option value="">Personaje…</option>
               {characters.map((character) => <option key={character.id} value={character.id}>{character.name}</option>)}
             </select>
           )}
-          <input className="nombre" value={element.name} placeholder={category.hint} onChange={(event) => update(element.id, { name: event.target.value })} />
+          <input className="nombre" value={element.name} placeholder={category.hint} readOnly={isFromScript(element) && !element.goneFromScript} title={isFromScript(element) && !element.goneFromScript ? "Viene del guion: se cambia en TRAMA, o con «Separar del guion»" : undefined} onChange={(event) => update(element.id, { name: event.target.value })} />
           {category.fields.includes("qty") && (
             <input className="cantidad" type="number" min="0" value={element.qty ?? ""} placeholder="Cant." title="Cantidad"
               onChange={(event) => update(element.id, { qty: event.target.value === "" ? null : Number(event.target.value) })} />
@@ -122,7 +124,18 @@ function Category({ project, plan, sceneId, category, info, elements, onChange }
               {FX_TYPES.map((type) => <option key={type}>{type}</option>)}
             </select>
           )}
-          <button className="x" title="Quitar" onClick={() => onChange(removeElement(plan, sceneId, element.id))}>×</button>
+          {element.goneFromScript ? (
+            <span className="aviso-guion">
+              <b>Ya no está en el guion</b>
+              <button className="link" onClick={() => onChange(dropElement(plan, sceneId, element.id))}>Quitar</button>
+              <button className="link" onClick={() => onChange(detachFromScript(plan, sceneId, element.id))}>Mantener</button>
+            </span>
+          ) : (
+            <>
+              {isFromScript(element) && <button className="link" title="Pasa a ser de ORDEN del todo y deja de cambiar con el guion" onClick={() => onChange(detachFromScript(plan, sceneId, element.id))}>Separar del guion</button>}
+              <button className="x" title="Quitar" onClick={() => onChange(dropElement(plan, sceneId, element.id))}>×</button>
+            </>
+          )}
         </div>
       ))}
       <button className="add" onClick={() => onChange(addElement(plan, sceneId, category.key).plan)}>+ Añadir</button>

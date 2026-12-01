@@ -19,6 +19,7 @@ import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView } from "./callsheet.jsx";
 import { ProductionView } from "./production.jsx";
 import { BudgetView } from "./budget.jsx";
+import { applyScriptBreakdown } from "./fromScript.js";
 import { exportBudgetCsv, exportBudgetPdf } from "./budgetExport.js";
 import { BreakdownView } from "./breakdown.jsx";
 import { exportBreakdownPdf } from "./breakdownPdf.js";
@@ -52,7 +53,11 @@ export default function App() {
 
   function open(found, from) {
     // Datos que versiones anteriores de ORDEN guardaban aparte pasan al contrato.
-    const { project: migrated, changed } = migrateToContract(normalizeStudioProject(found));
+    const { project: migratedProject, changed: migratedChanged } = migrateToContract(normalizeStudioProject(found));
+    // Lo que TRAMA etiquetó en el guion llega solo a la hoja de desglose de cada escena (se aplica al
+    // abrir y, en la aplicación única, al volver a esta sección, que recarga ORDEN).
+    const { project: migrated, changed: scriptChanged } = applyScriptBreakdown(migratedProject);
+    const changed = migratedChanged || scriptChanged;
     if (changed && from === "store") store.getProject(migrated.id).then((stored) => store.saveProject(mergeOwn(stored, migrated))).catch(() => {});
     setProject(migrated);
     setSource(from);

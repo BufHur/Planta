@@ -258,7 +258,7 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .categoria h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: var(--texto-xs); letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; }
 .categoria h3 i { display: inline-grid; place-items: center; width: 14px; height: 14px; color: #fff; font-style: normal; font-size: 10px; }
 .categoria p { margin: 0; }
-.elemento { display: flex; gap: 4px; align-items: center; }
+.elemento { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .elemento input, .elemento select { min-height: 28px; padding: 0 6px; border: 0; border-bottom: 1px solid var(--piedra-suave); border-radius: 0; background: var(--control); font: inherit; font-size: 12px; }
 .elemento .nombre { flex: 1; min-width: 80px; }
 .elemento .cantidad { width: 58px; }
@@ -336,3 +336,10 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .presupuesto-vista table.icaa select { max-width: 220px; }
 .presupuesto-vista tr.aviso-fila td { background: #f6e6d4; }
 .presupuesto-vista details.portada { margin-top: 8px; }
+
+/* Desglose: elementos que vienen del guion */
+.categoria .marca-guion { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--papel-hondo); color: var(--piedra); font-size: 10px; font-weight: 700; display: inline-grid; place-items: center; }
+.categoria .elemento.ya-no .nombre { text-decoration: line-through; opacity: 0.55; }
+.categoria .elemento.ya-no select, .categoria .elemento.ya-no input { opacity: 0.55; }
+.categoria .aviso-guion { display: inline-flex; gap: 8px; align-items: center; font-size: 11px; color: var(--piedra); white-space: nowrap; }
+.categoria .elemento .link { white-space: nowrap; font-size: 11px; }
