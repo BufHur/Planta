@@ -58,6 +58,34 @@ mismo día: **TRAMA, SET y ORDEN vuelven a ser programas separados** que compart
 - **De Beat y Highland: la sobriedad.** Nada de adornos y que nunca parezca recargado.
 - **De Fade In: un solo panel izquierdo con pestañas** en lugar de tres listas apiladas.
 
+## Final Draft 13: el esquema dentro del guion
+
+Juan pasó una captura de Final Draft 13 y un vídeo suyo sobre empezar un guion desde una
+plantilla. Es lo más interesante de todos y cambia la propuesta.
+
+1. **Carriles del esquema sobre la página.** Arriba hay tres carriles horizontales alineados con
+   una regla de páginas, más una fila con los encabezados reales del guion y un control de zoom:
+   - **Actos**: ACT ONE · ACT TWO · ACT THREE.
+   - **Secuencias**: Meet Tangle · T & M begin quest…
+   - **Escenas**.
+
+   Cada bloque tiene su color y el ancho de las páginas que ocupa. Es el Story Map de antes, pero
+   **por niveles**.
+2. **El esquema vive dentro del propio guion.** Entre el texto aparecen el título del acto
+   («ACT ONE»), el de la secuencia («Meet Tangle») y el de la escena («Set up Gold Key»), cada uno
+   con su **resumen en color**. No se imprimen. A la izquierda de la página, **líneas verticales
+   de colores anidadas** (verde el acto, morado la secuencia, naranja la escena) marcan en qué
+   parte de la historia estás. Son las «Structure Lines».
+3. **Empezar desde una plantilla.** Un guion nuevo puede nacer con los actos, secuencias y
+   momentos ya puestos, cada uno con su explicación («Presenta al protagonista y lo que desea»).
+   El guionista escribe debajo de cada uno. Para estudiantes es oro.
+4. **Notas en el margen derecho**, como marcas de color. Las nuestras ya funcionan así.
+
+**Qué tiene ya MORDISQUITO para esto:** secuencias (contrato), actos y momentos (estructura de la
+fase 4), resúmenes de escena (tarjetas), plantillas de estructura y colores de trama. Falta
+**mostrarlo dentro de la página y en carriles**, y la **plantilla para empezar**. KIT tiene
+algo parecido: su botón «Texto no imprimible».
+
 ## Propuesta para TRAMA
 
 Siguiendo el diseño común (cabecera de tres zonas como SET, panel izquierdo con pestañas, lienzo,
@@ -91,7 +119,22 @@ panel «Propiedades» y un único botón rojo para exportar):
   - **Desglose**: etiquetas.
 - **Panel izquierdo** con pestañas: Escenas (con duración y resumen), Personajes, Localizaciones,
   Notas. Se pliega.
-- **Mapa del guion** arriba, solo en Guion (y en Revisar), y se oculta con un clic.
+- **Mapa del guion** arriba, solo en Guion (y en Revisar), y se oculta con un clic. Como en Final
+  Draft 13, **en carriles**:
+  - Actos (de la estructura).
+  - Secuencias (las del contrato).
+  - Escenas, con el color de su trama.
+  - Encima, la regla de páginas, con zoom.
+  - Con un solo nivel (guion sin actos ni secuencias), queda una sola fila fina.
+- **Esquema dentro de la página**, con el interruptor «Ver esquema», encendido si hay actos o
+  secuencias:
+  - Título y resumen del acto, de la secuencia y de la escena entre el texto, en el color de su
+    nivel y sin imprimirse.
+  - Líneas verticales anidadas en el margen izquierdo.
+  - El resumen se edita ahí mismo y es el mismo que el de la tarjeta.
+- **«Empezar desde una plantilla»** al crear un guion: Tres actos, Save the Cat o Viaje del
+  héroe crean los actos y momentos con su explicación dentro de la página. La explicación
+  desaparece al escribir debajo, o se oculta con «Ver esquema».
 - **Panel derecho «Propiedades»**: los datos de la escena y la columna de tipos de bloque con
   atajos. Se pliega.
 - **Barra de estado** abajo: página, duración, tipo de bloque y los interruptores «Ver etiquetas»
