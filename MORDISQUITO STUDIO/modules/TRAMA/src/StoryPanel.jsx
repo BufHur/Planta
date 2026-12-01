@@ -4,8 +4,11 @@ import { STORY_DOCS, approxPages, countWords, loglineGuide, toggleHeading, wrapS
 
 // Pestaña «Historia»: los documentos previos al guion. Texto sencillo: párrafos con una línea en blanco entre ellos,
 // «# Título», **negrita** y *cursiva* (los botones ponen las marcas). Nada bloquea: las guías son solo avisos.
-export default function StoryPanel({ story, scenesCount, onChange, onInclude, onStartTreatment, onExportPdf, watermark = "", onWatermark = () => {} }) {
-  const [current, setCurrent] = useState("idea");
+export default function StoryPanel({ story, scenesCount, onChange, onInclude, onStartTreatment, onExportPdf, watermark = "", onWatermark = () => {}, current: controlled, onCurrent, hideTabs = false }) {
+  const [own, setOwn] = useState("idea");
+  // El documento puede elegirse desde fuera (la lista del panel izquierdo de Historia); si no, lo elige ella misma.
+  const current = controlled ?? own;
+  const setCurrent = onCurrent ?? setOwn;
   const area = useRef(null);
   const entry = STORY_DOCS.find((item) => item.key === current);
   const text = story[current] ?? "";
@@ -25,7 +28,7 @@ export default function StoryPanel({ story, scenesCount, onChange, onInclude, on
 
   return (
     <div className="story-panel">
-      <div className="story-tabs" role="tablist" aria-label="Documentos de la historia">
+      <div className="story-tabs" role="tablist" aria-label="Documentos de la historia" hidden={hideTabs}>
         {STORY_DOCS.map((item) => (
           <button
             key={item.key}

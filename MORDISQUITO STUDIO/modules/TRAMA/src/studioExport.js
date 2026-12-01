@@ -33,7 +33,8 @@ import {
 // Campos de la ficha de personaje (modules.BIBLIA). El nombre sale del propio personaje.
 // El arco: metas, creencias, qué le lleva a cambiar, conflicto, momento decisivo y actriz o actor soñado.
 export const ARC_FIELDS = ["shortGoal", "longGoal", "beliefStart", "beliefEnd", "change", "conflict", "turningPoint", "dreamActor"];
-export const SHEET_FIELDS = ["age", "physical", "personality", "goal", "relations", "notes", "image", ...ARC_FIELDS];
+// Color (de las etiquetas) y rol (protagonista, principal, secundario, pequeña parte): lo que enseña Propiedades en Historia.
+export const SHEET_FIELDS = ["age", "physical", "personality", "goal", "relations", "notes", "image", "role", "color", ...ARC_FIELDS];
 
 export function emptySheet() {
   return Object.fromEntries(SHEET_FIELDS.map((field) => [field, ""]));

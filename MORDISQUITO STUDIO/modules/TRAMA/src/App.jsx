@@ -81,7 +81,7 @@ import NotesPanel from "./NotesPanel.jsx";
 import ReportsPanel from "./ReportsPanel.jsx";
 import StoryPanel from "./StoryPanel.jsx";
 import CardsBoard from "./CardsBoard.jsx";
-import { emptyStory, treatmentFromScenes } from "./storyDocs.js";
+import { STORY_DOCS, countWords, emptyStory, treatmentFromScenes } from "./storyDocs.js";
 import { REVISION_COLORS, clearMarks, emptyRevision, markChanges, revisionCss } from "./revision.js";
 import VersionsPanel, { VersionViewer } from "./VersionsPanel.jsx";
 import { STRUCTURE_OPTIONS, actBreaks, addCustomBeat, beatNamesByScene, beatsOf, emptyStructure, removeCustomBeat, renameCustomBeat, setBeatScene, setTemplate, structureMap } from "./structure.js";
@@ -94,7 +94,7 @@ import { BREAKDOWN_CATEGORIES } from "../../../core/shared-data/breakdownCategor
 import TagMenu from "./TagMenu.jsx";
 import TagsPanel from "./TagsPanel.jsx";
 import { DRAFTS_WARN_BYTES, blocksOfDraft, createDraft, diffBlocks, draftsSize, formatBytes, formatDraftDate } from "./drafts.js";
-import { CARD_STATUSES, cardOf, moveScene, newSceneAfter, newThreadId, threadCss } from "./cards.js";
+import { CARD_STATUSES, THREAD_COLORS, cardOf, moveScene, newSceneAfter, newThreadId, threadCss } from "./cards.js";
 import { downloadStoryPdf } from "./exporters/storyPdf.js";
 import { downloadRelationsPdf } from "./exporters/relationsPdf.js";
 import { downloadCardsPdf } from "./exporters/cardsPdf.js";
@@ -367,6 +367,10 @@ function App() {
   const [showRight, setShowRight] = useState(true);
   const [showShortcuts, setShowShortcuts] = useState(true);
   const [showMap, setShowMap] = useState(true);
+  // Historia: el documento abierto (idea, logline, sinopsis, tratamiento), si Personajes enseña fichas o relaciones y qué personaje está abierto.
+  const [storyDoc, setStoryDoc] = useState("idea");
+  const [sheetMode, setSheetMode] = useState("fichas");
+  const [sheetSelected, setSheetSelected] = useState(null);
   // Esquema en la página: null = automático (encendido si hay actos o secuencias con título), true/false = lo que se eligió.
   const [outlineChoice, setOutlineChoice] = useState(null);
   const [panelWidths, setPanelWidths] = useState(loadInitialLayout);
@@ -2340,6 +2344,23 @@ function App() {
     setOutlineChoice(true);
     if (activeBlock) addBlockAfter(activeBlock.id, "note-line");
   }
+  // Historia: los documentos del panel izquierdo y los datos del personaje abierto (Propiedades).
+  const historyOpen = groupOfView(view) === "historia";
+  const storyDocs = [
+    ...STORY_DOCS.map((item) => ({ key: item.key, title: item.title, view: "historia", words: countWords((doc.story ?? {})[item.key] ?? ""), active: view === "historia" && storyDoc === item.key })),
+    { key: "personajes", title: "Personajes", view: "personajes", mode: "fichas", words: characters.length, unit: "personajes", active: view === "personajes" && sheetMode === "fichas" },
+    { key: "relaciones", title: "Relaciones", view: "personajes", mode: "relaciones", words: (doc.relations?.links ?? []).length, unit: "vínculos", active: view === "personajes" && sheetMode === "relaciones" },
+  ];
+  function openStoryDoc(entry) {
+    if (entry.view === "historia") setStoryDoc(entry.key);
+    else setSheetMode(entry.mode);
+    goView(entry.view);
+  }
+  const sheetKey = sheetSelected ? nameKey(sheetSelected) : null;
+  const sheetData = sheetKey ? { ...emptySheet(), ...(doc.bible?.[sheetKey] ?? {}) } : null;
+  const sheetScenes = sheetSelected ? scenes.filter((scene) => scene.characters.includes(sheetSelected)) : [];
+  const sheetCues = sheetSelected && view === "personajes" ? characterCues(doc.blocks, sheetSelected, { numbering }) : [];
+  const sheetWords = sheetCues.reduce((total, cue) => total + cue.parts.filter((part) => part.type === "dialogue").reduce((sum, part) => sum + (part.text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length, 0), 0);
   // Dónde estás: página, tiempo (aproximado) y total.
   const timeInfo = timePosition(doc.blocks, measures, activeBlock?.id);
   const activePage = Math.max(1, paginatedBlocks.findIndex((page) => page.entries.some((entry) => entry.block.id === activeBlock?.id)) + 1);
@@ -2660,7 +2681,20 @@ function App() {
           "--right-sidebar-width": `${panelWidths.right}px`,
         }}
       >
-        {showLeft && (
+        {showLeft && historyOpen && (
+        <aside className="sidebar left-sidebar">
+          <div className="side-tabs"><span className="side-title">Historia</span></div>
+          <div className="story-doc-list" role="list" aria-label="Documentos de la historia">
+            {storyDocs.map((entry) => (
+              <button key={entry.key} role="listitem" className={entry.active ? "story-doc active" : "story-doc"} aria-current={entry.active ? "page" : undefined} onClick={() => openStoryDoc(entry)}>
+                <strong>{entry.title}</strong>
+                <small>{entry.unit ? `${entry.words} ${entry.unit}` : entry.words ? `${entry.words} palabras` : "Vacío"}</small>
+              </button>
+            ))}
+          </div>
+        </aside>
+        )}
+        {showLeft && !historyOpen && (
         <aside className="sidebar left-sidebar">
           <div className="side-tabs" role="tablist" aria-label="Panel izquierdo">
             {[["escenas", "Escenas"], ["personajes", "Personajes"], ["lugares", "Lugares"], ["notas", `Notas${openNoteCount ? ` (${openNoteCount})` : ""}`]].map(([key, text]) => (
@@ -2890,6 +2924,9 @@ function App() {
 
           {view === "historia" && (
             <StoryPanel
+              current={storyDoc}
+              onCurrent={setStoryDoc}
+              hideTabs
               story={{ ...emptyStory(), ...(doc.story ?? {}) }}
               scenesCount={scenes.length}
               onChange={updateStory}
@@ -3032,6 +3069,10 @@ function App() {
 
           {view === "personajes" && (
             <CharacterSheets
+              selected={sheetSelected}
+              onSelect={setSheetSelected}
+              mode={sheetMode}
+              onMode={setSheetMode}
               characters={characters}
               scenes={scenes}
               numbering={numbering}
@@ -3189,7 +3230,64 @@ function App() {
           }}
         />}
 
-        {showRight && (
+        {showRight && historyOpen && (
+        <aside className="sidebar right-sidebar">
+          <PanelHeader title="Propiedades" number="03" />
+          {view === "personajes" && sheetMode === "fichas" && sheetSelected ? (
+            <div className="metadata-box character-props">
+              <strong>{sheetSelected}</strong>
+              <div className="scene-meta-fields">
+                <label>
+                  <span>Rol</span>
+                  <select value={sheetData.role ?? ""} onChange={(event) => updateSheet(sheetKey, "role", event.target.value)}>
+                    <option value="">Sin rol</option>
+                    <option value="protagonista">Protagonista</option>
+                    <option value="principal">Principal</option>
+                    <option value="secundario">Secundario</option>
+                    <option value="pequena-parte">Pequeña parte</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Edad</span>
+                  <input value={sheetData.age ?? ""} placeholder="30" onChange={(event) => updateSheet(sheetKey, "age", event.target.value)} />
+                </label>
+                <div className="wide character-color" role="group" aria-label="Color del personaje">
+                  <span>Color</span>
+                  <div className="thread-colors">
+                    {THREAD_COLORS.map((color) => (
+                      <button key={color.key} className={sheetData.color === color.key ? "thread-swatch active" : "thread-swatch"} style={{ background: color.css }} title={color.label} aria-label={color.label} aria-pressed={sheetData.color === color.key} onClick={() => updateSheet(sheetKey, "color", sheetData.color === color.key ? "" : color.key)} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <dl>
+                <div>
+                  <dt>Primera aparición</dt>
+                  <dd>{sheetScenes[0] ? <button className="link-button" onClick={() => { goView("guion"); focusScene(sheetScenes[0].id); }}>{numbering.get(sheetScenes[0].id)?.label ? `ESC. ${numbering.get(sheetScenes[0].id).label} · ` : ""}{sheetScenes[0].title}</button> : "--"}</dd>
+                </div>
+                <div>
+                  <dt>Escenas</dt>
+                  <dd>{sheetScenes.length}</dd>
+                </div>
+                <div>
+                  <dt>Réplicas</dt>
+                  <dd>{sheetCues.length}</dd>
+                </div>
+                <div>
+                  <dt>Palabras</dt>
+                  <dd>{sheetWords}</dd>
+                </div>
+              </dl>
+            </div>
+          ) : (
+            <div className="ms-vacio">
+              <h2>Nada que enseñar todavía</h2>
+              <p>{view === "personajes" ? "Abre un personaje en Fichas para ver aquí su rol, su color y su primera aparición." : "Elige Personajes para ver los datos de cada personaje."}</p>
+            </div>
+          )}
+        </aside>
+        )}
+        {showRight && !historyOpen && (
         <aside className="sidebar right-sidebar">
           <PanelHeader title="Propiedades" number="03" />
           <div className="metadata-box">

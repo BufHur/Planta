@@ -31,6 +31,10 @@ const ARC = [
 // proyecto (modules.BIBLIA) enlazadas al personaje, no a su nombre: renombrarlo no las rompe.
 export default function CharacterSheets({
   characters,
+  selected: selectedProp,
+  onSelect,
+  mode: modeProp,
+  onMode,
   scenes,
   numbering,
   bible,
@@ -51,12 +55,17 @@ export default function CharacterSheets({
   onIgnoreCandidate = () => {},
   onRestoreCandidate = () => {},
 }) {
-  const [selected, setSelected] = useState(characters[0]?.name ?? null);
+  const [ownSelected, setOwnSelected] = useState(characters[0]?.name ?? null);
+  // El personaje y el modo (fichas o relaciones) pueden venir de fuera: Propiedades enseña los datos del personaje abierto.
+  const selected = selectedProp !== undefined ? selectedProp : ownSelected;
+  const setSelected = onSelect ?? setOwnSelected;
   const [draftName, setDraftName] = useState("");
   const [problem, setProblem] = useState("");
   const [renameMentions, setRenameMentions] = useState(true);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const [mode, setMode] = useState("fichas");
+  const [ownMode, setOwnMode] = useState("fichas");
+  const mode = modeProp ?? ownMode;
+  const setMode = onMode ?? setOwnMode;
   const fileInput = useRef(null);
 
   // Si el personaje elegido ya no existe (por ejemplo, tras renombrarlo), se elige el primero.
@@ -112,7 +121,7 @@ export default function CharacterSheets({
   const isKnownOnly = knownOnly.has(key);
 
   const modeTabs = (
-    <div className="characters-mode" role="group" aria-label="Fichas o relaciones">
+    <div className="characters-mode" role="group" aria-label="Fichas o relaciones" hidden={modeProp !== undefined}>
       <button className={mode === "fichas" ? "tool-tab active" : "tool-tab"} onClick={() => setMode("fichas")}>Fichas</button>
       <button className={mode === "relaciones" ? "tool-tab active" : "tool-tab"} onClick={() => setMode("relaciones")}>Relaciones</button>
     </div>
