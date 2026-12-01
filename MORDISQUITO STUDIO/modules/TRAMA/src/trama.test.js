@@ -973,7 +973,7 @@ test("posibles personajes: casos reales (nombre con edad, SILENCIO, letrero, nom
   assert.ok(lucia && lucia.id);
   const barScene = first.scenes.find((scene) => scene.heading === "INT. BAR - NOCHE");
   assert.deepEqual(barScene.characterIds, [lucia.id]);
-  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], sceneNumbering: "", numberLock: null, notes: [], story: { idea: "", logline: "", synopsis: "", treatment: "", pdfInclude: ["logline", "synopsis", "treatment"] }, cards: {}, threads: [] });
+  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], sceneNumbering: "", numberLock: null, notes: [], story: { idea: "", logline: "", synopsis: "", treatment: "", pdfInclude: ["logline", "synopsis", "treatment"] }, cards: {}, threads: [], drafts: [], revision: { on: false, current: "azul", marks: {}, history: [] } });
   assert.equal(first.modules.TRAMA.screenplay.blocks.filter((b) => b.type === "character").length, 1);
   // Al volver a guardar o reabrir, el personaje conserva su id; y si empieza a hablar, no se duplica.
   const second = buildStudioProjectFromTrama(blocks, "Obra", first, "", { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], characterIds: { lucia: lucia.id } });
@@ -1543,4 +1543,168 @@ test("PDF de TRAMA: solo usan letras que la fuente estándar sabe dibujar y la c
   const source = (await import("node:fs")).readFileSync(new URL("./exporters/reportsPdf.js", import.meta.url), "utf8");
   assert.match(source, /const titleWidth = doc\.getTextWidth\(title\);[^]*?M \+ titleWidth/);
   assert.ok(source.indexOf("const titleWidth") < source.indexOf('doc.text(title, M, 6.5)'));
+});
+
+test("Versiones: guardar, comparar palabra a palabra, recuperar sin perder ids, y que vuelvan al abrir el .mordi sin que SET y ORDEN las pierdan", async () => {
+  const { createDraft, diffBlocks, wordDiff, blocksOfDraft, sanitizeDrafts, draftsTooBig, draftsSize, formatBytes } = await import("./drafts.js");
+  const { screenplayExtrasFromProject } = await import("./studioExport.js");
+  const { mergeOwnModule } = await import("../../../core/shared-data/mergeModule.js");
+  const { importModuleData } = await import("../../../core/shared-data/studioProject.js");
+  const { writeProjectFile, readProjectFile } = await import("../../../core/shared-data/projectFile.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+
+  // Primer borrador; luego se cambia una réplica de Lucía y se borra una línea de acción de la 1A
+  const draft = createDraft({ name: "Primer borrador", blocks, title: example.title, author: "Juan" });
+  assert.equal(draft.scenes, 3);
+  assert.equal(draft.pages, layoutScreenplay(blocks).length);
+  assert.equal(draft.auto, false);
+  assert.equal(createDraft({ blocks, name: "  " }).name.length > 3, true); // sin nombre: la fecha
+  const firstScene = blocks.slice(0, blocks.findIndex((b, i) => i > 0 && b.type === "scene-heading"));
+  const cue = firstScene.find((b, i) => b.type === "dialogue" && firstScene[i - 1]?.type === "parenthetical");
+  const action = firstScene.filter((b) => b.type === "action").at(-1);
+  const edited = blocks.filter((b) => b.id !== action.id).map((b) => (b.id === cue.id ? { ...b, text: "¿Vas a decirlo ya?" } : b));
+  const diff = diffBlocks(draft.blocks, edited);
+  assert.deepEqual(diff.rows.filter((r) => r.status !== "same").map((r) => [r.id, r.status]), [[cue.id, "changed"], [action.id, "removed"]]);
+  assert.equal(diff.summary.changedScenes, 1);
+  assert.equal(diff.summary.newScenes, 0);
+  assert.equal(diff.summary.changedCues, 1);
+  assert.match(diff.text, /^1 escena cambiada/);
+  // Palabra a palabra dentro del bloque: lo quitado y lo añadido, y lo demás igual
+  const words = diff.rows.find((r) => r.id === cue.id).parts;
+  assert.ok(words.some((p) => p.kind === "del") && words.some((p) => p.kind === "add") && words.some((p) => p.kind === "same"));
+  assert.deepEqual(wordDiff("uno dos tres", "uno tres cuatro").map((p) => [p.kind, p.text.trim()]), [["same", "uno"], ["del", "dos"], ["same", "tres"], ["add", "cuatro"]]);
+  assert.equal(diffBlocks(draft.blocks, blocks).text, "Sin cambios");
+  // Escena nueva y eliminada
+  const withNew = [...blocks, { id: "nuevo-h", type: "scene-heading", text: "INT. PATIO - DÍA" }, { id: "nuevo-a", type: "action", text: "Hace sol." }];
+  assert.equal(diffBlocks(draft.blocks, withNew).summary.newScenes, 1);
+  const fewer = blocks.slice(0, blocks.findIndex((b, i) => i > 0 && b.type === "scene-heading"));
+  assert.equal(diffBlocks(draft.blocks, fewer).summary.removedScenes, 2);
+
+  // Recuperar: los bloques vuelven iguales y con sus ids; las escenas siguen siendo las mismas para SET y ORDEN
+  const first = buildStudioProjectFromTrama(blocks, example.title);
+  const withIds = blocksFromProject(first);
+  const saved = createDraft({ name: "Con ids", blocks: withIds, title: example.title });
+  const changed = withIds.filter((b) => b.id !== withIds.find((x) => x.type === "action").id);
+  const restored = blocksOfDraft(saved);
+  assert.deepEqual(restored.map((b) => [b.id, b.text]), withIds.map((b) => [b.id, b.text]));
+  const active = (project) => project.scenes.filter((s) => s.status !== "missing");
+  const second = buildStudioProjectFromTrama(restored, example.title, buildStudioProjectFromTrama(changed, example.title, first));
+  assert.deepEqual(Object.fromEntries(active(second).map((s) => [s.heading, s.id])), Object.fromEntries(active(first).map((s) => [s.heading, s.id])));
+  // La copia no comparte objetos con el guion
+  restored[0].text = "OTRA COSA";
+  assert.notEqual(saved.blocks[0].text, "OTRA COSA");
+
+  // Guardado: versiones en modules.TRAMA.drafts; vuelven al abrir el .mordi; SET y ORDEN no las pierden
+  const auto = createDraft({ name: "Antes de recuperar «Primer borrador»", blocks, auto: true });
+  const project = buildStudioProjectFromTrama(blocks, example.title, undefined, "", { drafts: [draft, auto] });
+  assert.deepEqual(project.modules.TRAMA.drafts.map((d) => d.name), ["Primer borrador", "Antes de recuperar «Primer borrador»"]);
+  assert.deepEqual(screenplayExtrasFromProject(project).drafts, [draft, auto]);
+  const fromSet = importModuleData(project, "SET", { data: { plants: [] } }).project;
+  assert.deepEqual(screenplayExtrasFromProject(fromSet).drafts.map((d) => d.id), [draft.id, auto.id]);
+  const merged = mergeOwnModule(project, { ...fromSet, modules: { ...fromSet.modules, TRAMA: { screenplay: { blocks: [] } } } }, "SET", { baseWork: project.work });
+  assert.deepEqual(merged.modules.TRAMA.drafts.map((d) => d.id), [draft.id, auto.id]);
+  assert.deepEqual(screenplayExtrasFromProject(readProjectFile(writeProjectFile(project, { app: "TRAMA", appVersion: "t" })).project).drafts, [draft, auto]);
+  assert.deepEqual(sanitizeDrafts([{ id: "x", blocks: [{ id: "b", type: "action", text: 3 }, null] }, { id: "x", blocks: [] }, { blocks: [] }]).map((d) => [d.id, d.name, d.blocks.length]), [["x", "Versión", 1]]);
+
+  // Tamaño: se avisa pasados 5 MB solo en versiones
+  assert.equal(draftsTooBig([draft]), false);
+  assert.equal(draftsTooBig([{ blocks: [{ text: "x".repeat(6 * 1024 * 1024) }] }]), true);
+  assert.ok(draftsSize([draft]) > 500);
+  assert.match(formatBytes(6.4 * 1024 * 1024), /^6,4 MB$/);
+});
+
+test("Modo revisión: marca lo que cambia con la tanda actual, el PDF lleva asterisco y «Revisión azul» solo donde hay cambios, y «Limpiar marcas» las quita", async () => {
+  const { markChanges, clearMarks, emptyRevision, sanitizeRevision, latestColor, revisionHeader, revisionList, REVISION_COLORS } = await import("./revision.js");
+  const { buildScriptPdf } = await import("./exporters/pdfExporter.js");
+  const { screenplayExtrasFromProject } = await import("./studioExport.js");
+  const { importModuleData } = await import("../../../core/shared-data/studioProject.js");
+  const { writeProjectFile, readProjectFile } = await import("../../../core/shared-data/projectFile.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+  const cueBlock = blocks.find((b) => b.type === "dialogue");
+  const day = new Date("2026-12-03T12:00:00Z");
+
+  // Tandas: Azul, Rosa, Amarillo, Verde, Dorado y Blanco 2.ª
+  assert.deepEqual(REVISION_COLORS.map((c) => c.label), ["Azul", "Rosa", "Amarillo", "Verde", "Dorado", "Blanco 2.ª"]);
+  // Apagado: no marca nada
+  const off = emptyRevision();
+  const edited = blocks.map((b) => (b.id === cueBlock.id ? { ...b, text: `${b.text} Otra vez.` } : b));
+  assert.equal(markChanges(blocks, edited, off, day), off);
+  // Encendido (azul): solo el bloque cambiado; uno nuevo con texto también; uno nuevo vacío no; mover no marca
+  const on = { ...off, on: true, current: "azul" };
+  const marked = markChanges(blocks, edited, on, day);
+  assert.deepEqual(marked.marks, { [cueBlock.id]: "azul" });
+  assert.deepEqual(marked.history.map((h) => h.color), ["azul"]);
+  assert.equal(markChanges(edited, edited, marked, day), marked);
+  const more = markChanges(edited, [...edited, { id: "n1", type: "action", text: "Algo nuevo." }, { id: "n2", type: "action", text: "  " }], marked, day);
+  assert.deepEqual(Object.keys(more.marks).sort(), [cueBlock.id, "n1"].sort());
+  assert.deepEqual(markChanges(blocks, [blocks[1], blocks[0], ...blocks.slice(2)], on, day), on);
+  // Otra tanda: marca con la nueva y la lista de revisiones crece
+  const pink = markChanges(edited, edited.map((b) => (b.id === blocks[1].id ? { ...b, text: "Cambiada." } : b)), { ...marked, current: "rosa" }, day);
+  assert.equal(pink.marks[blocks[1].id], "rosa");
+  assert.deepEqual(pink.history.map((h) => h.color), ["azul", "rosa"]);
+  assert.equal(latestColor(pink, [cueBlock.id, blocks[1].id]), "rosa");
+  assert.equal(latestColor(pink, [cueBlock.id]), "azul");
+  assert.equal(latestColor(pink, ["nada"]), null);
+  assert.match(revisionHeader(marked, "azul"), /^Revisión azul · \d{1,2} dic 2026$/);
+  assert.match(revisionList(pink)[1], /^Rosa \(/);
+  // Limpiar marcas
+  assert.deepEqual(clearMarks(pink).marks, {});
+  assert.deepEqual(clearMarks(pink).history, []);
+  assert.equal(clearMarks(pink).on, true);
+  assert.deepEqual(sanitizeRevision({ on: 1, current: "morado", marks: { a: "rosa", b: "x" }, history: [{ color: "azul" }, { color: "zz" }] }), { on: true, current: "azul", marks: { a: "rosa" }, history: [{ color: "azul", date: "" }] });
+
+  // Se guardan en modules.TRAMA.revision, vuelven al abrir el .mordi y SET no las pierde
+  const project = buildStudioProjectFromTrama(edited, example.title, undefined, "", { revision: marked });
+  assert.deepEqual(screenplayExtrasFromProject(project).revision, marked);
+  const fromSet = importModuleData(project, "SET", { data: { plants: [] } }).project;
+  assert.deepEqual(screenplayExtrasFromProject(fromSet).revision, marked);
+  assert.deepEqual(screenplayExtrasFromProject(readProjectFile(writeProjectFile(project, { app: "TRAMA", appVersion: "t" })).project).revision, marked);
+
+  // PDF: asterisco en la línea cambiada, «Revisión azul» solo en la página con cambios y la lista en la portada
+  const pages = layoutScreenplay(edited);
+  const withMarks = (doc) => doc.internal.pages.slice(1).map((p) => p.join("\n"));
+  const clean = withMarks(buildScriptPdf(edited, "La cena", { revision: emptyRevision() }));
+  assert.ok(clean.every((p) => !/Revisi.{1,5}n azul/.test(p) && !p.includes("(*) Tj")));
+  const doc = buildScriptPdf(edited, "La cena", { revision: marked });
+  const out = withMarks(doc);
+  const expected = pages.map((page) => page.entries.some((entry) => entry.block.id === cueBlock.id));
+  assert.equal(doc.getNumberOfPages(), pages.length + 1);
+  expected.forEach((has, index) => {
+    const text = out[index + 1];
+    assert.equal(/Revisi.{1,5}n azul/.test(text), has, `cabecera de la página ${index + 1}`);
+    assert.equal(text.includes("(*) Tj"), has, `asterisco de la página ${index + 1}`);
+  });
+  assert.ok(expected.some(Boolean));
+  assert.ok(/Revisiones: Azul/.test(out[0]));
+  assert.ok(!/Revisiones/.test(clean[0]));
+});
+
+test("Marca de agua: sale en todas las páginas menos la portada, debajo del texto del guion, y no se guarda en el proyecto", async () => {
+  const { buildScriptPdf } = await import("./exporters/pdfExporter.js");
+  const { buildStoryPdf } = await import("./exporters/storyPdf.js");
+  const { emptyStory } = await import("./storyDocs.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const mark = "Copia para Festival de Málaga · Ana Gil";
+  const pagesOf = (doc) => doc.internal.pages.slice(1).map((p) => p.join("\n"));
+  const count = (text) => (text.match(/Copia para Festival de M/g) ?? []).length;
+
+  const doc = buildScriptPdf(example.blocks, "La cena", { author: "Juan", watermark: mark, notes: [{ page: 1, scene: "1A", quote: "", body: "Una nota", color: "Rosa", resolved: false }] });
+  const pages = pagesOf(doc);
+  assert.ok(pages.length >= 3);
+  assert.equal(count(pages[0]), 0); // la portada, sin marca
+  pages.slice(1).forEach((text, index) => assert.equal(count(text), 2, `página ${index + 2}: en diagonal y en el pie`));
+  // Se dibuja antes que el texto del guion: el guion queda por encima y se lee
+  assert.ok(pages[1].indexOf("Copia para Festival") < pages[1].indexOf("INT. SAL"));
+  assert.match(pages[1], /45|0\.7071/); // girada (matriz de rotación a 45 grados)
+  // Sin marca, nada
+  assert.ok(pagesOf(buildScriptPdf(example.blocks, "La cena", {})).every((text) => count(text) === 0));
+  // La de Historia: también, sin portada
+  const story = buildStoryPdf({ ...emptyStory(), logline: "Una frase." }, { title: "La cena", author: "Juan", watermark: mark }, ["logline"]);
+  const storyPages = pagesOf(story);
+  assert.deepEqual(storyPages.map(count), [0, 2]);
+  // No se guarda: ningún dato del proyecto la lleva
+  const project = buildStudioProjectFromTrama(example.blocks, example.title);
+  assert.equal(JSON.stringify(project).includes("Festival"), false);
 });

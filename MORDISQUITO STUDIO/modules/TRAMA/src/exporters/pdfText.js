@@ -50,3 +50,24 @@ export function guardDoc(doc) {
   doc.getTextWidth = (value) => width(clean(value));
   return doc;
 }
+
+// Marca de agua (opcional, no se guarda): el texto en diagonal y en gris claro, y en pequeño en el pie. Se dibuja ANTES del
+// contenido de la página para que el texto del guion quede por encima y se lea sin problema. No se pone en la portada.
+export function drawWatermark(doc, text) {
+  const label = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!label) return;
+  const width = doc.internal.pageSize.getWidth();
+  const height = doc.internal.pageSize.getHeight();
+  const font = doc.getFont();
+  const size = doc.getFontSize();
+  const color = doc.getTextColor();
+  // El tamaño se ajusta para que el texto quepa en la diagonal de la hoja.
+  doc.setFont("helvetica", "bold").setFontSize(10);
+  const unit = doc.getTextWidth(label) / 10;
+  const fit = Math.max(10, Math.min(46, 200 / unit));
+  doc.setFontSize(fit).setTextColor(225, 225, 225);
+  doc.text(label, width / 2, height / 2, { align: "center", angle: 45 });
+  doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(150, 150, 150);
+  doc.text(label, width / 2, height - 7, { align: "center", maxWidth: width - 40 });
+  doc.setFont(font.fontName, font.fontStyle).setFontSize(size).setTextColor(color);
+}

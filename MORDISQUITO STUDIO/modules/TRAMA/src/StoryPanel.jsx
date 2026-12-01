@@ -4,7 +4,7 @@ import { STORY_DOCS, approxPages, countWords, loglineGuide, toggleHeading, wrapS
 
 // Pestaña «Historia»: los documentos previos al guion. Texto sencillo: párrafos con una línea en blanco entre ellos,
 // «# Título», **negrita** y *cursiva* (los botones ponen las marcas). Nada bloquea: las guías son solo avisos.
-export default function StoryPanel({ story, scenesCount, onChange, onInclude, onStartTreatment, onExportPdf }) {
+export default function StoryPanel({ story, scenesCount, onChange, onInclude, onStartTreatment, onExportPdf, watermark = "", onWatermark = () => {} }) {
   const [current, setCurrent] = useState("idea");
   const area = useRef(null);
   const entry = STORY_DOCS.find((item) => item.key === current);
@@ -95,6 +95,10 @@ export default function StoryPanel({ story, scenesCount, onChange, onInclude, on
             </label>
           ))}
         </div>
+        <label className="story-watermark">
+          <span>Marca de agua (opcional)</span>
+          <input value={watermark} maxLength={80} placeholder="Copia para Festival de Málaga · Ana Gil" onChange={(event) => onWatermark(event.target.value)} />
+        </label>
         <button className="quiet-button" onClick={onExportPdf}>
           <FileDown size={15} />
           Exportar PDF de la historia

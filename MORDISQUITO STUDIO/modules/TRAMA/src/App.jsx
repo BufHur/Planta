@@ -71,6 +71,9 @@ import ReportsPanel from "./ReportsPanel.jsx";
 import StoryPanel from "./StoryPanel.jsx";
 import CardsBoard from "./CardsBoard.jsx";
 import { emptyStory, treatmentFromScenes } from "./storyDocs.js";
+import { REVISION_COLORS, clearMarks, emptyRevision, markChanges, revisionCss } from "./revision.js";
+import VersionsPanel, { VersionViewer } from "./VersionsPanel.jsx";
+import { DRAFTS_WARN_BYTES, blocksOfDraft, createDraft, diffBlocks, draftsSize, formatBytes, formatDraftDate } from "./drafts.js";
 import { cardOf, moveScene, newSceneAfter, newThreadId, threadCss } from "./cards.js";
 import { downloadStoryPdf } from "./exporters/storyPdf.js";
 import { downloadCardsPdf } from "./exporters/cardsPdf.js";
@@ -162,6 +165,8 @@ function loadInitialDocument() {
     story: emptyStory(),
     cards: {},
     threads: [],
+    drafts: [],
+    revision: emptyRevision(),
     language: "es",
     activeId: "b-1",
     blocks: STARTER_BLOCKS,
@@ -190,6 +195,8 @@ function signatureOf(blocks, title, author, bible, lists = {}) {
     lists.story ?? null,
     lists.cards ?? {},
     lists.threads ?? [],
+    (lists.drafts ?? []).map((draft) => `${draft.id}:${draft.name}`),
+    lists.revision ?? null,
   ]);
 }
 
@@ -274,6 +281,13 @@ function App() {
   // Escaleta: lista o tarjetas, y qué trama se ve.
   const [outlineMode, setOutlineMode] = useState("lista");
   const [threadFilter, setThreadFilter] = useState("all");
+  // Versiones (qué se está viendo o comparando), modo revisión y opciones del PDF (marca de agua: no se guarda).
+  const [versionView, setVersionView] = useState(null);
+  const skipRevision = useRef(false);
+  const skipRevisionTimer = useRef(0);
+  const prevBlocksRef = useRef(null);
+  const [pdfOptionsOpen, setPdfOptionsOpen] = useState(false);
+  const [watermark, setWatermark] = useState("");
   // Modo concentración: sin paneles, la línea actual a media altura (máquina de escribir) y, si se quiere, oscuro.
   const [focusMode, setFocusMode] = useState(false);
   const [focusDark, setFocusDark] = useState(() => {
@@ -352,12 +366,12 @@ function App() {
     savePending.current = false;
     const base = linkRef.current ? { project: linkRef.current.project, baseWork: linkRef.current.baseWork } : null;
     const blocks = getLiveBlocks();
-    const { author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads } = docRef.current;
+    const { author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision } = docRef.current;
     const { characterIds, characterAliases } = renameExtras(base?.project, idOverridesRef.current);
     // El título de la obra es de la carcasa: TRAMA envía el que leyó, sin tocarlo.
     const title = base?.project?.work?.title || docRef.current.title;
     saving.current = saving.current
-      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [], sceneNumbering: numberingMode ?? "", numberLock: numberLock ?? null, notes: notes ?? [], story: story ?? null, cards: cards ?? {}, threads: threads ?? [] }))
+      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [], sceneNumbering: numberingMode ?? "", numberLock: numberLock ?? null, notes: notes ?? [], story: story ?? null, cards: cards ?? {}, threads: threads ?? [], drafts: drafts ?? [], revision: revision ?? null }))
       .then((saved) => {
         idOverridesRef.current = {};
         const next = { ...(linkRef.current ?? {}), project: saved, baseWork: saved.work, fileName: "", readOnly: false, savedAt: clock() };
@@ -388,6 +402,7 @@ function App() {
         const next = { project, baseWork: project.work, fileName: "", readOnly: false, savedAt: null };
         linkRef.current = next;
         ignoreChange.current = true;
+        suppressRevisionMarks();
         historyRef.current = { undo: [], redo: [] };
         setLink(next);
         setDoc({ title: project.work.title || "", author: project.work.writer || "", bible: bibleFromProject(project), ...screenplayExtrasFromProject(project), language: "es", activeId: blocks[0].id, blocks, savedAt: null });
@@ -406,7 +421,7 @@ function App() {
     savePending.current = true;
     const timer = window.setTimeout(() => saveNowRef.current?.(), 100);
     return () => window.clearTimeout(timer);
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, embedded.status]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.drafts, doc.revision, embedded.status]);
 
   useEffect(() => {
     const flush = () => {
@@ -595,8 +610,93 @@ function App() {
     return String((doc.cards ?? {})[sceneId]?.summary ?? "").trim() || firstAction(doc.blocks, sceneId) || "";
   }
   function exportStoryPdf() {
-    downloadStoryPdf({ ...emptyStory(), ...(doc.story ?? {}) }, { title: doc.title, author: doc.author, language: doc.language });
+    downloadStoryPdf({ ...emptyStory(), ...(doc.story ?? {}) }, { title: doc.title, author: doc.author, language: doc.language, watermark });
   }
+
+  // --- Modo revisión: mientras está encendido, cada bloque que se escribe o cambia queda marcado con la tanda actual ---
+  // Los cambios que no son del usuario (abrir un archivo, deshacer, recuperar una versión) no se marcan.
+  function suppressRevisionMarks() {
+    skipRevision.current = true;
+    window.clearTimeout(skipRevisionTimer.current);
+    skipRevisionTimer.current = window.setTimeout(() => {
+      skipRevision.current = false;
+    }, 500);
+  }
+  useEffect(() => {
+    const previous = prevBlocksRef.current ?? doc.blocks;
+    prevBlocksRef.current = doc.blocks;
+    if (skipRevision.current || !doc.revision?.on || previous === doc.blocks) return;
+    patchDocument((current) => ({ ...current, revision: markChanges(previous, current.blocks, current.revision) }), { history: false });
+  }, [doc.blocks]);
+  function toggleRevision(on) {
+    patchDocument((current) => ({ ...current, revision: { ...(current.revision ?? emptyRevision()), on } }));
+  }
+  function setRevisionColor(color) {
+    patchDocument((current) => ({ ...current, revision: { ...(current.revision ?? emptyRevision()), current: color } }));
+  }
+  function clearRevisionMarks() {
+    const count = Object.keys(doc.revision?.marks ?? {}).length;
+    if (!count) return;
+    if (!window.confirm(`Se quitarán las ${count} marcas de revisión y la lista de revisiones. Ctrl+Z lo deshace. ¿Seguir?`)) return;
+    patchDocument((current) => ({ ...current, revision: clearMarks(current.revision ?? emptyRevision()) }));
+  }
+
+  // --- Versiones del guion ---
+  const drafts = doc.drafts ?? [];
+  function saveDraft() {
+    const name = window.prompt("Nombre de la versión (por defecto, la fecha)", formatDraftDate(new Date().toISOString()));
+    if (name === null) return;
+    const draft = createDraft({ name, blocks: getLiveBlocks(), title: doc.title, author: doc.author });
+    patchDocument((current) => ({ ...current, drafts: [...(current.drafts ?? []), draft] }), { history: false });
+    const total = draftsSize([...drafts, draft]);
+    setFileMessage(total > DRAFTS_WARN_BYTES ? `Versión «${draft.name}» guardada. Las versiones ya ocupan ${formatBytes(total)} en el proyecto: conviene borrar las que no necesites.` : `Versión «${draft.name}» guardada.`);
+  }
+  function recoverDraft(id) {
+    const draft = drafts.find((item) => item.id === id);
+    if (!draft || !draft.blocks.length) return;
+    if (!window.confirm(`El guion volverá a «${draft.name}». Antes se guarda el actual como versión automática y puedes deshacerlo con Ctrl+Z. ¿Seguir?`)) return;
+    const automatic = createDraft({ name: `Antes de recuperar «${draft.name}»`, blocks: getLiveBlocks(), title: doc.title, author: doc.author, auto: true });
+    const restored = blocksOfDraft(draft);
+    suppressRevisionMarks();
+    pendingCaretPlacement.current = "start";
+    patchDocument((current) => ({
+      ...current,
+      blocks: restored,
+      author: draft.author || current.author,
+      title: EMBEDDED ? current.title : draft.title || current.title,
+      activeId: restored[0].id,
+      drafts: [...(current.drafts ?? []), automatic],
+    }));
+    setVersionView(null);
+    setView("guion");
+    setFileMessage(`El guion volvió a «${draft.name}». El anterior quedó guardado como «${automatic.name}». Ctrl+Z lo deshace.`);
+  }
+  function renameDraft(id) {
+    const draft = drafts.find((item) => item.id === id);
+    if (!draft) return;
+    const name = window.prompt("Nuevo nombre de la versión", draft.name);
+    if (name === null || !name.trim()) return;
+    patchDocument((current) => ({ ...current, drafts: (current.drafts ?? []).map((item) => (item.id === id ? { ...item, name: name.trim() } : item)) }), { history: false });
+  }
+  function deleteDraft(id) {
+    const draft = drafts.find((item) => item.id === id);
+    if (!draft || !window.confirm(`¿Borrar la versión «${draft.name}»? No se puede deshacer.`)) return;
+    patchDocument((current) => ({ ...current, drafts: (current.drafts ?? []).filter((item) => item.id !== id) }), { history: false });
+    setVersionView((now) => (now?.draftId === id || now?.otherId === id ? null : now));
+  }
+  // La versión que se ve (solo lectura) o la comparación con el guion actual o con otra versión.
+  const versionData = useMemo(() => {
+    if (!versionView) return null;
+    const draft = drafts.find((item) => item.id === versionView.draftId);
+    if (!draft) return null;
+    if (versionView.mode === "view") {
+      return { mode: "view", title: draft.name, rows: draft.blocks.map((block) => ({ id: block.id, type: block.type, status: "same", parts: [{ text: block.text, kind: "same" }] })) };
+    }
+    const other = versionView.otherId === "current" ? null : drafts.find((item) => item.id === versionView.otherId);
+    if (versionView.otherId !== "current" && !other) return null;
+    const diff = diffBlocks(draft.blocks, other ? other.blocks : doc.blocks);
+    return { mode: "compare", title: draft.name, otherTitle: other ? `«${other.name}»` : "el guion actual", rows: diff.rows, summaryText: diff.text };
+  }, [versionView, drafts, doc.blocks]);
 
   // Informes: solo se calculan al abrir la pestaña.
   const report = useMemo(
@@ -641,8 +741,17 @@ function App() {
       minute: "2-digit",
     });
     const payload = { ...doc, savedAt };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.language, doc.activeId]);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Con muchas versiones guardadas el navegador puede quedarse sin sitio: se guarda el guion sin ellas (siguen en el archivo del proyecto).
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...payload, drafts: [] }));
+      } catch {
+        // sin almacenamiento
+      }
+    }
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.drafts, doc.revision, doc.language, doc.activeId]);
 
   // La hoja se encoge para caber cuando la ventana es estrecha (nunca por debajo del 55 %).
   useLayoutEffect(() => {
@@ -815,6 +924,7 @@ function App() {
   function undoDocumentChange() {
     const previous = historyRef.current.undo.at(-1);
     if (!previous) return false;
+    suppressRevisionMarks();
     setDoc((current) => {
       historyRef.current.undo = historyRef.current.undo.slice(0, -1);
       historyRef.current.redo = [
@@ -822,7 +932,7 @@ function App() {
         createDocSnapshot(current),
       ];
       pendingCaretPlacement.current = "end";
-      return { ...previous, savedAt: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) };
+      return { ...previous, drafts: current.drafts ?? previous.drafts, savedAt: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) };
     });
     return true;
   }
@@ -830,6 +940,7 @@ function App() {
   function redoDocumentChange() {
     const next = historyRef.current.redo.at(-1);
     if (!next) return false;
+    suppressRevisionMarks();
     setDoc((current) => {
       historyRef.current.redo = historyRef.current.redo.slice(0, -1);
       historyRef.current.undo = [
@@ -837,7 +948,7 @@ function App() {
         createDocSnapshot(current),
       ];
       pendingCaretPlacement.current = "end";
-      return { ...next, savedAt: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) };
+      return { ...next, drafts: current.drafts ?? next.drafts, savedAt: new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) };
     });
     return true;
   }
@@ -1286,13 +1397,14 @@ function App() {
     return doc.blocks.length <= 2 || window.confirm("Se cerrará el guion abierto. Si no lo has guardado, guárdalo antes. ¿Seguir?");
   }
 
-  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = emptyStory(), cards = {}, threads = [] } = {}) {
+  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = emptyStory(), cards = {}, threads = [], drafts = [], revision = emptyRevision() } = {}) {
+    suppressRevisionMarks();
     idOverridesRef.current = {};
     storeRenames(null, {});
     const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
     historyRef.current = { undo: [], redo: [] };
-    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads });
-    setDoc({ title, author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
+    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision });
+    setDoc({ title, author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
   }
 
   // Editar un campo de una ficha (por nombre de personaje). No llena el historial de deshacer.
@@ -1392,7 +1504,7 @@ function App() {
           // Con un proyecto abierto, el guion entra en él (sigue enlazado al archivo): las escenas con el
           // mismo encabezado conservan su id, y con él su planta y su plan.
           const adopted = adoptProjectScenes(blocks, open);
-          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [], sceneNumbering: doc.sceneNumbering ?? "", numberLock: doc.numberLock ?? null, notes: doc.notes ?? [], story: doc.story ?? emptyStory(), cards: doc.cards ?? {}, threads: doc.threads ?? [] });
+          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [], sceneNumbering: doc.sceneNumbering ?? "", numberLock: doc.numberLock ?? null, notes: doc.notes ?? [], story: doc.story ?? emptyStory(), cards: doc.cards ?? {}, threads: doc.threads ?? [], drafts: doc.drafts ?? [], revision: doc.revision ?? emptyRevision() });
           setFileMessage(
             `Guion importado dentro del proyecto «${doc.title}»: ${adopted.matched} escena${adopted.matched === 1 ? "" : "s"} conserva${adopted.matched === 1 ? "" : "n"} su planta y su plan` +
               (adopted.unmatched ? `; ${adopted.unmatched} del proyecto no tiene${adopted.unmatched === 1 ? "" : "n"} ya un encabezado igual.` : "."),
@@ -1435,6 +1547,8 @@ function App() {
         story: doc.story ?? null,
         cards: doc.cards ?? {},
         threads: doc.threads ?? [],
+        drafts: doc.drafts ?? [],
+        revision: doc.revision ?? null,
       });
       let handle = asCopy ? null : fileHandleRef.current;
       if (!handle && window.showSaveFilePicker) {
@@ -1709,6 +1823,7 @@ function App() {
     setLink(null);
     setFileMessage("");
     const first = createBlock("scene-heading", "INT. NUEVA ESCENA - DIA");
+    suppressRevisionMarks();
     historyRef.current = { undo: [], redo: [] };
     setDoc({
       title: "GUION SIN TÍTULO",
@@ -1722,6 +1837,8 @@ function App() {
       story: emptyStory(),
       cards: {},
       threads: [],
+      drafts: [],
+      revision: emptyRevision(),
       language: doc.language,
       activeId: first.id,
       blocks: [first, createBlock("action", "")],
@@ -2042,24 +2159,48 @@ function App() {
               <span className="btn-label">Guardar como…</span>
             </button>
           )}
-          {(doc.notes ?? []).length > 0 && (
-            <label className="pdf-notes-toggle" title="Poner las notas al final del PDF, con su página y su escena">
-              <input type="checkbox" checked={includeNotesInPdf} onChange={(event) => setIncludeNotesInPdf(event.target.checked)} />
-              <span>Con notas</span>
-            </label>
-          )}
+          <div className="pdf-options">
+            <button
+              className={pdfOptionsOpen ? "icon-button active" : "icon-button"}
+              aria-haspopup="true"
+              aria-expanded={pdfOptionsOpen}
+              aria-label="Opciones del PDF"
+              title="Opciones del PDF: notas y marca de agua"
+              onClick={() => setPdfOptionsOpen((open) => !open)}
+            >
+              <ChevronDown size={16} />
+            </button>
+            {pdfOptionsOpen && (
+              <div className="pdf-popover" role="dialog" aria-label="Opciones del PDF" onKeyDown={(event) => event.key === "Escape" && setPdfOptionsOpen(false)}>
+                {(doc.notes ?? []).length > 0 && (
+                  <label className="pdf-notes-toggle" title="Poner las notas al final del PDF, con su página y su escena">
+                    <input type="checkbox" checked={includeNotesInPdf} onChange={(event) => setIncludeNotesInPdf(event.target.checked)} />
+                    <span>Con notas</span>
+                  </label>
+                )}
+                <label className="pdf-watermark">
+                  <span>Marca de agua (opcional)</span>
+                  <input value={watermark} maxLength={80} placeholder="Copia para Festival de Málaga · Ana Gil" onChange={(event) => setWatermark(event.target.value)} />
+                  <small>En diagonal y en gris claro, en todas las páginas menos la portada. No se guarda.</small>
+                </label>
+              </div>
+            )}
+          </div>
           <button
             className="primary-button"
-            onClick={() =>
+            onClick={() => {
+              setPdfOptionsOpen(false);
               downloadPdf(getLiveBlocks(), doc.title, {
+                watermark,
+                revision: doc.revision,
                 notes: includeNotesInPdf ? notesForPdf(placedNotes, doc.blocks) : [],
                 author: doc.author,
                 production: link?.project?.work?.production,
                 language: doc.language,
                 sceneNumbering: numberingMode,
                 numberLock: doc.numberLock,
-              })
-            }
+              });
+            }}
           >
             <FileDown size={16} />
             {copy.exportPdf}
@@ -2210,6 +2351,9 @@ function App() {
             <button className={view === "historia" ? "tool-tab active" : "tool-tab"} onClick={() => setView("historia")}>
               Historia
             </button>
+            <button className={view === "versiones" ? "tool-tab active" : "tool-tab"} onClick={() => { syncEditorBlocks(null); setView("versiones"); setVersionView(null); }}>
+              Versiones
+            </button>
             <button className={view === "informes" ? "tool-tab active" : "tool-tab"} onClick={() => setView("informes")}>
               Informes
             </button>
@@ -2258,6 +2402,26 @@ function App() {
             />
           )}
 
+          {view === "versiones" && (
+            versionData ? (
+              <VersionViewer {...versionData} onBack={() => { setVersionView(null); setView("guion"); }} />
+            ) : (
+              <VersionsPanel
+                drafts={drafts}
+                current={{ pages: pageCount, scenes: scenes.length }}
+                onSave={saveDraft}
+                onView={(id) => setVersionView({ mode: "view", draftId: id })}
+                onCompare={(id, otherId) => {
+                  syncEditorBlocks(null);
+                  setVersionView({ mode: "compare", draftId: id, otherId });
+                }}
+                onRecover={recoverDraft}
+                onRename={renameDraft}
+                onDelete={deleteDraft}
+              />
+            )
+          )}
+
           {view === "historia" && (
             <StoryPanel
               story={{ ...emptyStory(), ...(doc.story ?? {}) }}
@@ -2266,6 +2430,8 @@ function App() {
               onInclude={setStoryInclude}
               onStartTreatment={startTreatment}
               onExportPdf={exportStoryPdf}
+              watermark={watermark}
+              onWatermark={setWatermark}
             />
           )}
 
@@ -2422,6 +2588,7 @@ function App() {
                       fragment={{ from, to, more, contCue }}
                       sceneCode={block.type === "scene-heading" ? numbering.get(block.id)?.label : null}
                       noteMarks={noteMarks.get(block.id)}
+                      revisionColor={doc.revision?.marks?.[block.id] ?? null}
                       label={block.dual && block.type === "character" ? `${labels[block.type]} ⇄ doble` : labels[block.type]}
                       active={block.id === doc.activeId}
                       suggestion={suggest?.blockId === block.id ? suggest : null}
@@ -2493,6 +2660,25 @@ function App() {
                 {labels[type]}
               </button>
             ))}
+          </div>
+
+          <div className="revision-box">
+            <label className="revision-switch" title="Cada bloque que escribas o cambies quedará marcado con la tanda de color">
+              <input type="checkbox" checked={Boolean(doc.revision?.on)} onChange={(event) => toggleRevision(event.target.checked)} />
+              <span>Modo revisión</span>
+            </label>
+            {doc.revision?.on && (
+              <div className="revision-options">
+                <select value={doc.revision.current} onChange={(event) => setRevisionColor(event.target.value)} aria-label="Tanda de la revisión">
+                  {REVISION_COLORS.map((color) => <option key={color.key} value={color.key}>{color.label}</option>)}
+                </select>
+              </div>
+            )}
+            {Object.keys(doc.revision?.marks ?? {}).length > 0 && (
+              <button className="quiet-button" onClick={clearRevisionMarks}>
+                Limpiar marcas ({Object.keys(doc.revision.marks).length})
+              </button>
+            )}
           </div>
 
           <PanelHeader title={copy.metadata} number="04" compact />
@@ -2689,6 +2875,7 @@ function ScreenplayBlock({
   fragment,
   sceneCode,
   noteMarks,
+  revisionColor,
   suggestion,
   onPickSuggestion,
   setRef,
@@ -2703,9 +2890,12 @@ function ScreenplayBlock({
         </div>
       )}
       <div
-        className={`block-shell ${block.type} ${active ? "active" : ""}`}
-        style={{ marginTop: `${before * SCREENPLAY_PAGE.lineHeightPx}px` }}
+        className={`block-shell ${block.type} ${active ? "active" : ""}${revisionColor ? " revised" : ""}`}
+        style={{ marginTop: `${before * SCREENPLAY_PAGE.lineHeightPx}px`, ...(revisionColor ? { "--rev-color": revisionCss(revisionColor) } : {}) }}
       >
+        {revisionColor && (
+          <span className="rev-mark" contentEditable={false} aria-hidden="true" title="Cambiado en una revisión">*</span>
+        )}
         {from === 0 && (
           <span className="block-label" contentEditable={false}>
             {label}
@@ -3083,6 +3273,8 @@ function createDocSnapshot(doc) {
     story: doc.story ?? emptyStory(),
     cards: doc.cards ?? {},
     threads: doc.threads ?? [],
+    drafts: doc.drafts ?? [],
+    revision: doc.revision ?? emptyRevision(),
     language: doc.language,
     activeId: doc.activeId,
     blocks: doc.blocks.map((block) => ({ ...block })),
@@ -3090,7 +3282,7 @@ function createDocSnapshot(doc) {
 }
 
 function hasMeaningfulDocumentChange(current, next) {
-  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames || (current.sceneNumbering ?? "") !== (next.sceneNumbering ?? "") || current.numberLock !== next.numberLock || current.notes !== next.notes || current.story !== next.story || current.cards !== next.cards || current.threads !== next.threads) return true;
+  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames || (current.sceneNumbering ?? "") !== (next.sceneNumbering ?? "") || current.numberLock !== next.numberLock || current.notes !== next.notes || current.story !== next.story || current.cards !== next.cards || current.threads !== next.threads || current.drafts !== next.drafts || current.revision !== next.revision) return true;
   if (current.blocks.length !== next.blocks.length) return true;
   return current.blocks.some((block, index) => {
     const nextBlock = next.blocks[index];

@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
-import { guardDoc } from "./pdfText.js";
+import { drawWatermark, guardDoc } from "./pdfText.js";
+import { latestColor, revisionHeader, revisionList } from "../revision.js";
 import { MORE_TEXT, SCREENPLAY_PAGE, blockTextLines, layoutScreenplay } from "../screenplayFormat.js";
 import { sceneNumbering } from "../studioExport.js";
 
@@ -29,20 +30,39 @@ const COVER_TEXT = {
   en: { by: "Written by", version: "Version of" },
 };
 
-// options: { author, production, language, date } — todo opcional.
+// Asterisco de «línea cambiada» en el margen derecho (modo revisión).
+const REVISION_MARK_X = 200;
+
+// options: { author, production, language, date, watermark, revision, notes } — todo opcional.
+// `revision`: { marks, history } del modo revisión: asterisco en cada línea cambiada, «Revisión azul · fecha» en la
+// cabecera de esas páginas y la lista de revisiones en la portada. Sin colorear el papel (se imprime en blanco y negro).
 export function downloadPdf(blocks, title, options = {}) {
+  buildScriptPdf(blocks, title, options).save(`${title || "guion"}.pdf`);
+}
+
+export function buildScriptPdf(blocks, title, options = {}) {
   const doc = guardDoc(new jsPDF({ unit: "mm", format: "a4" }));
   doc.setFont("courier", "normal");
   doc.setFontSize(12);
 
-  addCoverPage(doc, title, options);
+  const revision = options.revision ?? null;
+  const revised = new Set(Object.keys(revision?.marks ?? {}));
+  const hasRevision = revised.size > 0;
+  addCoverPage(doc, title, { ...options, revisions: hasRevision ? revisionList(revision) : [] });
 
   const codes = sceneNumbering(blocks, { mode: options.sceneNumbering, lock: options.numberLock });
   layoutScreenplay(blocks).forEach((page, pageIndex) => {
     doc.addPage();
+    drawWatermark(doc, options.watermark);
     doc.setFont("courier", "normal");
     doc.setFontSize(12);
     addPageNumber(doc, pageIndex + 1);
+    // Las páginas con cambios llevan la tanda en la cabecera: «Revisión azul · 3 dic 2026».
+    const color = hasRevision ? latestColor(revision, page.entries.map((entry) => entry.block.id)) : null;
+    if (color) {
+      doc.setFontSize(10).text(revisionHeader(revision, color), 38.1, 12.7);
+      doc.setFontSize(12);
+    }
 
     let line = 0;
     page.entries.forEach(({ block, before, from, to, more, contCue }) => {
@@ -59,10 +79,13 @@ export function downloadPdf(blocks, title, options = {}) {
         // Si un bloque enorme no cabe en la página, sigue en otra hoja en vez de salirse.
         if (line >= SCREENPLAY_PAGE.maxLines + 3) {
           doc.addPage();
+          drawWatermark(doc, options.watermark);
+          doc.setFont("courier", "normal").setFontSize(12);
           addPageNumber(doc, `${pageIndex + 1}`);
           line = 0;
         }
         const y = PAGE.top + line * SCREENPLAY_PAGE.lineMm;
+        if (revised.has(block.id)) doc.text("*", REVISION_MARK_X, y);
         if (format.align === "right") doc.text(value, format.x + format.width, y, { align: "right" });
         else doc.text(value, format.x, y);
         if (block.type === "scene-heading" && from === 0 && lineIndex === 0 && codes.get(block.id)?.label) {
@@ -78,22 +101,24 @@ export function downloadPdf(blocks, title, options = {}) {
       }
     });
   });
-  if (options.notes?.length) addNotesPages(doc, options.notes);
-  doc.save(`${title || "guion"}.pdf`);
+  if (options.notes?.length) addNotesPages(doc, options.notes, options.watermark);
+  return doc;
 }
 
 // Notas del guion al final del PDF: una por entrada, con su página, su escena, el fragmento y el texto.
-function addNotesPages(doc, notes) {
+function addNotesPages(doc, notes, watermark = "") {
   const left = 25;
   const width = PAGE.width - 2 * left;
   const bottom = 280;
   doc.addPage();
+  drawWatermark(doc, watermark);
   let y = 30;
   doc.setFont("helvetica", "bold").setFontSize(13).text("NOTAS DEL GUION", left, y);
   y += 10;
   const need = (height) => {
     if (y + height <= bottom) return;
     doc.addPage();
+    drawWatermark(doc, watermark);
     y = 25;
   };
   notes.forEach((note, index) => {
@@ -120,7 +145,7 @@ function addNotesPages(doc, notes) {
 }
 
 // Portada: título, «Escrito por» y autor en el centro; productora y fecha abajo.
-export function addCoverPage(doc, title, { author = "", production = "", language = "es", date = new Date() } = {}) {
+export function addCoverPage(doc, title, { author = "", production = "", language = "es", date = new Date(), revisions = [] } = {}) {
   const text = COVER_TEXT[language] ?? COVER_TEXT.es;
   const center = PAGE.width / 2;
 
@@ -145,6 +170,11 @@ export function addCoverPage(doc, title, { author = "", production = "", languag
     });
   }
 
+  // Lista de revisiones (modo revisión): «Revisiones: Azul (3 dic 2026) · Rosa (5 dic 2026)».
+  if (revisions.length) {
+    doc.setFontSize(9);
+    doc.text(doc.splitTextToSize(`Revisiones: ${revisions.join(" · ")}`, 150), center, PAGE.height - 45, { align: "center" });
+  }
   doc.setFontSize(10);
   const when = date.toLocaleDateString(language === "en" ? "en-GB" : "es-ES", { day: "numeric", month: "long", year: "numeric" });
   doc.text(`${text.version} ${when}`, 195.58, PAGE.height - 20, { align: "right" });

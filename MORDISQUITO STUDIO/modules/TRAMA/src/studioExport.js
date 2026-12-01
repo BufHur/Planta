@@ -9,6 +9,8 @@ import { SCREENPLAY_PAGE, layoutScreenplay } from "./screenplayFormat.js";
 import { sanitizeNotes } from "./notes.js";
 import { isEmptyStory, sanitizeStory } from "./storyDocs.js";
 import { cardSummary, sanitizeCards, sanitizeThreads } from "./cards.js";
+import { sanitizeDrafts } from "./drafts.js";
+import { isEmptyRevision, sanitizeRevision } from "./revision.js";
 import {
   createBlock,
   deriveCharacters,
@@ -54,7 +56,7 @@ export function bibleFromProject(project) {
   return bible;
 }
 
-export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {}, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = null, cards = {}, threads = [] } = {}) {
+export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {}, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = null, cards = {}, threads = [], drafts = [], revision = null } = {}) {
   const scenes = deriveScenes(blocks, { knownCharacters });
   const numbering = sceneNumbering(blocks, { lock: numberLock });
   const measures = sceneMeasures(blocks);
@@ -139,6 +141,9 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
       ...(story && !isEmptyStory(story) ? { story: sanitizeStory(story) } : {}),
       ...(Object.keys(cards ?? {}).length ? { cards: sanitizeCards(cards) } : {}),
       ...(threads?.length ? { threads: sanitizeThreads(threads) } : {}),
+      // Fase 3: versiones del guion y modo revisión (marcas por bloque).
+      ...(drafts?.length ? { drafts: sanitizeDrafts(drafts) } : {}),
+      ...(revision && !isEmptyRevision(revision) ? { revision: sanitizeRevision(revision) } : {}),
     },
   };
 }
@@ -159,6 +164,8 @@ export function screenplayExtrasFromProject(project) {
     story: sanitizeStory(project?.modules?.TRAMA?.story),
     cards: sanitizeCards(project?.modules?.TRAMA?.cards),
     threads: sanitizeThreads(project?.modules?.TRAMA?.threads),
+    drafts: sanitizeDrafts(project?.modules?.TRAMA?.drafts),
+    revision: sanitizeRevision(project?.modules?.TRAMA?.revision),
   };
 }
 

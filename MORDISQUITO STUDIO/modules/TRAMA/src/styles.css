@@ -1393,3 +1393,53 @@ button {
 .card-notes { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; padding: 0 5px; border-radius: 9px; background: var(--mordisco-suave, #f1e1dd); color: var(--mordisco, #8b2e23); font-size: 11px; font-weight: 600; vertical-align: middle; }
 .card-actions .icon-button { min-width: 28px; min-height: 26px; }
 .card-actions .icon-button:disabled { opacity: 0.35; cursor: default; }
+
+/* Versiones */
+.versions-panel, .version-viewer { width: min(100%, 820px); margin: 64px auto 24px; padding: 0 12px; display: grid; gap: 10px; }
+.versions-head { display: grid; gap: 6px; justify-items: start; }
+.versions-hint, .versions-now { margin: 0; font-size: 12.5px; color: var(--piedra, #6f6f6f); }
+.versions-warning { margin: 0; padding: 8px 10px; background: var(--aviso, #fff8e8); border: 1px solid var(--aviso-borde, #c58d42); font-size: 12.5px; }
+.versions-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.version { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line, rgba(17,17,17,0.13)); background: var(--papel-claro, #faf8f3); }
+.version.auto { border-style: dashed; }
+.version-main { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.version-main small { color: var(--piedra, #6f6f6f); }
+.version-auto { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--piedra, #6f6f6f); border: 1px solid var(--line, rgba(17,17,17,0.2)); padding: 0 5px; }
+.version-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.version-actions .quiet-button { min-height: 28px; padding: 0 8px; font-size: 11.5px; }
+.version-actions select { min-height: 28px; font-size: 11.5px; }
+.version-banner { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; background: var(--aviso, #fff8e8); border: 1px solid var(--aviso-borde, #c58d42); font-size: 13px; }
+.version-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.version-legend ins { background: #cfe9cf; text-decoration: underline; padding: 0 3px; }
+.version-legend del { background: #f3d1cc; color: #8b2e23; padding: 0 3px; }
+.version-count { min-width: 54px; text-align: center; color: var(--piedra, #6f6f6f); }
+.version-page { width: 100%; padding: 36px 44px; background: var(--white, #fff); border: 1px solid var(--line, rgba(17,17,17,0.13)); font-family: "Courier Prime", "Courier New", monospace; font-size: 13px; line-height: 1.35; }
+.draft-row { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.draft-row.heading { font-weight: 700; text-transform: uppercase; margin-top: 18px; }
+.draft-row.character { margin-left: 38%; text-transform: uppercase; margin-bottom: 0; }
+.draft-row.dialogue { margin-left: 22%; margin-right: 18%; }
+.draft-row.parenthetical { margin-left: 30%; margin-bottom: 0; }
+.draft-row.transition { text-align: right; text-transform: uppercase; }
+.draft-row.added, .draft-row.removed, .draft-row.changed { border-left: 3px solid var(--mordisco, #8b2e23); padding-left: 8px; }
+.draft-row.removed { opacity: 0.85; }
+.draft-row.current-change { outline: 2px solid var(--mordisco, #8b2e23); outline-offset: 2px; }
+.draft-row ins { background: #cfe9cf; text-decoration: underline; text-decoration-color: #2f8a3d; }
+.draft-row del { background: #f3d1cc; color: #8b2e23; text-decoration: line-through; }
+
+/* Modo revisión */
+.revision-box { display: grid; gap: 6px; margin: 10px 0; padding: 8px 10px; border: 1px solid var(--line, rgba(17,17,17,0.13)); }
+.revision-switch { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; }
+.revision-options select { width: 100%; min-height: 28px; }
+.block-shell.revised .screenplay-block { color: var(--rev-color); }
+.block-shell .rev-mark { position: absolute; right: -26px; top: 0; color: var(--rev-color); font-weight: 700; font-family: "Courier Prime", "Courier New", monospace; }
+.app-shell.focus-dark .block-shell.revised .screenplay-block, .app-shell.focus-dark .screenplay-page .block-shell.revised .screenplay-block { color: var(--rev-color); }
+
+/* Opciones del PDF y marca de agua */
+.pdf-options { position: relative; display: inline-flex; }
+.pdf-popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: grid; gap: 8px; width: 300px; padding: 10px 12px; background: var(--papel-claro, #faf8f3); border: 1px solid var(--line, rgba(17,17,17,0.2)); box-shadow: 0 4px 14px rgba(0,0,0,0.18); }
+.pdf-watermark, .story-watermark { display: grid; gap: 3px; font-size: 12px; }
+.pdf-watermark small { color: var(--piedra, #6f6f6f); }
+.story-watermark input { max-width: 380px; }
+
+/* Con muchas pestañas, la tira se parte en dos filas en vez de salirse por los lados */
+.floating-tools { flex-wrap: wrap; justify-content: center; left: 16px; right: 16px; width: auto; transform: none; }
