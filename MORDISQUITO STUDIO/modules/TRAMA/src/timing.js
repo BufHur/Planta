@@ -15,6 +15,19 @@ export function formatClock(seconds) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
+// La cuenta de tiempos del guion: una sola, de aquí salen la lista de escenas (cada duración y el total), la barra de estado y
+// el mapa del guion, así que coinciden siempre. Devuelve { per: Map(idEscena → segundos), total }.
+export function sceneDurations(sceneIds, measures) {
+  const per = new Map();
+  let total = 0;
+  sceneIds.forEach((id) => {
+    const seconds = sceneSeconds(measures.get(id)?.pageEighths);
+    per.set(id, seconds);
+    total += seconds;
+  });
+  return { per, total };
+}
+
 // Duración total del guion y segundo en el que empieza el bloque activo: lo anterior (escenas enteras) más el reparto
 // del tiempo de su escena según lo escrito antes del bloque. `measures` es el mapa idEscena → { pageEighths }.
 export function timePosition(blocks, measures, activeId) {

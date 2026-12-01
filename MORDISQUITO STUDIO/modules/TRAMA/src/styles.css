@@ -1706,3 +1706,4 @@ button {
 .character-color { display: grid; gap: 4px; }
 .character-color span { color: var(--muted); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
 .character-color .thread-colors { display: flex; flex-wrap: wrap; gap: 4px; }
+.map-ruler .map-total { left: auto; right: 6px; background: var(--paper-soft); padding-left: 6px; color: var(--ink); font-weight: 600; transform: none; }

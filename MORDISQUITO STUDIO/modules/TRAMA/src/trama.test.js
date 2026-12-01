@@ -2358,3 +2358,30 @@ test("Notas con autor y tipo (Profesor, Dirección, Producción, Propia): se gua
   assert.equal(isEmptySheet({ ...emptySheet(), conflict: "Le quiere pero no quiere esperar" }), false);
   assert.equal(isEmptySheet(emptySheet()), true);
 });
+
+test("Duración: la lista de escenas, la barra de estado y el mapa salen de la misma cuenta y coinciden siempre", async () => {
+  const T = await import("./timing.js");
+  const { sceneMeasures } = await import("./studioExport.js");
+  const { buildScriptMap } = await import("./scriptMap.js");
+  const { deriveScenes } = await import("./screenplayRules.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay().blocks;
+  // Un guion largo, con una escena vacía y un diálogo larguísimo que se parte entre páginas
+  const long = [
+    ...example,
+    { id: "vacia", type: "scene-heading", text: "" },
+    { id: "h9", type: "scene-heading", text: "EXT. CALLE - DÍA" },
+    ...Array.from({ length: 70 }, (_, i) => ({ id: `a${i}`, type: i % 2 ? "action" : "dialogue", text: `Línea ${i} de una escena larga que ocupa bastante sitio en la página.` })),
+  ];
+  for (const blocks of [example, long]) {
+    const measures = sceneMeasures(blocks);
+    const scenes = deriveScenes(blocks);
+    const ids = scenes.map((s) => s.id);
+    const d = T.sceneDurations(ids, measures);
+    // Suma de las duraciones que enseña la lista = total de la lista = total de la barra de estado = total del mapa
+    assert.equal([...d.per.values()].reduce((s, v) => s + v, 0), d.total);
+    assert.equal(T.timePosition(blocks, measures, blocks[0].id).total, d.total);
+    const map = buildScriptMap(ids.map((id) => ({ id, eighths: measures.get(id)?.pageEighths ?? 0 })));
+    assert.equal(T.sceneSeconds(map.eighths), d.total - 0);
+    assert.equal(T.formatClock(T.sceneSeconds(map.eighths)), T.formatClock(d.total));
+  }
+});

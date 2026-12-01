@@ -73,7 +73,7 @@ import ScriptMap from "./ScriptMap.jsx";
 import { OutlineAct, OutlineSequence, OutlineSummary } from "./OutlineRows.jsx";
 import { actRowText, blockLevels, insertNoteLines } from "./outline.js";
 import { actTargets, buildScriptMap, cursorPercent, pagesText, realPages } from "./scriptMap.js";
-import { NUMBERED_TYPES, formatClock, keyHelp, shortcutModifier, sceneSeconds, timePosition, typeForDigit } from "./timing.js";
+import { NUMBERED_TYPES, formatClock, keyHelp, sceneDurations, shortcutModifier, sceneSeconds, timePosition, typeForDigit } from "./timing.js";
 import { SUB_VIEWS, VIEWS, defaultViewOf, groupOfView } from "./views.js";
 import CharacterSheets from "./CharacterSheets.jsx";
 import FindBar from "./FindBar.jsx";
@@ -2362,7 +2362,8 @@ function App() {
   const sheetCues = sheetSelected && view === "personajes" ? characterCues(doc.blocks, sheetSelected, { numbering }) : [];
   const sheetWords = sheetCues.reduce((total, cue) => total + cue.parts.filter((part) => part.type === "dialogue").reduce((sum, part) => sum + (part.text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length, 0), 0);
   // Dónde estás: página, tiempo (aproximado) y total.
-  const timeInfo = timePosition(doc.blocks, measures, activeBlock?.id);
+  const durations = sceneDurations(scenes.map((scene) => scene.id), measures);
+  const timeInfo = { ...timePosition(doc.blocks, measures, activeBlock?.id), total: durations.total };
   const activePage = Math.max(1, paginatedBlocks.findIndex((page) => page.entries.some((entry) => entry.block.id === activeBlock?.id)) + 1);
   // Ir a una de las cinco vistas (o a una de las internas que agrupan).
   function goView(next) {
@@ -2662,6 +2663,7 @@ function App() {
         {showMapHere && !focusMode && (
           <ScriptMap
             map={scriptMap}
+            totalText={formatClock(durations.total)}
             cursor={cursorPercent(scriptMap, doc.blocks, activeBlock?.id)}
             activeId={activeScene?.id}
             open={showMap}
@@ -2737,7 +2739,7 @@ function App() {
                       <span className="scene-body">
                         <span className="scene-top">
                           <strong className={shortTitle ? "scene-short" : "scene-heading-title"}>{sceneThreads.get(scene.id) && <i className="thread-dot first" style={{ background: sceneThreads.get(scene.id).css }} title={sceneThreads.get(scene.id).name || "Trama"} />}{shortTitle || scene.title}</strong>
-                          <em className="scene-time" title="Duración aproximada">{formatClock(sceneSeconds(measures.get(scene.id)?.pageEighths))}</em>
+                          <em className="scene-time" title="Duración aproximada">{formatClock(durations.per.get(scene.id) ?? 0)}</em>
                         </span>
                         {shortTitle && <small className="scene-heading-line">{scene.title}</small>}
                         {first && <small className="scene-first">{first}</small>}
@@ -3407,7 +3409,7 @@ function App() {
               </div>
               <div>
                 <dt>Duración</dt>
-                <dd>{formatClock(sceneSeconds(measures.get(activeScene?.id)?.pageEighths))}</dd>
+                <dd>{formatClock(durations.per.get(activeScene?.id) ?? 0)}</dd>
               </div>
               <div>
                 <dt>Localización</dt>

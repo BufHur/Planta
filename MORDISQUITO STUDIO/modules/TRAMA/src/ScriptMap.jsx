@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 // Mapa del guion en carriles: páginas, actos, secuencias y escenas a la misma escala. Cada escena lleva el color de su trama; la
 // raya roja es donde estás; un clic en una escena va a ella; se oculta con la flecha. Con un solo nivel (sin actos ni
 // secuencias) quedan solo las páginas y las escenas, en filas finas.
-export default function ScriptMap({ map, cursor, activeId, open, onToggle, onGo }) {
+export default function ScriptMap({ map, cursor, activeId, open, onToggle, onGo, totalText = "" }) {
   if (map.scenes.length === 0) return null;
   const lanes = [
     ["Páginas", "ruler"],
@@ -22,6 +22,7 @@ export default function ScriptMap({ map, cursor, activeId, open, onToggle, onGo 
           <div className="map-lanes">
             <div className="map-lane map-ruler">
               {map.ticks.map((tick) => <span key={tick.label} style={{ left: `${tick.percent}%` }}>{tick.label}</span>)}
+              {totalText && <span className="map-total" title="Duración total aproximada">Duración total {totalText}</span>}
             </div>
             {map.acts.length > 0 && (
               <div className="map-lane">
