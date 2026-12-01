@@ -144,8 +144,19 @@ decide en el chat central).
   - Marca de agua centrada en el PDF del guion y en el de Historia.
 
   Revisado por el central abriendo el PDF.
-- Siguiente según este estudio: puntos 12 a 14 (estructura en actos, línea de tiempo y
-  relaciones entre personajes), páginas bloqueadas (21A) si Juan las pide, y la fase 4.
+- 01-12-2026: puntos 12 a 14, según `TRAMA-FASE-4.md` (0cafc78, 072724a, b755486 y retoque):
+  - Estructura: tres actos, Save the Cat, viaje del héroe o personalizada, con mapa por páginas
+    y guía suave.
+  - Línea de tiempo: orden del guion frente a orden de la historia, con flashbacks.
+  - Mapa de relaciones entre personajes, con PDF.
+
+  Revisado por el central en la aplicación única y abriendo el PDF.
+- Siguiente según este estudio:
+  - Fase 4 original: series con episodios, otros formatos (teatro, radio, cómic), importar PDF
+    y Word, y lectura en voz alta.
+  - Páginas bloqueadas (21A), si Juan las pide.
+  - Lo que solo hace la suite: marcar elementos del guion para el desglose de ORDEN (punto 24),
+    que se diseña en el central con ORDEN.
 
 ## Recomendación del central
 
