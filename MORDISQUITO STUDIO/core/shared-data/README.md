@@ -121,6 +121,9 @@ dos veces al mismo sitio).
   exista, SET la guarda en su apartado.
 - **ORDEN** guarda días y orden de rodaje en `modules.ORDEN` y se apoya en
   `scenesByLocation`.
+- **Desglose**: las categorías son comunes (`breakdownCategories.js`). TRAMA etiqueta el guion
+  y deja en `modules.TRAMA.breakdown` los elementos de cada escena. ORDEN los lee, sin
+  escribirlos, y los pasa a su hoja de desglose. Ver `docs/ETIQUETAS-DESGLOSE.md`.
 
 ## Versión 1
 
