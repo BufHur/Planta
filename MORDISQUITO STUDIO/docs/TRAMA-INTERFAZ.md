@@ -173,6 +173,35 @@ panel «Propiedades» y un único botón rojo para exportar):
 - **Modo concentración**: solo la página y la barra de estado.
 - Nada nuevo en datos: es una **reorganización de la pantalla**. Las funciones ya existen.
 
+## Las pestañas de Final Draft (cinta de Windows) y las nuestras
+
+Juan pasó las diez pestañas de Final Draft. Cada función tiene una casa lógica, «Inicio» junta
+lo más usado, los grupos llevan nombre y Producción va aparte. No copiamos lo malo:
+- La cinta abierta se come la pantalla. La nuestra irá **plegada por defecto**: solo los nombres
+  de las pestañas, y se abre al hacer clic, como en Word.
+- Repeticiones (Ortografía en dos sitios, Pegar en dos sitios).
+- Botones grises sin explicar.
+
+**Pestañas de TRAMA** (en español, con lo que ya existe):
+
+| Pestaña | Grupos |
+| --- | --- |
+| Inicio | Tipo de bloque, diálogo doble · Nota, etiquetar · Buscar · Vistas (Historia, Tarjetas, Guion, Revisar, Desglose) |
+| Archivo | Nuevo, desde plantilla, abrir, guardar, guardar como · Exportar (PDF, Final Draft, Fountain, Word, texto) · Importar · Versiones |
+| Edición | Deshacer · Buscar y reemplazar · Ir a escena · Renombrar personaje |
+| Ver | Mostrar u ocultar: carriles, esquema en el guion, notas, etiquetas, paneles · Concentración · Modo oscuro · Zoom |
+| Insertar | Escena nueva · Acto, secuencia, resumen · Nota · Etiqueta · Alternativa de diálogo · Salto de página |
+| Formato | Negrita, cursiva, subrayado · Mayúsculas · Resaltar diálogos de un personaje |
+| Documento | Portada · (MÁS)/(CONT.) · Marca de agua · Numeración · Duración objetivo |
+| Herramientas | Informes · Comparar versiones · Temporizador y objetivos · Lectura en voz alta (futuro) |
+| Producción | Números de escena, bloquear, omitir · Modo revisión y marcas · Desglose |
+| Ayuda | Guía · Ejemplo «La cena» · Atajos de teclado · Dar mi opinión |
+
+**Barra común de la suite** (chat central, `design-system/`): Archivo, Edición, Ver y Ayuda
+iguales en TRAMA, SET y ORDEN. Cada programa añade sus pestañas en medio: TRAMA las de arriba,
+SET (Planta, Cámara, Continuidad…) y ORDEN (Plan, Desglose, Presupuesto…). Debajo de la cinta, la
+cabecera de tres zonas de siempre, con el botón rojo de exportar.
+
 ## Siguientes pasos
 
 1. **Boceto fiel** (central): una página HTML con los colores, letras y tamaños reales del
