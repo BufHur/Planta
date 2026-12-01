@@ -90,6 +90,15 @@ esa pestaña y otro clic la cierra, como en Word. Primera en usarla: TRAMA (01-1
 Para desplegables, `.ms-cinta-desplegable` (una `label` con su `span` y su `select`). Para un texto
 breve, `.ms-cinta-nota`.
 
+### Vistas (`.ms-vistas`) y barra de estado (`.ms-estado`)
+
+- **Vistas**: en el centro de la cabecera, de 3 a 5 botones en mayúsculas; la activa va en tinta.
+  Cambian lo que se ve en el lienzo y en los paneles, no abren ventanas.
+- **Barra de estado**: abajo, 30 px. Tiene tres partes:
+  - `.ms-estado-datos`: datos, con lo importante en negrita.
+  - `.ms-estado-teclas`: ayuda de teclas en cursiva.
+  - `.ms-estado-interruptores`: botones para ver u ocultar cosas y paneles (`.on` = visible).
+
 ## Logos (`icons/`)
 
 Cada app: su nombre en Cormorant Garamond 600, mayúsculas, espaciado 0,105em, seguido del

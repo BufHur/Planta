@@ -100,3 +100,21 @@
 .ms-cinta-desplegable select { min-height: 28px; border: 1px solid var(--linea); background: var(--papel); color: var(--tinta); font-size: var(--texto-s); }
 .ms-cinta-nota { max-width: 260px; margin: 0; color: var(--piedra); font-size: 11px; line-height: 1.4; }
 .ms-cinta-nombre { color: var(--piedra); font-size: 10px; letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }
+
+/* Vistas de la app, en el centro de la cabecera (TRAMA: Historia · Tarjetas · Guion · Revisar · Desglose).
+   Pocas (de 3 a 5), en mayúsculas y la activa en tinta. Sacado de TRAMA (01-12-2026). */
+.ms-vistas { display: inline-flex; justify-self: center; border: 1px solid var(--linea); }
+.ms-vistas button { height: 30px; padding: 0 15px; border: 0; border-right: 1px solid var(--linea); background: none; color: var(--piedra); font: 600 var(--texto-s) var(--fuente-interfaz); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.ms-vistas button:last-child { border-right: 0; }
+.ms-vistas button:hover { color: var(--tinta); background: var(--control); }
+.ms-vistas button.activa { color: var(--papel); background: var(--tinta); }
+@media (max-width: 1100px) { .ms-vistas button { padding: 0 8px; letter-spacing: 0.04em; } }
+
+/* Barra de estado, abajo: a la izquierda datos («Pág. 1 de 2 · 0:21 de 1:07»), en medio la ayuda de
+   teclas en cursiva y a la derecha interruptores para ver u ocultar cosas y paneles. */
+.ms-estado { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 30px; padding: 0 16px; border-top: 1px solid var(--linea); background: var(--papel-claro); color: var(--piedra); font-size: 11px; white-space: nowrap; }
+.ms-estado-datos, .ms-estado-interruptores { display: flex; align-items: center; gap: 14px; }
+.ms-estado-datos b { color: var(--tinta); font-weight: 600; }
+.ms-estado-teclas { overflow: hidden; text-overflow: ellipsis; color: var(--piedra); font: italic 400 13px var(--fuente-titulos); }
+.ms-estado-interruptores button { padding: 3px 9px; border: 1px solid var(--linea); background: none; color: var(--piedra); font: 600 11px var(--fuente-interfaz); cursor: pointer; }
+.ms-estado-interruptores button.on { border-color: var(--tinta); color: var(--tinta); }
