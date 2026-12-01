@@ -36,6 +36,17 @@ por proyectos. Lo que hace una app lo pueden leer las demás.
 | **Normas** (`CLAUDE.md`) | Un chat por app, vocabulario, diseño común, datos comunes, dirección del proyecto, modelo recomendado y pruebas en el navegador |
 | **Web** (`web_mordisquito_studio/`) | Página estática, sin cambios |
 
+## Pantalla común (01-12-2026)
+
+TRAMA, SET y ORDEN tienen la misma pantalla (`SUITE-PANTALLA.md`). De arriba abajo:
+
+- Cinta plegada: Archivo · Edición · Ver · [pestañas de la app] · Ayuda.
+- Cabecera con las vistas en el centro, Guardar y un solo botón rojo de exportar.
+- Paneles que se pliegan.
+- Barra de estado.
+
+Dentro de la aplicación única, cada app quita su marca y su Guardar.
+
 ## Cómo se conectan
 
 ```text
