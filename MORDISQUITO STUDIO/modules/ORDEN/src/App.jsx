@@ -191,6 +191,13 @@ function Planner({ project, source, file, onFile, onChange }) {
   const [view, setView] = useState("plan"); // plan | call | production | breakdown
   const [layout, setLayout] = useState(() => { try { return localStorage.getItem("orden.layout") || "vertical"; } catch { return "vertical"; } }); // vertical | horizontal
   const chooseLayout = (next) => { setLayout(next); try { localStorage.setItem("orden.layout", next); } catch { /* sin almacenamiento */ } };
+  // Paneles del plan (izquierdo y Propiedades): se pliegan desde la barra de estado o desde Ver.
+  const [panels, setPanels] = useState(() => { try { return { left: localStorage.getItem("orden.panel-izquierdo") !== "0", props: localStorage.getItem("orden.panel-propiedades") !== "0" }; } catch { return { left: true, props: true }; } });
+  const togglePanel = (key) => setPanels((current) => {
+    const next = { ...current, [key]: !current[key] };
+    try { localStorage.setItem(key === "left" ? "orden.panel-izquierdo" : "orden.panel-propiedades", next[key] ? "1" : "0"); } catch { /* sin almacenamiento */ }
+    return next;
+  });
   const [breakdownSceneId, setBreakdownSceneId] = useState(null);
   const [selected, setSelected] = useState(null); // { kind: "scene" | "day", id }
   const [callDayId, setCallDayId] = useState(null);
@@ -414,6 +421,15 @@ function Planner({ project, source, file, onFile, onChange }) {
   }
 
   const pending = unscheduledIds(project, plan);
+  // Datos de la barra de estado: las mismas cuentas que el plan (páginas y tiempo de las escenas activas).
+  const totals = useMemo(() => {
+    const scenes = project.scenes.filter((scene) => scene.status !== "missing");
+    return {
+      scenes: scenes.length,
+      pages: scenes.reduce((sum, scene) => sum + (scenePages(project, scene.id) || 0), 0),
+      minutes: plan.days.reduce((sum, day) => sum + dayMinutes(plan, day), 0),
+    };
+  }, [project, plan]);
   const callDay = plan.days.find((day) => day.id === callDayId) ?? plan.days[0];
   // Un solo botón principal por pantalla: exportar el PDF de lo que se está viendo.
   const exportPdf = {
@@ -449,10 +465,16 @@ function Planner({ project, source, file, onFile, onChange }) {
     },
     {
       key: "ver", label: "Ver", common: true,
-      groups: [{ name: "Plan de rodaje", items: view === "plan" ? [
-        { label: "Vertical", active: layout === "vertical", onClick: () => chooseLayout("vertical"), title: "Tiras en vertical (stripboard)" },
-        { label: "Horizontal", active: layout === "horizontal", onClick: () => chooseLayout("horizontal"), title: "Una fila por escena, con su hora" },
-      ] : [{ type: "note", label: "La disposición vertical u horizontal se elige en la vista Plan." }] }],
+      groups: [
+        { name: "Plan de rodaje", items: view === "plan" ? [
+          { label: "Vertical", active: layout === "vertical", onClick: () => chooseLayout("vertical"), title: "Tiras en vertical (stripboard)" },
+          { label: "Horizontal", active: layout === "horizontal", onClick: () => chooseLayout("horizontal"), title: "Una fila por escena, con su hora" },
+        ] : [{ type: "note", label: "La disposición vertical u horizontal se elige en la vista Plan." }] },
+        { name: "Paneles", items: view === "plan" ? [
+          { label: "Panel izquierdo", active: panels.left, onClick: () => togglePanel("left") },
+          { label: "Propiedades", active: panels.props, onClick: () => togglePanel("props") },
+        ] : [{ type: "note", label: "Los paneles laterales son de la vista Plan." }] },
+      ],
     },
     null,
     {
@@ -514,8 +536,8 @@ function Planner({ project, source, file, onFile, onChange }) {
       </header>
 
       {view === "plan" && (
-        <div className="area area-plan">
-          <PlanSidebar project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} />
+        <div className={`area area-plan${panels.left ? "" : " sin-lateral"}${panels.props ? "" : " sin-propiedades"}`}>
+          {panels.left && <PlanSidebar project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} />}
           <main className="lienzo">
             {project.scenes.length === 0
               ? <div className="ms-vacio"><h2>Aún no hay escenas</h2><p>Créalas con «+ Escena» o escribe el guion en TRAMA.</p></div>
@@ -523,16 +545,32 @@ function Planner({ project, source, file, onFile, onChange }) {
                 ? <ScheduleTable project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} onChange={change} />
                 : <Stripboard project={project} plan={plan} pending={pending} selected={selected} onSelect={setSelected} onChange={change} onChangeProject={changeProject} />}
           </main>
-          <aside className="ms-panel propiedades">
+          {panels.props && <aside className="ms-panel propiedades">
             <div className="ms-panel-titulo">Propiedades <span className="ms-panel-indice">02</span></div>
             <Inspector project={project} plan={plan} selected={selected} onSelect={setSelected} onChange={change} onChangeProject={changeProject} onClear={() => setSelected(null)} />
-          </aside>
+          </aside>}
         </div>
       )}
       {view === "call" && <main className="area"><CallSheetView project={project} plan={plan} dayId={callDay?.id} onSelectDay={setCallDayId} onChange={change} onChangeProject={changeProject} /></main>}
       {view === "budget" && <main className="area"><BudgetView project={project} plan={plan} onChange={change} /></main>}
       {view === "production" && <main className="area"><ProductionView project={project} plan={plan} onChange={change} onChangeProject={changeProject} /></main>}
       {view === "breakdown" && <main className="area"><BreakdownView project={project} plan={plan} sceneId={breakdownSceneId} onSelectScene={setBreakdownSceneId} onChange={change} onChangeProject={changeProject} /></main>}
+      <footer className="ms-estado">
+        <div className="ms-estado-datos">
+          <span><b>{plan.days.length}</b> {plan.days.length === 1 ? "jornada" : "jornadas"}</span>
+          <span><b>{totals.scenes}</b> {totals.scenes === 1 ? "escena" : "escenas"}</span>
+          <span><b>{formatEighths(totals.pages) || "0"}</b> págs.</span>
+          <span><b>{formatDuration(totals.minutes) || "0m"}</b> en total</span>
+          <span className={pending.length ? "warn-text" : ""}><b>{pending.length}</b> sin jornada</span>
+        </div>
+        <div className="ms-estado-teclas">Ctrl+Z deshacer · Ctrl+Y rehacer · Ctrl+S guardar</div>
+        <div className="ms-estado-interruptores">
+          {view === "plan" && <>
+            <button className={panels.left ? "on" : ""} aria-pressed={panels.left} onClick={() => togglePanel("left")} title="Mostrar u ocultar el panel izquierdo">Panel izquierdo</button>
+            <button className={panels.props ? "on" : ""} aria-pressed={panels.props} onClick={() => togglePanel("props")} title="Mostrar u ocultar Propiedades">Propiedades</button>
+          </>}
+        </div>
+      </footer>
     </div>
   );
 }

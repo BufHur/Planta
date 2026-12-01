@@ -164,6 +164,10 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .ms-boton, .ms-boton-principal, .ms-pestanas button { border-radius: 0; }
 .area { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .area-plan { display: grid; grid-template-columns: 270px minmax(0, 1fr) 320px; overflow: hidden; }
+.area-plan.sin-lateral { grid-template-columns: minmax(0, 1fr) 320px; }
+.area-plan.sin-propiedades { grid-template-columns: 270px minmax(0, 1fr); }
+.area-plan.sin-lateral.sin-propiedades { grid-template-columns: minmax(0, 1fr); }
+.ms-estado { flex: none; }
 .area-plan > .lateral { border-right: 1px solid var(--linea); }
 .area-plan > .propiedades { border-left: 1px solid var(--linea); }
 .lienzo { min-width: 0; min-height: 0; overflow: auto; display: flex; background: var(--papel); }
