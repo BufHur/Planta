@@ -1707,3 +1707,6 @@ button {
 .character-color span { color: var(--muted); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
 .character-color .thread-colors { display: flex; flex-wrap: wrap; gap: 4px; }
 .map-ruler .map-total { left: auto; right: 6px; background: var(--paper-soft); padding-left: 6px; color: var(--ink); font-weight: 600; transform: none; }
+/* Propiedades del personaje: Rol y Edad uno debajo del otro, a todo el ancho */
+.character-props .scene-meta-fields { grid-template-columns: minmax(0, 1fr); }
+.character-props .scene-meta-fields select, .character-props .scene-meta-fields input { width: 100%; box-sizing: border-box; min-width: 0; }
