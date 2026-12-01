@@ -1443,3 +1443,22 @@ button {
 
 /* Con muchas pestañas, la tira se parte en dos filas en vez de salirse por los lados */
 .floating-tools { flex-wrap: wrap; justify-content: center; left: 16px; right: 16px; width: auto; transform: none; }
+
+/* Estructura */
+.structure-panel { width: min(100%, 1040px); margin: 0 auto 12px; padding: 8px 12px; display: grid; gap: 8px; border: 1px solid var(--line, rgba(17,17,17,0.13)); background: var(--papel-claro, #faf8f3); }
+.structure-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.structure-bar label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.structure-unused, .structure-note { color: var(--piedra, #6f6f6f); font-size: 11.5px; }
+.structure-map { width: 100%; height: auto; max-height: 160px; }
+.structure-marker { cursor: pointer; outline: none; }
+.structure-marker:focus circle, .structure-marker:hover circle { stroke: var(--tinta, #111); stroke-width: 3; }
+.structure-hint { margin: 0; min-height: 18px; font-size: 12.5px; color: var(--piedra, #6f6f6f); }
+.beats-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.beat { display: grid; grid-template-columns: 14px minmax(140px, 1.2fr) minmax(160px, 2fr) minmax(120px, 1.4fr) auto; align-items: center; gap: 8px; font-size: 12.5px; }
+.beat-dot { width: 10px; height: 10px; border-radius: 50%; }
+.beat-name { font-weight: 600; min-width: 0; }
+.beat select, .beat input { min-height: 28px; min-width: 0; }
+.beat small { color: var(--piedra, #6f6f6f); }
+.act-break, .cards-act { grid-column: 1 / -1; padding: 6px 0 2px; font-size: 12px; font-weight: 800; letter-spacing: 0.18em; color: var(--tinta, #111); border-bottom: 2px solid var(--tinta, #111); margin-top: 6px; }
+.beat-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
+.beat-chip { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; padding: 1px 6px; background: var(--mordisco-suave, #f1e1dd); color: var(--mordisco, #8b2e23); border-radius: 9px; }

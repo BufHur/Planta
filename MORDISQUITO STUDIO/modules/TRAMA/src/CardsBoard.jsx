@@ -18,6 +18,8 @@ export default function CardsBoard({
   onThreads,
   onPrint,
   onUndo,
+  beats = [],
+  onBeat = () => {},
 }) {
   const [dragId, setDragId] = useState(null);
   const [overId, setOverId] = useState(null);
@@ -123,6 +125,7 @@ export default function CardsBoard({
           const position = items.findIndex((entry) => entry.id === item.id);
           return (
           <Fragment key={item.id}>
+            {item.act && <div className="cards-act" role="separator">{item.act}</div>}
             {grouped && item.sequenceHeader && <div className="cards-sequence">{item.sequenceHeader}</div>}
             <article
               className={`scene-card${dragId === item.id ? " dragging" : ""}${overId === item.id ? " over" : ""}`}
@@ -169,6 +172,7 @@ export default function CardsBoard({
                 aria-label="Encabezado de la escena"
                 onChange={(event) => onTitleChange(item.id, event.target.value)}
               />
+              {item.beatNames?.length > 0 && <div className="beat-chips">{item.beatNames.map((name) => <em key={name} className="beat-chip">{name}</em>)}</div>}
               <textarea
                 className="card-summary"
                 rows={3}
@@ -177,6 +181,12 @@ export default function CardsBoard({
                 aria-label="Resumen de la escena"
                 onChange={(event) => onCardChange(item.id, { summary: event.target.value })}
               />
+              {beats.length > 0 && (
+                <select value="" aria-label="Poner un momento de la estructura en esta escena" onChange={(event) => event.target.value && onBeat(event.target.value, item.id)}>
+                  <option value="">Momento de la estructura…</option>
+                  {beats.map((beat) => <option key={beat.id} value={beat.key}>{beat.name}{beat.sceneId === item.id ? " ✓" : ""}</option>)}
+                </select>
+              )}
               <div className="card-foot">
                 <select
                   value={item.threadId ?? ""}

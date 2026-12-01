@@ -973,7 +973,7 @@ test("posibles personajes: casos reales (nombre con edad, SILENCIO, letrero, nom
   assert.ok(lucia && lucia.id);
   const barScene = first.scenes.find((scene) => scene.heading === "INT. BAR - NOCHE");
   assert.deepEqual(barScene.characterIds, [lucia.id]);
-  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], sceneNumbering: "", numberLock: null, notes: [], story: { idea: "", logline: "", synopsis: "", treatment: "", pdfInclude: ["logline", "synopsis", "treatment"] }, cards: {}, threads: [], drafts: [], revision: { on: false, current: "azul", marks: {}, history: [] } });
+  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], sceneNumbering: "", numberLock: null, notes: [], story: { idea: "", logline: "", synopsis: "", treatment: "", pdfInclude: ["logline", "synopsis", "treatment"] }, cards: {}, threads: [], drafts: [], revision: { on: false, current: "azul", marks: {}, history: [] }, structure: { template: null, beats: [] }, timeline: { order: {}, notFlashback: [] }, relations: { links: [], layout: {} } });
   assert.equal(first.modules.TRAMA.screenplay.blocks.filter((b) => b.type === "character").length, 1);
   // Al volver a guardar o reabrir, el personaje conserva su id; y si empieza a hablar, no se duplica.
   const second = buildStudioProjectFromTrama(blocks, "Obra", first, "", { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], characterIds: { lucia: lucia.id } });
@@ -1751,4 +1751,80 @@ test("Marca de agua: el texto girado queda centrado en la hoja y sus cuatro esqu
   assert.ok(Math.abs(Number.parseFloat(at[5]) - (g.start.x * 72) / 25.4) < 0.5);
   assert.ok(Math.abs(Number.parseFloat(at[6]) - ((297 - g.start.y) * 72) / 25.4) < 0.5);
   assert.ok(g.start.x > 20 && g.start.x < 105);
+});
+
+test("Estructura: plantillas, momentos en escenas, actos, mapa con guía y que cambiar de plantilla no borra nada", async () => {
+  const S = await import("./structure.js");
+  const { screenplayExtrasFromProject } = await import("./studioExport.js");
+  const { mergeOwnModule } = await import("../../../core/shared-data/mergeModule.js");
+  const { importModuleData } = await import("../../../core/shared-data/studioProject.js");
+  const { writeProjectFile, readProjectFile } = await import("../../../core/shared-data/projectFile.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+  const [s1, s2, s3] = blocks.filter((b) => b.type === "scene-heading").map((b) => b.id);
+
+  // Las plantillas: Tres actos (7), Save the Cat (15) y Viaje del héroe (12), en español y en su orden
+  assert.deepEqual(S.STRUCTURE_OPTIONS.map((o) => o.label), ["Ninguna", "Tres actos", "Save the Cat", "Viaje del héroe", "Personalizada"]);
+  assert.equal(S.beatsOf({ template: "tres-actos", beats: [] }).length, 7);
+  assert.equal(S.beatsOf({ template: "save-the-cat", beats: [] }).length, 15);
+  assert.equal(S.beatsOf({ template: "viaje-heroe", beats: [] }).length, 12);
+  assert.deepEqual(S.beatsOf({ template: "tres-actos", beats: [] }).map((b) => b.name), ["Planteamiento", "Primer punto de giro", "Nudo", "Punto medio", "Segundo punto de giro", "Clímax", "Desenlace"]);
+  assert.deepEqual(S.beatsOf(S.emptyStructure()), []); // por defecto, Ninguna
+
+  // Tres actos con el Primer punto de giro en la 2A: etiqueta en la 2A y «ACTO II» delante de la 2A
+  let structure = S.setTemplate(S.emptyStructure(), "tres-actos");
+  structure = S.setBeatScene(structure, "giro1", s2);
+  assert.deepEqual(S.beatNamesByScene(structure).get(s2), ["Primer punto de giro"]);
+  const acts = S.actBreaks(structure, [s1, s2, s3]);
+  assert.equal(acts.get(s1), "ACTO I");
+  assert.equal(acts.get(s2), "ACTO II");
+  assert.equal(acts.has(s3), false);
+  assert.equal(S.actBreaks(S.setTemplate(structure, "save-the-cat"), [s1, s2, s3]).size, 0);
+
+  // El mapa lo coloca en su página, con la guía suave (nunca un aviso)
+  const measures = sceneMeasures(blocks);
+  const scenes = [s1, s2, s3].map((id) => ({ id, eighths: measures.get(id).pageEighths, page: Number.parseInt(measures.get(id).pageRange, 10) }));
+  const map = S.structureMap(structure, scenes);
+  assert.equal(map.items.length, 1);
+  assert.equal(map.items[0].sceneId, s2);
+  assert.equal(map.items[0].page, scenes[1].page);
+  assert.deepEqual(map.items[0].guide, [20, 25]);
+  assert.match(map.items[0].text, /^En tu guion, primer punto de giro cae en la pág\. \d+ \(\d+ %\)\. Suele estar hacia el 20-25 %\.$/);
+  assert.equal(map.scenes.length, 3);
+  assert.ok(Math.abs(map.scenes.reduce((sum, s) => sum + s.size, 0) - 100) < 0.001);
+  // El Viaje del héroe va sin porcentajes
+  const journey = S.setBeatScene(S.setTemplate(S.emptyStructure(), "viaje-heroe"), "mundo", s1);
+  assert.equal(S.structureMap(journey, scenes).items[0].guide, null);
+  assert.doesNotMatch(S.structureMap(journey, scenes).items[0].text, /Suele/);
+
+  // Cambiar de plantilla y volver conserva lo puesto; lo de otras plantillas queda «sin usar»
+  const cat = S.setBeatScene(S.setTemplate(structure, "save-the-cat"), "catalizador", s2);
+  assert.deepEqual(S.unusedBeats(cat), [{ template: "tres-actos", label: "Tres actos", count: 1 }]);
+  const back = S.setTemplate(cat, "tres-actos");
+  assert.equal(S.beatsOf(back).find((b) => b.key === "giro1").sceneId, s2);
+  assert.equal(S.beatsOf(S.setTemplate(back, "save-the-cat")).find((b) => b.key === "catalizador").sceneId, s2);
+  // Un momento puede quedar sin escena; varios pueden estar en la misma
+  assert.equal(S.beatsOf(S.setBeatScene(back, "giro1", null)).find((b) => b.key === "giro1").sceneId, null);
+  assert.deepEqual(S.beatNamesByScene(S.setBeatScene(back, "nudo", s2)).get(s2), ["Primer punto de giro", "Nudo"]);
+  // Personalizada: momentos con el nombre que se quiera
+  let custom = S.setTemplate(S.emptyStructure(), "personalizada");
+  custom = S.addCustomBeat(custom, "Mi giro");
+  const beat = S.beatsOf(custom)[0];
+  assert.equal(beat.name, "Mi giro");
+  custom = S.setBeatScene(custom, beat.key, s3);
+  custom = S.renameCustomBeat(custom, beat.id, "El giro de Toni");
+  assert.deepEqual(S.beatNamesByScene(custom).get(s3), ["El giro de Toni"]);
+  assert.equal(S.beatsOf(S.removeCustomBeat(custom, beat.id)).length, 0);
+
+  // Guardar y abrir el .mordi; SET y ORDEN no lo pierden
+  const project = buildStudioProjectFromTrama(blocks, example.title, undefined, "", { structure: cat });
+  assert.deepEqual(screenplayExtrasFromProject(project).structure, S.sanitizeStructure(cat));
+  const fromSet = importModuleData(project, "SET", { data: { plants: [] } }).project;
+  assert.deepEqual(screenplayExtrasFromProject(fromSet).structure, S.sanitizeStructure(cat));
+  const merged = mergeOwnModule(project, { ...fromSet, modules: { ...fromSet.modules, TRAMA: { screenplay: { blocks: [] } } } }, "SET", { baseWork: project.work });
+  assert.deepEqual(merged.modules.TRAMA.structure, S.sanitizeStructure(cat));
+  assert.deepEqual(screenplayExtrasFromProject(readProjectFile(writeProjectFile(project, { app: "TRAMA", appVersion: "t" })).project).structure, S.sanitizeStructure(cat));
+  assert.deepEqual(S.sanitizeStructure({ template: "inventada", beats: [{ id: "a", template: "nada" }, { id: "b", template: "tres-actos", key: "giro1", name: "X", sceneId: 4 }] }), { template: null, beats: [{ id: "b", template: "tres-actos", key: "giro1", name: "X", sceneId: null }] });
+  // Sin nada puesto, no se guarda nada
+  assert.equal(buildStudioProjectFromTrama(blocks, example.title).modules.TRAMA.structure, undefined);
 });

@@ -73,6 +73,10 @@ import CardsBoard from "./CardsBoard.jsx";
 import { emptyStory, treatmentFromScenes } from "./storyDocs.js";
 import { REVISION_COLORS, clearMarks, emptyRevision, markChanges, revisionCss } from "./revision.js";
 import VersionsPanel, { VersionViewer } from "./VersionsPanel.jsx";
+import { actBreaks, addCustomBeat, beatNamesByScene, beatsOf, emptyStructure, removeCustomBeat, renameCustomBeat, setBeatScene, setTemplate, structureMap } from "./structure.js";
+import StructurePanel from "./StructurePanel.jsx";
+import { emptyTimeline } from "./timeline.js";
+import { emptyRelations, renameInRelations } from "./relations.js";
 import { DRAFTS_WARN_BYTES, blocksOfDraft, createDraft, diffBlocks, draftsSize, formatBytes, formatDraftDate } from "./drafts.js";
 import { cardOf, moveScene, newSceneAfter, newThreadId, threadCss } from "./cards.js";
 import { downloadStoryPdf } from "./exporters/storyPdf.js";
@@ -167,6 +171,9 @@ function loadInitialDocument() {
     threads: [],
     drafts: [],
     revision: emptyRevision(),
+    structure: emptyStructure(),
+    timeline: emptyTimeline(),
+    relations: emptyRelations(),
     language: "es",
     activeId: "b-1",
     blocks: STARTER_BLOCKS,
@@ -197,6 +204,9 @@ function signatureOf(blocks, title, author, bible, lists = {}) {
     lists.threads ?? [],
     (lists.drafts ?? []).map((draft) => `${draft.id}:${draft.name}`),
     lists.revision ?? null,
+    lists.structure ?? null,
+    lists.timeline ?? null,
+    lists.relations ?? null,
   ]);
 }
 
@@ -366,12 +376,12 @@ function App() {
     savePending.current = false;
     const base = linkRef.current ? { project: linkRef.current.project, baseWork: linkRef.current.baseWork } : null;
     const blocks = getLiveBlocks();
-    const { author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision } = docRef.current;
+    const { author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision, structure, timeline, relations } = docRef.current;
     const { characterIds, characterAliases } = renameExtras(base?.project, idOverridesRef.current);
     // El título de la obra es de la carcasa: TRAMA envía el que leyó, sin tocarlo.
     const title = base?.project?.work?.title || docRef.current.title;
     saving.current = saving.current
-      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [], sceneNumbering: numberingMode ?? "", numberLock: numberLock ?? null, notes: notes ?? [], story: story ?? null, cards: cards ?? {}, threads: threads ?? [], drafts: drafts ?? [], revision: revision ?? null }))
+      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [], sceneNumbering: numberingMode ?? "", numberLock: numberLock ?? null, notes: notes ?? [], story: story ?? null, cards: cards ?? {}, threads: threads ?? [], drafts: drafts ?? [], revision: revision ?? null, structure: structure ?? null, timeline: timeline ?? null, relations: relations ?? null }))
       .then((saved) => {
         idOverridesRef.current = {};
         const next = { ...(linkRef.current ?? {}), project: saved, baseWork: saved.work, fileName: "", readOnly: false, savedAt: clock() };
@@ -421,7 +431,7 @@ function App() {
     savePending.current = true;
     const timer = window.setTimeout(() => saveNowRef.current?.(), 100);
     return () => window.clearTimeout(timer);
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.drafts, doc.revision, embedded.status]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.drafts, doc.revision, doc.structure, doc.timeline, doc.relations, embedded.status]);
 
   useEffect(() => {
     const flush = () => {
@@ -500,6 +510,24 @@ function App() {
     });
     return counts;
   }, [doc.notes, doc.blocks]);
+  // Estructura: plantilla, momentos puestos en escenas y mapa del guion en páginas.
+  const structure = doc.structure ?? emptyStructure();
+  const beatList = useMemo(() => beatsOf(structure), [structure]);
+  const beatNamesMap = useMemo(() => beatNamesByScene(structure), [structure]);
+  const actMap = useMemo(() => actBreaks(structure, scenes.map((scene) => scene.id)), [structure, scenes]);
+  const structMap = useMemo(
+    () =>
+      structure.template
+        ? structureMap(structure, scenes.map((scene) => ({ id: scene.id, eighths: measures.get(scene.id)?.pageEighths ?? 0, page: Number.parseInt(measures.get(scene.id)?.pageRange, 10) || 1 })))
+        : null,
+    [structure, scenes, measures],
+  );
+  const structureScenes = useMemo(
+    () => scenes.map((scene) => ({ id: scene.id, label: numbering.get(scene.id)?.label ?? "", title: doc.blocks.find((block) => block.id === scene.id)?.text ?? scene.title })),
+    [scenes, numbering, doc.blocks],
+  );
+  const patchStructure = (change) => patchDocument((current) => ({ ...current, structure: change(current.structure ?? emptyStructure()) }));
+
   const cardItems = useMemo(
     () =>
       scenes.map((scene) => {
@@ -519,10 +547,12 @@ function App() {
           pages: measures.get(scene.id)?.pageRange ?? "",
           characters: scene.characters,
           openNotes: openNotesByScene.get(scene.id) ?? 0,
+          beatNames: beatNamesMap.get(scene.id) ?? [],
+          act: actMap.get(scene.id) ?? "",
           sequenceHeader: numberingMode === "sequences" && info?.startsSequence ? (info.sequenceTitle ? `SEC. ${info.sequence} · ${info.sequenceTitle}` : `SEC. ${info.sequence}`) : "",
         };
       }),
-    [scenes, doc.cards, doc.blocks, threads, numbering, numberingMode, measures, openNotesByScene],
+    [scenes, doc.cards, doc.blocks, threads, numbering, numberingMode, measures, openNotesByScene, beatNamesMap, actMap],
   );
 
   function updateCard(id, patch) {
@@ -751,7 +781,7 @@ function App() {
         // sin almacenamiento
       }
     }
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.drafts, doc.revision, doc.language, doc.activeId]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.drafts, doc.revision, doc.structure, doc.timeline, doc.relations, doc.language, doc.activeId]);
 
   // La hoja se encoge para caber cuando la ventana es estrecha (nunca por debajo del 55 %).
   useLayoutEffect(() => {
@@ -1397,14 +1427,14 @@ function App() {
     return doc.blocks.length <= 2 || window.confirm("Se cerrará el guion abierto. Si no lo has guardado, guárdalo antes. ¿Seguir?");
   }
 
-  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = emptyStory(), cards = {}, threads = [], drafts = [], revision = emptyRevision() } = {}) {
+  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = emptyStory(), cards = {}, threads = [], drafts = [], revision = emptyRevision(), structure = emptyStructure(), timeline = emptyTimeline(), relations = emptyRelations() } = {}) {
     suppressRevisionMarks();
     idOverridesRef.current = {};
     storeRenames(null, {});
     const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
     historyRef.current = { undo: [], redo: [] };
-    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision });
-    setDoc({ title, author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
+    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision, structure, timeline, relations });
+    setDoc({ title, author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision, structure, timeline, relations, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
   }
 
   // Editar un campo de una ficha (por nombre de personaje). No llena el historial de deshacer.
@@ -1445,7 +1475,7 @@ function App() {
         delete bible[fromKey];
       }
       const knownCharacters = (current.knownCharacters ?? []).map((item) => (nameKey(item) === fromKey ? name : item));
-      return { ...current, blocks, bible, knownCharacters };
+      return { ...current, blocks, bible, knownCharacters, relations: renameInRelations(current.relations, fromKey, toKey) };
     });
     return { ok: true };
   }
@@ -1504,7 +1534,7 @@ function App() {
           // Con un proyecto abierto, el guion entra en él (sigue enlazado al archivo): las escenas con el
           // mismo encabezado conservan su id, y con él su planta y su plan.
           const adopted = adoptProjectScenes(blocks, open);
-          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [], sceneNumbering: doc.sceneNumbering ?? "", numberLock: doc.numberLock ?? null, notes: doc.notes ?? [], story: doc.story ?? emptyStory(), cards: doc.cards ?? {}, threads: doc.threads ?? [], drafts: doc.drafts ?? [], revision: doc.revision ?? emptyRevision() });
+          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [], sceneNumbering: doc.sceneNumbering ?? "", numberLock: doc.numberLock ?? null, notes: doc.notes ?? [], story: doc.story ?? emptyStory(), cards: doc.cards ?? {}, threads: doc.threads ?? [], drafts: doc.drafts ?? [], revision: doc.revision ?? emptyRevision(), structure: doc.structure ?? emptyStructure(), timeline: doc.timeline ?? emptyTimeline(), relations: doc.relations ?? emptyRelations() });
           setFileMessage(
             `Guion importado dentro del proyecto «${doc.title}»: ${adopted.matched} escena${adopted.matched === 1 ? "" : "s"} conserva${adopted.matched === 1 ? "" : "n"} su planta y su plan` +
               (adopted.unmatched ? `; ${adopted.unmatched} del proyecto no tiene${adopted.unmatched === 1 ? "" : "n"} ya un encabezado igual.` : "."),
@@ -1549,6 +1579,9 @@ function App() {
         threads: doc.threads ?? [],
         drafts: doc.drafts ?? [],
         revision: doc.revision ?? null,
+        structure: doc.structure ?? null,
+        timeline: doc.timeline ?? null,
+        relations: doc.relations ?? null,
       });
       let handle = asCopy ? null : fileHandleRef.current;
       if (!handle && window.showSaveFilePicker) {
@@ -1839,6 +1872,9 @@ function App() {
       threads: [],
       drafts: [],
       revision: emptyRevision(),
+      structure: emptyStructure(),
+      timeline: emptyTimeline(),
+      relations: emptyRelations(),
       language: doc.language,
       activeId: first.id,
       blocks: [first, createBlock("action", "")],
@@ -2442,9 +2478,26 @@ function App() {
             </div>
           )}
 
+          {view === "escaleta" && (
+            <StructurePanel
+              structure={structure}
+              beats={beatList}
+              scenes={structureScenes}
+              map={structMap}
+              onTemplate={(template) => patchStructure((current) => setTemplate(current, template))}
+              onBeat={(key, sceneId) => patchStructure((current) => setBeatScene(current, key, sceneId))}
+              onAddCustom={() => patchStructure((current) => addCustomBeat(current, "Momento nuevo"))}
+              onRenameBeat={(id, name) => patchStructure((current) => renameCustomBeat(current, id, name))}
+              onRemoveBeat={(id) => patchStructure((current) => removeCustomBeat(current, id))}
+              onOpenScene={openCard}
+            />
+          )}
+
           {view === "escaleta" && outlineMode === "tarjetas" && (
             <CardsBoard
               items={cardItems}
+              beats={beatList}
+              onBeat={(key, sceneId) => patchStructure((current) => setBeatScene(current, key, sceneId))}
               threads={threads}
               filter={threadFilter}
               grouped={numberingMode === "sequences"}
@@ -2494,6 +2547,7 @@ function App() {
                 const summary = firstAction(doc.blocks, scene.id);
                 return (
                   <li key={scene.id}>
+                    {actMap.get(scene.id) && <div className="act-break" role="separator">{actMap.get(scene.id)}</div>}
                     {sequenceLabel(numbering.get(scene.id), numberingMode) && (
                       <div className="sequence-header outline">{sequenceLabel(numbering.get(scene.id), numberingMode)}</div>
                     )}
@@ -2507,6 +2561,9 @@ function App() {
                       <span className="outline-code">{numbering.get(scene.id)?.label}{sceneThreads.get(scene.id) && <i className="thread-dot" style={{ background: sceneThreads.get(scene.id).css }} title={sceneThreads.get(scene.id).name || "Trama"} />}</span>
                       <span className="outline-body">
                         <strong>{scene.title}</strong>
+                        {(beatNamesMap.get(scene.id) ?? []).length > 0 && (
+                          <span className="beat-chips">{beatNamesMap.get(scene.id).map((name) => <em key={name} className="beat-chip">{name}</em>)}</span>
+                        )}
                         <span className={summary ? "outline-summary" : "outline-summary empty"}>{summary || "Sin acción todavía"}</span>
                         <small>
                           {[
@@ -3275,6 +3332,9 @@ function createDocSnapshot(doc) {
     threads: doc.threads ?? [],
     drafts: doc.drafts ?? [],
     revision: doc.revision ?? emptyRevision(),
+    structure: doc.structure ?? emptyStructure(),
+    timeline: doc.timeline ?? emptyTimeline(),
+    relations: doc.relations ?? emptyRelations(),
     language: doc.language,
     activeId: doc.activeId,
     blocks: doc.blocks.map((block) => ({ ...block })),
@@ -3282,7 +3342,7 @@ function createDocSnapshot(doc) {
 }
 
 function hasMeaningfulDocumentChange(current, next) {
-  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames || (current.sceneNumbering ?? "") !== (next.sceneNumbering ?? "") || current.numberLock !== next.numberLock || current.notes !== next.notes || current.story !== next.story || current.cards !== next.cards || current.threads !== next.threads || current.drafts !== next.drafts || current.revision !== next.revision) return true;
+  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames || (current.sceneNumbering ?? "") !== (next.sceneNumbering ?? "") || current.numberLock !== next.numberLock || current.notes !== next.notes || current.story !== next.story || current.cards !== next.cards || current.threads !== next.threads || current.drafts !== next.drafts || current.revision !== next.revision || current.structure !== next.structure || current.timeline !== next.timeline || current.relations !== next.relations) return true;
   if (current.blocks.length !== next.blocks.length) return true;
   return current.blocks.some((block, index) => {
     const nextBlock = next.blocks[index];

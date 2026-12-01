@@ -11,6 +11,9 @@ import { isEmptyStory, sanitizeStory } from "./storyDocs.js";
 import { cardSummary, sanitizeCards, sanitizeThreads } from "./cards.js";
 import { sanitizeDrafts } from "./drafts.js";
 import { isEmptyRevision, sanitizeRevision } from "./revision.js";
+import { isEmptyStructure, sanitizeStructure } from "./structure.js";
+import { isEmptyTimeline, sanitizeTimeline } from "./timeline.js";
+import { isEmptyRelations, relationsFromProject, relationsToProject } from "./relations.js";
 import {
   createBlock,
   deriveCharacters,
@@ -56,7 +59,7 @@ export function bibleFromProject(project) {
   return bible;
 }
 
-export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {}, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = null, cards = {}, threads = [], drafts = [], revision = null } = {}) {
+export function tramaStudioData(blocks, title, author = "", { characterIds = {}, characterAliases = {}, aliasesById = {}, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = null, cards = {}, threads = [], drafts = [], revision = null, structure = null, timeline = null } = {}) {
   const scenes = deriveScenes(blocks, { knownCharacters });
   const numbering = sceneNumbering(blocks, { lock: numberLock });
   const measures = sceneMeasures(blocks);
@@ -144,6 +147,9 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
       // Fase 3: versiones del guion y modo revisión (marcas por bloque).
       ...(drafts?.length ? { drafts: sanitizeDrafts(drafts) } : {}),
       ...(revision && !isEmptyRevision(revision) ? { revision: sanitizeRevision(revision) } : {}),
+      // Fase 4: estructura (plantilla y momentos puestos en escenas) y orden de la historia en la línea de tiempo.
+      ...(structure && !isEmptyStructure(structure) ? { structure: sanitizeStructure(structure) } : {}),
+      ...(timeline && !isEmptyTimeline(timeline) ? { timeline: sanitizeTimeline(timeline) } : {}),
     },
   };
 }
@@ -166,6 +172,9 @@ export function screenplayExtrasFromProject(project) {
     threads: sanitizeThreads(project?.modules?.TRAMA?.threads),
     drafts: sanitizeDrafts(project?.modules?.TRAMA?.drafts),
     revision: sanitizeRevision(project?.modules?.TRAMA?.revision),
+    structure: sanitizeStructure(project?.modules?.TRAMA?.structure),
+    timeline: sanitizeTimeline(project?.modules?.TRAMA?.timeline),
+    relations: relationsFromProject(project, nameKey),
   };
 }
 
@@ -188,6 +197,15 @@ export function buildStudioProjectFromTrama(blocks, title, project = createStudi
     });
     if (Object.keys(sheets).length || next.modules.BIBLIA) {
       next = { ...next, modules: { ...next.modules, BIBLIA: { ...(next.modules.BIBLIA ?? {}), sheets } } };
+    }
+  }
+  // Relaciones entre personajes (mapa de la biblia): del nombre al id, como las fichas.
+  if (extras.relations) {
+    const refs = result.refs.characters ?? {};
+    const idOf = (key) => refs[key] ?? extras.characterIds?.[key] ?? null;
+    const relations = relationsToProject(extras.relations, idOf, next.modules.BIBLIA?.relations, Object.values(refs));
+    if (!isEmptyRelations(relations) || next.modules.BIBLIA) {
+      next = { ...next, modules: { ...next.modules, BIBLIA: { ...(next.modules.BIBLIA ?? {}), relations } } };
     }
   }
   return next;
