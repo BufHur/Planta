@@ -1532,27 +1532,6 @@ button {
 .app-shell.embedded { grid-template-rows: auto 64px auto minmax(0, 1fr) 34px; }
 .map-slot { min-width: 0; }
 
-.ribbon { border-bottom: 1px solid var(--line); background: var(--paper-soft); }
-.ribbon-tabs { display: flex; align-items: stretch; flex-wrap: wrap; min-height: 28px; padding: 0 14px; }
-.ribbon-tabs button { position: relative; padding: 0 11px; border: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 600; }
-.ribbon-tabs button.common { color: var(--ink); }
-.ribbon-tabs button:hover { color: var(--ink); }
-.ribbon-tabs button.opened { color: var(--red); }
-.ribbon-tabs button.opened::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; border-bottom: 2px solid var(--red); }
-.ribbon-sep { width: 1px; margin: 7px 6px; background: var(--line); }
-.ribbon-hint { align-self: center; margin-left: auto; color: var(--muted); font-size: 11px; font-style: italic; }
-.ribbon-groups { display: flex; flex-wrap: wrap; padding: 8px 14px 6px; border-top: 1px solid var(--line); }
-.ribbon-group { display: grid; grid-template-rows: 1fr 14px; padding: 0 14px; border-right: 1px solid var(--line); }
-.ribbon-group:last-child { border-right: 0; }
-.ribbon-buttons { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; }
-.ribbon-buttons button { display: grid; justify-items: center; gap: 3px; min-width: 54px; min-height: 44px; padding: 5px 8px; border: 1px solid transparent; background: none; color: var(--ink); font-size: 11px; }
-.ribbon-buttons button:hover:not(:disabled) { border-color: var(--line); background: var(--paper); }
-.ribbon-buttons button.active { border-color: var(--red); color: var(--red); }
-.ribbon-buttons button svg { color: var(--red); }
-.ribbon-select { display: grid; gap: 3px; font-size: 11px; color: var(--muted); }
-.ribbon-select select { min-height: 28px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 12px; }
-.ribbon-note { max-width: 260px; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
-.ribbon-name { text-align: center; color: var(--muted); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
 
 .header-context { display: grid; align-content: center; gap: 4px; min-width: 0; padding: 0 12px; }
 .header-context .document-status { display: block; padding: 0; }
@@ -1584,7 +1563,7 @@ button {
 
 .app-shell.focus-mode { grid-template-rows: 0 0 0 minmax(0, 1fr) 34px; }
 /* Ocultos sin quitarlos de la cuadrícula (si no, el espacio de trabajo subiría a una fila de altura 0) */
-.app-shell.focus-mode .ribbon, .app-shell.focus-mode .topbar, .app-shell.focus-mode .map-slot { height: 0; overflow: hidden; visibility: hidden; border: 0; }
+.app-shell.focus-mode .ms-cinta, .app-shell.focus-mode .topbar, .app-shell.focus-mode .map-slot { height: 0; overflow: hidden; visibility: hidden; border: 0; }
 .app-shell.focus-mode .bottombar { display: flex; }
 .app-shell.focus-mode .status-switches { display: none; }
 
