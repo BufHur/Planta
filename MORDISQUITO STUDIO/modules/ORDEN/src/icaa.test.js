@@ -221,3 +221,14 @@ test("la hoja de cálculo ICAA no repite códigos con los huecos del modelo", ()
   assert.equal(new Set(codes).size, codes.length);
   assert.ok(codes.includes("02.02.01"));
 });
+
+test("varias líneas en una cuenta: la hoja de cálculo lleva el importe de cada una debajo", () => {
+  let plan = examplePlan();
+  const lines = budgetLines(example, plan);
+  plan = editLine(plan, find(lines, "SALÓN"), { price: 150 });
+  const csv = icaaCsv(example, plan).split("\r\n");
+  const at = csv.findIndex((line) => line.startsWith("04.01.08;"));
+  assert.ok(at > 0);
+  assert.equal(csv[at + 1], ";Localización: SALÓN;;;150");
+  assert.equal(csv[at + 2], ";Localización: COCHE DE TONI;;;0");
+});

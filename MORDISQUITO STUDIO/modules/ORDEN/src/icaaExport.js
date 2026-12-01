@@ -5,7 +5,7 @@
 
 import { jsPDF } from "jspdf";
 import { drawFrame } from "./pdfFrame.js";
-import { euro } from "./budget.js";
+import { euro, lineTotal } from "./budget.js";
 import { ICAA_DISCLAIMER, ICAA_NOTE, buildIcaa, icaaCover } from "./icaa.js";
 
 const INK = [17, 17, 17];
@@ -43,6 +43,8 @@ export function icaaCsv(project, plan) {
         const label = row.numbered || !row.label ? row.lines[0]?.concept ?? "" : row.label;
         const names = row.numbered ? "" : row.lines.map((line) => line.concept).join(" + ");
         rows.push([row.code, label, names === label ? "" : names, hasRemuneration(chapter) ? total : "", total]);
+        // Varias líneas en una cuenta: cada una con su importe, debajo, para ver de dónde sale el total.
+        if (!row.numbered && row.lines.length > 1) row.lines.forEach((item) => rows.push(["", item.concept, "", hasRemuneration(chapter) ? decimal(lineTotal(item)) : "", decimal(lineTotal(item))]));
       });
       rows.push([sub.code, `Total ${sub.name}`, "", hasRemuneration(chapter) ? decimal(sub.total) : "", decimal(sub.total)]);
     });
@@ -135,7 +137,10 @@ export function exportIcaaPdf(project, plan) {
           row.lines.forEach((item) => {
             ensure(5);
             doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(...MUTED);
-            text(doc.splitTextToSize(item.concept, 98)[0], M + 28);
+            text(doc.splitTextToSize(item.concept, 94)[0], M + 28);
+            // El importe de cada línea, a la derecha, para ver de dónde sale el total de la cuenta.
+            if (hasRemuneration(chapter)) text(euro(lineTotal(item)), right - 36, { align: "right" });
+            text(euro(lineTotal(item)), right - 1.5, { align: "right" });
             y += 4.6;
           });
         }

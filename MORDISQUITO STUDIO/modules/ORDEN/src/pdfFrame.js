@@ -35,8 +35,10 @@ export function drawFrame(doc, project, documentName, { margin = 12, note = "" }
     const title = work.title || "Sin título";
     doc.text(title, margin, 6.5);
     if (work.production) {
+      // El título se dibuja en negrita: se mide en negrita (aún está activa) antes de pasar a la letra normal.
+      const titleWidth = doc.getTextWidth(title);
       doc.setFont("helvetica", "normal").setTextColor(...MUTED);
-      doc.text(` · ${work.production}`, margin + doc.getTextWidth(title), 6.5);
+      doc.text(` · ${work.production}`, margin + titleWidth, 6.5);
     }
     doc.setFont("helvetica", "bold").setTextColor(...INK).text(documentName.toUpperCase(), right, 6.5, { align: "right" });
     doc.setDrawColor(...LINE).setLineWidth(0.2).line(margin, 8.2, width - margin, 8.2);
