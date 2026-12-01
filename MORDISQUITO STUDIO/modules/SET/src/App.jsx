@@ -1878,31 +1878,27 @@ function ToolButton({ active, label, children, onClick, disabled }) {
   return <button className={active ? "active" : ""} onClick={onClick} disabled={disabled} aria-pressed={active} title={label}>{children}<span>{label}</span></button>;
 }
 
-function StatusBar({ count, selectionCount, viewport, onZoom, tool, onTool, showGrid, onToggleGrid, snapToGrid, onToggleSnap, selected, onDuplicate, onToggleLock, onDelete, layersOpen, onToggleLayers }) {
+// Barra de estado común (.ms-estado): datos de lo que se ve, ayuda de teclas e interruptores para ver u
+// ocultar cosas y plegar los dos paneles. Las herramientas de dibujo, duplicar, bloquear y borrar
+// están en la cinta (Planta y Edición) y en los atajos.
+function StatusBar({ count, selectionCount, viewport, showGrid, onToggleGrid, snapToGrid, onToggleSnap, layersOpen, onToggleLayers, leftOpen, onToggleLeft, rightOpen, onToggleRight }) {
+  const toggle = (label, on, onClick, title) => (
+    <button type="button" className={on ? "on" : ""} aria-pressed={Boolean(on)} title={title ?? label} onClick={onClick}>{label}</button>
+  );
   return (
-    <footer className="statusbar">
-      <div className="status-left">
-        <button className={`layers-button ${layersOpen ? "active" : ""}`} onClick={onToggleLayers}><Layers3 size={15} /> Capas <ChevronDown size={13} /></button>
-        <ToolButton active={showGrid} label="Cuadrícula" onClick={onToggleGrid}><Eye size={15} /></ToolButton>
-        <ToolButton active={snapToGrid} label="Imán" onClick={onToggleSnap}><Magnet size={15} /></ToolButton>
+    <footer className="ms-estado statusbar">
+      <div className="ms-estado-datos">
+        <span><b>{count}</b> {count === 1 ? "elemento" : "elementos"}{selectionCount > 0 ? ` · ${selectionCount} ${selectionCount === 1 ? "seleccionado" : "seleccionados"}` : ""}</span>
+        <span>Cuadrícula <b>20 cm</b></span>
+        <span>Zoom <b>{Math.round(viewport.zoom * 100)}%</b></span>
       </div>
-      <div className="central-tools" aria-label="Herramientas del lienzo">
-        <ToolButton active={tool === "wall-fixed"} label="Muro fijo" onClick={() => onTool("wall-fixed")}><BrickWall size={16} /></ToolButton>
-        <ToolButton active={tool === "wall-mobile"} label="Muro móvil" onClick={() => onTool("wall-mobile")}><PanelTop size={16} /></ToolButton>
-        <ToolButton active={tool === "wall-split"} label="Dividir muro" onClick={() => onTool("wall-split")}><Scissors size={16} /></ToolButton>
-        <ToolButton label="Duplicar" onClick={onDuplicate} disabled={!selectionCount}><Copy size={16} /></ToolButton>
-        <ToolButton label={selected?.locked && selectionCount === 1 ? "Desbloquear" : "Bloquear"} onClick={onToggleLock} disabled={!selectionCount}>{selected?.locked && selectionCount === 1 ? <Unlock size={16} /> : <Lock size={16} />}</ToolButton>
-        <ToolButton label="Eliminar" onClick={onDelete} disabled={!selectionCount}><Trash2 size={16} /></ToolButton>
-      </div>
-      <div className="status-right">
-        <span>{count} elementos</span>
-        <span>Cuadrícula 20 cm</span>
-        <div className="zoom-control">
-          <button onClick={() => onZoom(viewport.zoom / 1.2)}><ZoomOut size={15} /></button>
-          <span>{Math.round(viewport.zoom * 100)}%</span>
-          <button onClick={() => onZoom(viewport.zoom * 1.2)}><ZoomIn size={15} /></button>
-        </div>
-        <span className="scale-button">Sistema métrico</span>
+      <div className="ms-estado-teclas">V seleccionar · H mover lienzo · R girar 90° · Espacio y arrastrar</div>
+      <div className="ms-estado-interruptores" role="group" aria-label="Ver u ocultar">
+        {toggle("Cuadrícula", showGrid, onToggleGrid)}
+        {toggle("Imán", snapToGrid, onToggleSnap, "Imán a la cuadrícula")}
+        {toggle("Capas", layersOpen, onToggleLayers, "Panel de capas")}
+        {toggle("Panel izquierdo", leftOpen, onToggleLeft)}
+        {toggle("Propiedades", rightOpen, onToggleRight)}
       </div>
     </footer>
   );
@@ -4492,19 +4488,19 @@ export default function App() {
         count={objects.length}
         selectionCount={selectedIds.length}
         viewport={viewport}
-        onZoom={(zoom) => setViewport({ ...viewport, zoom })}
-        tool={tool}
-        onTool={setTool}
         showGrid={showGrid}
         onToggleGrid={() => setShowGrid((value) => !value)}
         snapToGrid={snapToGrid}
         onToggleSnap={() => setSnapToGrid((value) => !value)}
-        selected={selected}
-        onDuplicate={duplicateSelectedObjects}
-        onToggleLock={toggleSelectedLock}
-        onDelete={removeSelectedObjects}
         layersOpen={leftPanel === "layers"}
-        onToggleLayers={() => setLeftPanel((current) => current === "layers" ? "library" : "layers")}
+        onToggleLayers={() => {
+          setPanelLayout((current) => ({ ...current, leftCollapsed: false }));
+          setLeftPanel((current) => (current === "layers" ? "library" : "layers"));
+        }}
+        leftOpen={!panelLayout.leftCollapsed}
+        onToggleLeft={() => setPanelLayout((current) => ({ ...current, leftCollapsed: !current.leftCollapsed }))}
+        rightOpen={!panelLayout.rightCollapsed}
+        onToggleRight={() => setPanelLayout((current) => ({ ...current, rightCollapsed: !current.rightCollapsed }))}
       />
       {activeSheet === "project-info" && (
         <ProjectInfoDialog
