@@ -738,14 +738,6 @@ button {
   font-style: normal;
 }
 
-.bottombar {
-  display: grid;
-  grid-template-columns: 330px 1fr 330px;
-  align-items: center;
-  border-top: 1px solid var(--line);
-  background: var(--paper-soft);
-}
-
 .bottom-group {
   gap: 12px;
   padding: 0 16px;
@@ -859,13 +851,7 @@ button {
     text-align: right;
   }
 
-  .bottombar {
-    grid-template-columns: 1fr;
-    gap: 8px;
-    padding: 10px 0;
-  }
-
-  .bottom-group,
+.bottom-group,
   .bottom-group:last-child,
   .bottom-center {
     justify-content: center;
@@ -1053,8 +1039,7 @@ button {
 @media (max-width: 1100px) {
   .brand-word { font-size: 28px; letter-spacing: 3px; }
   .brand-role, .brand-byline { display: none; }
-  .bottombar { grid-template-columns: auto 1fr auto; }
-  .bottom-center { gap: 12px; flex-wrap: wrap; }
+.bottom-center { gap: 12px; flex-wrap: wrap; }
   .scale-note { display: none; }
   .metadata-box dl { font-size: 11px; }
 }
@@ -1535,11 +1520,6 @@ button {
 
 .header-context { display: grid; align-content: center; gap: 4px; min-width: 0; padding: 0 12px; }
 .header-context .document-status { display: block; padding: 0; }
-.view-tabs { display: inline-flex; justify-self: center; border: 1px solid var(--line); }
-.view-tabs button { height: 30px; padding: 0 15px; border: 0; border-right: 1px solid var(--line); background: none; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
-.view-tabs button:last-child { border-right: 0; }
-.view-tabs button:hover { color: var(--ink); background: var(--paper-soft); }
-.view-tabs button.active { background: var(--ink); color: var(--paper); }
 .header-context .title-row { justify-content: center; flex-wrap: nowrap; gap: 10px; }
 .header-context .save-line { white-space: nowrap; }
 
@@ -1556,19 +1536,14 @@ button {
 .workspace.no-right { grid-template-columns: min(var(--left-sidebar-width, 248px), 24vw) 6px minmax(0, 1fr); }
 .workspace.no-left.no-right { grid-template-columns: minmax(0, 1fr); }
 
-.bottombar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px; color: var(--muted); font-size: 11px; }
-.status-info, .status-switches { display: flex; align-items: center; gap: 14px; }
-.status-switch { padding: 3px 9px; border: 1px solid var(--line); background: none; color: var(--muted); font-size: 11px; }
-.status-switch.on { border-color: var(--ink); color: var(--ink); }
 
 .app-shell.focus-mode { grid-template-rows: 0 0 0 minmax(0, 1fr) 34px; }
 /* Ocultos sin quitarlos de la cuadrícula (si no, el espacio de trabajo subiría a una fila de altura 0) */
 .app-shell.focus-mode .ms-cinta, .app-shell.focus-mode .topbar, .app-shell.focus-mode .map-slot { height: 0; overflow: hidden; visibility: hidden; border: 0; }
-.app-shell.focus-mode .bottombar { display: flex; }
-.app-shell.focus-mode .status-switches { display: none; }
+.app-shell.focus-mode .ms-estado { display: flex; }
+.app-shell.focus-mode .ms-estado-interruptores { display: none; }
 
 @media (max-width: 1100px) {
-  .view-tabs button { padding: 0 8px; letter-spacing: .04em; }
   .header-context .title-row .title-field > span { display: none; }
 }
 
@@ -1593,8 +1568,6 @@ button {
 .block-option.active .block-key, .block-option.active .block-shortcut { color: var(--paper); }
 .block-list.no-shortcuts .block-key, .block-list.no-shortcuts .block-shortcut { visibility: hidden; }
 .float-type { min-height: 28px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 12px; }
-.status-info b { color: var(--ink); }
-.status-keys { color: var(--muted); }
 
 /* Paso 3: mapa del guion en carriles y tarjetas en carriles */
 .script-map { display: grid; grid-template-columns: 92px minmax(0, 1fr) 34px; border-bottom: 1px solid var(--line); background: var(--paper-soft); font-size: 11px; }
@@ -1625,7 +1598,7 @@ button {
 .lane-card small, .lane-goal { color: var(--muted); font-size: 11px; }
 .card-short { width: 100%; border: 0; border-bottom: 1px dashed var(--line); background: none; font-size: 14px; font-weight: 700; }
 .app-shell.focus-mode .workspace { min-height: 0; overflow: hidden; }
-.app-shell.focus-mode .bottombar { position: relative; z-index: 5; background: var(--paper-soft); }
+.app-shell.focus-mode .ms-estado { position: relative; z-index: 5; }
 /* El título corto, tal como se escribió; el encabezado, en mayúsculas */
 .scene-row .scene-short { text-transform: none; letter-spacing: normal; }
 .scene-row .scene-heading-title { text-transform: uppercase; }

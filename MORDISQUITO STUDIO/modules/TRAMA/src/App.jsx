@@ -2556,9 +2556,9 @@ function App() {
         </div>}
 
         <div className="header-context">
-          <nav className="view-tabs" aria-label="Vistas del guion">
+          <nav className="ms-vistas" aria-label="Vistas del guion">
             {VIEWS.map((item) => (
-              <button key={item.key} className={groupOfView(view) === item.key ? "active" : ""} aria-current={groupOfView(view) === item.key ? "page" : undefined} onClick={() => goMain(item.key)}>
+              <button key={item.key} className={groupOfView(view) === item.key ? "activa" : ""} aria-current={groupOfView(view) === item.key ? "page" : undefined} onClick={() => goMain(item.key)}>
                 {item.label}
               </button>
             ))}
@@ -3490,14 +3490,14 @@ function App() {
         )}
       </section>
 
-      <footer className="bottombar">
-        <div className="status-info">
+      <footer className="ms-estado">
+        <div className="ms-estado-datos">
           <span>Pág. <b>{activePage}</b> de {pageCount}</span>
           <span title="Tiempo aproximado: una página, un minuto"><b>{formatClock(timeInfo.at)}</b> de {formatClock(timeInfo.total)}</span>
           {activeScene && <span>Escena <b>{numbering.get(activeScene.id)?.label ?? activeScene.number}</b>{activeBlock ? ` · ${labels[activeBlock.type]}` : ""}</span>}
-          {activeBlock && <span className="status-keys">{keyHelp(activeBlock.type, labels, shortcutModifier())}</span>}
+          {activeBlock && <span className="ms-estado-teclas">{keyHelp(activeBlock.type, labels, shortcutModifier())}</span>}
         </div>
-        <div className="status-switches" role="group" aria-label="Qué se ve">
+        <div className="ms-estado-interruptores" role="group" aria-label="Qué se ve">
           {[
             ["Esquema", outlineOn, toggleOutline],
             ["Mapa", showMap, () => setShowMap((value) => !value)],
@@ -3507,7 +3507,7 @@ function App() {
             ["Panel izq.", showLeft, () => setShowLeft((value) => !value)],
             ["Propiedades", showRight, () => setShowRight((value) => !value)],
           ].map(([text, on, toggle]) => (
-            <button key={text} className={on ? "status-switch on" : "status-switch"} aria-pressed={on} onClick={toggle}>
+            <button key={text} className={on ? "on" : ""} aria-pressed={on} onClick={toggle}>
               {text}
             </button>
           ))}
