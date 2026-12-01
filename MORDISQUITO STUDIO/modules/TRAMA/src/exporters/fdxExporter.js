@@ -36,7 +36,9 @@ export function blocksToFdx(allBlocks, title, author = "", numbering = {}) {
       }
       // En «Title» no va nada: otros programas lo usan como nombre de la escena. TRAMA no tiene un título aparte de la
       // escena (es el encabezado), así que va en un atributo propio que Final Draft y KIT Scenarist no enseñan.
-      const properties = parts.length ? `\n      <SceneProperties TramaData="${escapeXml(parts.join("; "))}"/>` : "";
+      const shortTitle = block.type === "scene-heading" ? String(block.shortTitle ?? "").trim() : "";
+      const attributes = `${shortTitle ? ` Title="${escapeXml(shortTitle)}"` : ""}${parts.length ? ` TramaData="${escapeXml(parts.join("; "))}"` : ""}`;
+      const properties = attributes ? `\n      <SceneProperties${attributes}/>` : "";
       const own = block.type === "lyrics" ? ` TramaType="lyrics"` : "";
       return { block, xml: `    <Paragraph Type="${type}"${number}${own}>${properties}\n      <Text>${escapeXml(String(block.text).trim())}</Text>\n    </Paragraph>` };
     });

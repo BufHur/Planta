@@ -32,7 +32,7 @@ export function parseTramaMeta(raw) {
 }
 
 // Código de escena «7C» → secuencia 7, letra C; más lo que trae la nota de TRAMA.
-function sceneFields(code, meta) {
+function sceneFields(code, meta, shortTitle = "") {
   const fields = {};
   const match = String(code ?? "").trim().match(/^(\d+)([A-Za-z]*)$/);
   if (match) {
@@ -48,6 +48,7 @@ function sceneFields(code, meta) {
   if (meta?.dia) fields.storyDay = String(meta.dia);
   if (meta?.secuencia) fields.sequenceTitle = String(meta.secuencia);
   if (meta?.sigue) fields.joinPrevious = true;
+  if (shortTitle) fields.shortTitle = shortTitle;
   return fields;
 }
 
@@ -77,7 +78,9 @@ export function parseFdx(xml) {
       const data = match[2].match(/<SceneProperties\b[^>]*\bTramaData="([^"]*)"/i)?.[1];
       const title = match[2].match(/<SceneProperties\b[^>]*\bTitle="([^"]*)"/i)?.[1];
       const meta = data ? parseTramaMeta(decodeXml(data)) : title && /^\s*TRAMA\s*:/i.test(decodeXml(title)) ? parseTramaMeta(decodeXml(title)) : null;
-      Object.assign(block, sceneFields(decodeXml(code), meta));
+      // Un Title normal (el de otro programa, o el nuestro) es el título corto de la escena.
+      const plainTitle = title && !/^\s*TRAMA\s*:/i.test(decodeXml(title)) ? decodeXml(title).replace(/\s+/g, " ").trim() : "";
+      Object.assign(block, sceneFields(decodeXml(code), meta, plainTitle));
     }
     blocks.push(block);
   }

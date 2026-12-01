@@ -2156,9 +2156,18 @@ test("FDX: el Title de la escena queda libre (no lleva «TRAMA:») y lo propio d
   // Un .fdx antiguo, con «TRAMA: …» en el Title, se lee igual
   const old = parseFdx(`<FinalDraft><Content><Paragraph Type="Scene Heading" Number="2A"><SceneProperties Title="TRAMA: día=3; secuencia=La cena; sigue"/><Text>INT. SALÓN - NOCHE</Text></Paragraph></Content></FinalDraft>`);
   assert.deepEqual(fields(old.blocks), [["INT. SALÓN - NOCHE", "2", "A", "3", "La cena", true]]);
-  // Un Title normal de otro programa no se toma por datos de TRAMA
-  const other = parseFdx(`<FinalDraft><Content><Paragraph Type="Scene Heading"><SceneProperties Title="La cena"/><Text>INT. SALÓN - NOCHE</Text></Paragraph></Content></FinalDraft>`);
+  // Un Title normal (de otro programa) no son datos de TRAMA: es el título corto de la escena
+  const other = parseFdx(`<FinalDraft><Content><Paragraph Type="Scene Heading"><SceneProperties Title="Lucía &amp; Toni espera"/><Text>INT. SALÓN - NOCHE</Text></Paragraph></Content></FinalDraft>`);
   assert.deepEqual(fields(other.blocks), [["INT. SALÓN - NOCHE", "", "", "", "", false]]);
+  assert.equal(other.blocks[0].shortTitle, "Lucía & Toni espera");
+  // Ida y vuelta del título corto: va en Title, sin «TRAMA:», y los datos propios siguen en TramaData
+  const titled = blocks.map((b) => (b.id === "h1" ? { ...b, shortTitle: "Lucía espera" } : b));
+  const fdxTitled = blocksToFdx(titled, "Obra", "Ana");
+  assert.match(fdxTitled, /<SceneProperties Title="Lucía espera" TramaData="día=3; secuencia=La cena"\/>/);
+  assert.doesNotMatch(fdxTitled, /Title="TRAMA/);
+  const back = parseFdx(fdxTitled);
+  assert.deepEqual(fields(back.blocks), fields(titled));
+  assert.deepEqual(back.blocks.filter((b) => b.type === "scene-heading").map((b) => b.shortTitle ?? ""), ["Lucía espera", ""]);
 });
 
 test("Las cinco vistas agrupan las vistas de antes: cada una tiene casa y cada vista principal tiene su vista por defecto", async () => {
