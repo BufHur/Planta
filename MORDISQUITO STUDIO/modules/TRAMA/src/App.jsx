@@ -20,6 +20,7 @@ import {
   Search,
   StickyNote,
   Sun,
+  Tag,
   X,
 } from "lucide-react";
 import {
@@ -78,6 +79,10 @@ import StructurePanel from "./StructurePanel.jsx";
 import { buildTimeline, canMoveInStory, emptyTimeline, moveInStory, setFlashback } from "./timeline.js";
 import TimelineView from "./TimelineView.jsx";
 import { emptyRelations, renameInRelations } from "./relations.js";
+import { createTag, defaultTagName, otherOccurrences, renameInTags, tagAt, tagOthers, tagsByScene, tagsWithPlaces } from "./tags.js";
+import { BREAKDOWN_CATEGORIES } from "../../../core/shared-data/breakdownCategories.js";
+import TagMenu from "./TagMenu.jsx";
+import TagsPanel from "./TagsPanel.jsx";
 import { DRAFTS_WARN_BYTES, blocksOfDraft, createDraft, diffBlocks, draftsSize, formatBytes, formatDraftDate } from "./drafts.js";
 import { cardOf, moveScene, newSceneAfter, newThreadId, threadCss } from "./cards.js";
 import { downloadStoryPdf } from "./exporters/storyPdf.js";
@@ -176,6 +181,7 @@ function loadInitialDocument() {
     structure: emptyStructure(),
     timeline: emptyTimeline(),
     relations: emptyRelations(),
+    tags: [],
     language: "es",
     activeId: "b-1",
     blocks: STARTER_BLOCKS,
@@ -209,6 +215,7 @@ function signatureOf(blocks, title, author, bible, lists = {}) {
     lists.structure ?? null,
     lists.timeline ?? null,
     lists.relations ?? null,
+    lists.tags ?? [],
   ]);
 }
 
@@ -378,12 +385,12 @@ function App() {
     savePending.current = false;
     const base = linkRef.current ? { project: linkRef.current.project, baseWork: linkRef.current.baseWork } : null;
     const blocks = getLiveBlocks();
-    const { author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision, structure, timeline, relations } = docRef.current;
+    const { author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision, structure, timeline, relations, tags } = docRef.current;
     const { characterIds, characterAliases } = renameExtras(base?.project, idOverridesRef.current);
     // El título de la obra es de la carcasa: TRAMA envía el que leyó, sin tocarlo.
     const title = base?.project?.work?.title || docRef.current.title;
     saving.current = saving.current
-      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [], sceneNumbering: numberingMode ?? "", numberLock: numberLock ?? null, notes: notes ?? [], story: story ?? null, cards: cards ?? {}, threads: threads ?? [], drafts: drafts ?? [], revision: revision ?? null, structure: structure ?? null, timeline: timeline ?? null, relations: relations ?? null }))
+      .then(() => saveScreenplayToStore(store, embedded.id, { blocks, title, author, base, characterIds, characterAliases, bible: bible ?? {}, knownCharacters: knownCharacters ?? [], ignoredNames: ignoredNames ?? [], sceneNumbering: numberingMode ?? "", numberLock: numberLock ?? null, notes: notes ?? [], story: story ?? null, cards: cards ?? {}, threads: threads ?? [], drafts: drafts ?? [], revision: revision ?? null, structure: structure ?? null, timeline: timeline ?? null, relations: relations ?? null, tags: tags ?? [] }))
       .then((saved) => {
         idOverridesRef.current = {};
         const next = { ...(linkRef.current ?? {}), project: saved, baseWork: saved.work, fileName: "", readOnly: false, savedAt: clock() };
@@ -433,7 +440,7 @@ function App() {
     savePending.current = true;
     const timer = window.setTimeout(() => saveNowRef.current?.(), 100);
     return () => window.clearTimeout(timer);
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.drafts, doc.revision, doc.structure, doc.timeline, doc.relations, embedded.status]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.drafts, doc.revision, doc.structure, doc.timeline, doc.relations, doc.tags, embedded.status]);
 
   useEffect(() => {
     const flush = () => {
@@ -664,6 +671,150 @@ function App() {
     downloadStoryPdf({ ...emptyStory(), ...(doc.story ?? {}) }, { title: doc.title, author: doc.author, language: doc.language, watermark });
   }
 
+  // --- Etiquetas del desglose: se subraya en el guion lo que ORDEN desglosa (atrezo, vestuario, figuración…) ---
+  const [showTags, setShowTags] = useState(false);
+  const [tagMenu, setTagMenu] = useState(null);
+  const lastCategory = useRef("props");
+  const tags = doc.tags ?? [];
+  const placedTags = useMemo(() => tagsWithPlaces(tags, doc.blocks), [tags, doc.blocks]);
+  const hasTagMarks = showTags && !focusMode && view === "guion" && placedTags.some((tag) => tag.place);
+
+  const sceneOfBlock = (blockId) => {
+    let heading = null;
+    for (const block of doc.blocks) {
+      if (block.type === "scene-heading") heading = block.id;
+      if (block.id === blockId) return heading;
+    }
+    return null;
+  };
+  const charactersOfScene = (sceneId) => (scenes.find((scene) => scene.id === sceneId)?.characters ?? []).map((name) => ({ key: nameKey(name), name }));
+
+  // El menú de etiquetar, junto a la selección (o donde se pulsó el botón derecho).
+  function openTagMenu(point = null) {
+    const editor = document.querySelector(".page-editor");
+    const selection = editor ? getEditorSelection(editor) : null;
+    if (!selection) {
+      setFileMessage("Selecciona primero el texto del guion que quieres etiquetar.");
+      return;
+    }
+    const blockId = selection.startBlockNode.dataset.blockId;
+    const text = liveBlockText(blockId);
+    const end = selection.endBlockNode.dataset.blockId === blockId ? selection.endOffset : text.length;
+    const raw = text.slice(selection.startOffset, end);
+    const quote = raw.trim();
+    if (!quote) return;
+    const start = selection.startOffset + (raw.length - raw.trimStart().length);
+    const rect = window.getSelection().getRangeAt(0).getBoundingClientRect();
+    setTagMenu({
+      mode: "new",
+      blockId,
+      start,
+      quote,
+      sceneId: sceneOfBlock(blockId),
+      position: point ?? { left: rect.left, top: rect.bottom + 8, anchorTop: rect.top },
+      draft: { category: lastCategory.current, name: defaultTagName(quote), character: null, qty: null },
+    });
+  }
+  function openTagEdit(tag) {
+    const range = rangeForTextSpan(tag.place.blockId, tag.place.start, tag.place.start + tag.quote.length);
+    const rect = range?.getBoundingClientRect();
+    setTagMenu({
+      mode: "edit",
+      tag,
+      blockId: tag.place.blockId,
+      start: tag.place.start,
+      quote: tag.quote,
+      sceneId: tag.sceneId,
+      position: rect ? { left: rect.left, top: rect.bottom + 8, anchorTop: rect.top } : { left: 200, top: 200, anchorTop: 200 },
+      draft: { category: tag.category, name: tag.name, character: tag.character, qty: tag.qty },
+    });
+  }
+  // «Clic encima»: con las etiquetas a la vista, un clic dentro de un texto etiquetado abre su menú para cambiarla o quitarla.
+  function openTagFromClick(event) {
+    if (!showTags || focusMode) return;
+    const selection = window.getSelection();
+    if (!selection || !selection.isCollapsed) return;
+    const node = getSelectedBlockNode(event.currentTarget);
+    if (!node) return;
+    const tag = tagAt(placedTags, node.dataset.blockId, blockCaretOffset(node));
+    if (tag) openTagEdit(tag);
+  }
+  function submitTag({ category, name, character, qty, others }) {
+    lastCategory.current = category;
+    const menu = tagMenu;
+    setTagMenu(null);
+    setShowTags(true);
+    if (menu.mode === "new") {
+      const tag = createTag({ blockId: menu.blockId, start: menu.start, quote: menu.quote, category, name, character, qty });
+      const extra = others ? tagOthers(doc.blocks, tag, tags) : [];
+      patchDocument((current) => ({ ...current, tags: [...(current.tags ?? []), tag, ...extra] }));
+      if (extra.length) setFileMessage(`Etiquetado «${tag.name}» en ${extra.length + 1} sitios.`);
+      return;
+    }
+    const updated = { ...createTag({ blockId: menu.tag.blockId, start: menu.tag.start, quote: menu.tag.quote, category, name, character, qty }), id: menu.tag.id };
+    const extra = others ? tagOthers(doc.blocks, updated, tags) : [];
+    patchDocument((current) => ({ ...current, tags: [...(current.tags ?? []).map((item) => (item.id === updated.id ? updated : item)), ...extra] }));
+  }
+  function removeTag(id) {
+    setTagMenu(null);
+    patchDocument((current) => ({ ...current, tags: (current.tags ?? []).filter((item) => item.id !== id) }));
+  }
+  function goToTag(tag) {
+    if (!tag.place) return;
+    setShowTags(true);
+    setView("guion");
+    focusBlock(tag.place.blockId, tag.place.start);
+  }
+
+  const tagMenuOthers = useMemo(
+    () => (tagMenu ? otherOccurrences(doc.blocks, { blockId: tagMenu.blockId, start: tagMenu.start, quote: tagMenu.quote, category: tagMenu.draft.category, name: tagMenu.draft.name }, tags).length : 0),
+    [tagMenu, doc.blocks, tags],
+  );
+  const openTagMenuRef = useRef(() => {});
+  openTagMenuRef.current = openTagMenu;
+  useEffect(() => {
+    const onKey = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.shiftKey || event.key.toLowerCase() !== "e") return;
+      event.preventDefault();
+      openTagMenuRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // Los colores de las categorías, para resaltar el texto etiquetado (fondo suave, como un rotulador).
+  useEffect(() => {
+    const style = document.createElement("style");
+    style.textContent = BREAKDOWN_CATEGORIES.map((category) => `::highlight(trama-tag-${category.key}) { background-color: rgba(${category.rgb.join(", ")}, 0.28); }`).join("\n");
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, []);
+  useEffect(() => {
+    if (!globalThis.CSS?.highlights || typeof Highlight === "undefined") return undefined;
+    const names = BREAKDOWN_CATEGORIES.map((category) => `trama-tag-${category.key}`);
+    const clear = () => names.forEach((name) => CSS.highlights.delete(name));
+    clear();
+    if (!hasTagMarks) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const groups = {};
+      placedTags.forEach((tag) => {
+        if (!tag.place) return;
+        const range = rangeForTextSpan(tag.place.blockId, tag.place.start, tag.place.start + tag.quote.length);
+        if (range) (groups[tag.category] ||= []).push(range);
+      });
+      Object.entries(groups).forEach(([key, list]) => CSS.highlights.set(`trama-tag-${key}`, new Highlight(...list)));
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      clear();
+    };
+  }, [hasTagMarks, placedTags, doc.blocks]);
+  // El panel «Desglose»: por escena y por categoría; y las que ya no están en el texto.
+  const tagGroups = useMemo(() => {
+    const named = placedTags.map((tag) => ({ ...tag, characterName: tag.character ? characters.find((character) => nameKey(character.name) === tag.character)?.name ?? tag.character : "" }));
+    return { groups: tagsByScene(named.filter((tag) => tag.place), doc.blocks), orphans: named.filter((tag) => !tag.place) };
+  }, [placedTags, doc.blocks, characters]);
+  const sceneLabels = useMemo(() => new Map(scenes.map((scene) => [scene.id, numbering.get(scene.id)?.label ?? ""])), [scenes, numbering]);
+
   // --- Modo revisión: mientras está encendido, cada bloque que se escribe o cambia queda marcado con la tanda actual ---
   // Los cambios que no son del usuario (abrir un archivo, deshacer, recuperar una versión) no se marcan.
   function suppressRevisionMarks() {
@@ -813,7 +964,7 @@ function App() {
         // sin almacenamiento
       }
     }
-  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.drafts, doc.revision, doc.structure, doc.timeline, doc.relations, doc.language, doc.activeId]);
+  }, [doc.blocks, doc.title, doc.author, doc.bible, doc.knownCharacters, doc.ignoredNames, doc.sceneNumbering, doc.numberLock, doc.notes, doc.story, doc.cards, doc.threads, doc.drafts, doc.revision, doc.structure, doc.timeline, doc.relations, doc.tags, doc.language, doc.activeId]);
 
   // La hoja se encoge para caber cuando la ventana es estrecha (nunca por debajo del 55 %).
   useLayoutEffect(() => {
@@ -1459,14 +1610,14 @@ function App() {
     return doc.blocks.length <= 2 || window.confirm("Se cerrará el guion abierto. Si no lo has guardado, guárdalo antes. ¿Seguir?");
   }
 
-  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = emptyStory(), cards = {}, threads = [], drafts = [], revision = emptyRevision(), structure = emptyStructure(), timeline = emptyTimeline(), relations = emptyRelations() } = {}) {
+  function replaceDocument(title, blocks, author = "", bible = {}, { markSaved = true, knownCharacters = [], ignoredNames = [], sceneNumbering: numberingMode = "", numberLock = null, notes = [], story = emptyStory(), cards = {}, threads = [], drafts = [], revision = emptyRevision(), structure = emptyStructure(), timeline = emptyTimeline(), relations = emptyRelations(), tags = [] } = {}) {
     suppressRevisionMarks();
     idOverridesRef.current = {};
     storeRenames(null, {});
     const safeBlocks = blocks.length ? blocks : [createBlock("scene-heading", "INT. NUEVA ESCENA - DÍA"), createBlock("action", "")];
     historyRef.current = { undo: [], redo: [] };
-    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision, structure, timeline, relations });
-    setDoc({ title, author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision, structure, timeline, relations, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
+    if (markSaved) savedSignature.current = signatureOf(safeBlocks, title, author, bible, { knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision, structure, timeline, relations, tags });
+    setDoc({ title, author, bible, knownCharacters, ignoredNames, sceneNumbering: numberingMode, numberLock, notes, story, cards, threads, drafts, revision, structure, timeline, relations, tags, language: doc.language, activeId: safeBlocks[0].id, blocks: safeBlocks, savedAt: null });
   }
 
   // Editar un campo de una ficha (por nombre de personaje). No llena el historial de deshacer.
@@ -1507,7 +1658,7 @@ function App() {
         delete bible[fromKey];
       }
       const knownCharacters = (current.knownCharacters ?? []).map((item) => (nameKey(item) === fromKey ? name : item));
-      return { ...current, blocks, bible, knownCharacters, relations: renameInRelations(current.relations, fromKey, toKey) };
+      return { ...current, blocks, bible, knownCharacters, relations: renameInRelations(current.relations, fromKey, toKey), tags: renameInTags(current.tags ?? [], fromKey, toKey) };
     });
     return { ok: true };
   }
@@ -1566,7 +1717,7 @@ function App() {
           // Con un proyecto abierto, el guion entra en él (sigue enlazado al archivo): las escenas con el
           // mismo encabezado conservan su id, y con él su planta y su plan.
           const adopted = adoptProjectScenes(blocks, open);
-          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [], sceneNumbering: doc.sceneNumbering ?? "", numberLock: doc.numberLock ?? null, notes: doc.notes ?? [], story: doc.story ?? emptyStory(), cards: doc.cards ?? {}, threads: doc.threads ?? [], drafts: doc.drafts ?? [], revision: doc.revision ?? emptyRevision(), structure: doc.structure ?? emptyStructure(), timeline: doc.timeline ?? emptyTimeline(), relations: doc.relations ?? emptyRelations() });
+          replaceDocument(doc.title, adopted.blocks, doc.author || author, doc.bible ?? {}, { markSaved: false, knownCharacters: doc.knownCharacters ?? [], ignoredNames: doc.ignoredNames ?? [], sceneNumbering: doc.sceneNumbering ?? "", numberLock: doc.numberLock ?? null, notes: doc.notes ?? [], story: doc.story ?? emptyStory(), cards: doc.cards ?? {}, threads: doc.threads ?? [], drafts: doc.drafts ?? [], revision: doc.revision ?? emptyRevision(), structure: doc.structure ?? emptyStructure(), timeline: doc.timeline ?? emptyTimeline(), relations: doc.relations ?? emptyRelations(), tags: doc.tags ?? [] });
           setFileMessage(
             `Guion importado dentro del proyecto «${doc.title}»: ${adopted.matched} escena${adopted.matched === 1 ? "" : "s"} conserva${adopted.matched === 1 ? "" : "n"} su planta y su plan` +
               (adopted.unmatched ? `; ${adopted.unmatched} del proyecto no tiene${adopted.unmatched === 1 ? "" : "n"} ya un encabezado igual.` : "."),
@@ -1614,6 +1765,7 @@ function App() {
         structure: doc.structure ?? null,
         timeline: doc.timeline ?? null,
         relations: doc.relations ?? null,
+        tags: doc.tags ?? [],
       });
       let handle = asCopy ? null : fileHandleRef.current;
       if (!handle && window.showSaveFilePicker) {
@@ -1907,6 +2059,7 @@ function App() {
       structure: emptyStructure(),
       timeline: emptyTimeline(),
       relations: emptyRelations(),
+      tags: [],
       language: doc.language,
       activeId: first.id,
       blocks: [first, createBlock("action", "")],
@@ -2425,6 +2578,18 @@ function App() {
             <button className={view === "informes" ? "tool-tab active" : "tool-tab"} onClick={() => setView("informes")}>
               Informes
             </button>
+            <button className={view === "desglose" ? "tool-tab active" : "tool-tab"} onClick={() => setView("desglose")}>
+              Desglose
+            </button>
+            <button
+              className="tool-tab icon-tab"
+              title="Etiquetar el texto seleccionado para el desglose (Ctrl+Alt+E)"
+              aria-label="Etiquetar para el desglose"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => openTagMenu()}
+            >
+              <Tag size={15} />
+            </button>
             <button className={view === "notas" ? "tool-tab active" : "tool-tab"} onClick={() => setView("notas")}>
               Notas{(doc.notes ?? []).some((note) => !note.resolved) ? ` (${(doc.notes ?? []).filter((note) => !note.resolved).length})` : ""}
             </button>
@@ -2488,6 +2653,34 @@ function App() {
                 onDelete={deleteDraft}
               />
             )
+          )}
+
+          {view === "desglose" && (
+            <TagsPanel
+              groups={tagGroups.groups}
+              orphans={tagGroups.orphans}
+              labels={sceneLabels}
+              showTags={showTags}
+              onShowTags={setShowTags}
+              onGo={goToTag}
+              onRemove={removeTag}
+            />
+          )}
+
+          {tagMenu && (
+            <TagMenu
+              key={`${tagMenu.mode}-${tagMenu.blockId}-${tagMenu.start}`}
+              menu={tagMenu}
+              characters={(() => {
+                const list = charactersOfScene(tagMenu.sceneId);
+                const own = tagMenu.draft.character;
+                return own && !list.some((item) => item.key === own) ? [...list, { key: own, name: characters.find((character) => nameKey(character.name) === own)?.name ?? own }] : list;
+              })()}
+              othersCount={tagMenuOthers}
+              onSubmit={submitTag}
+              onRemove={() => removeTag(tagMenu.tag.id)}
+              onClose={() => setTagMenu(null)}
+            />
           )}
 
           {view === "historia" && (
@@ -2665,6 +2858,12 @@ function App() {
               >
                 <div
                   className="page-editor"
+                  onContextMenu={(event) => {
+                    if (getEditorSelection(event.currentTarget)) {
+                      event.preventDefault();
+                      openTagMenu({ left: event.clientX, top: event.clientY + 6, anchorTop: event.clientY });
+                    }
+                  }}
                   contentEditable
                   suppressContentEditableWarning
                   spellCheck
@@ -2683,7 +2882,10 @@ function App() {
                   onDrop={(event) => event.preventDefault()}
                   onDragStart={(event) => event.preventDefault()}
                   onKeyUp={(event) => updateActiveBlockFromSelection(event.currentTarget)}
-                  onClick={handleEditorClick}
+                  onClick={(event) => {
+                    handleEditorClick(event);
+                    openTagFromClick(event);
+                  }}
                   onMouseUp={(event) => updateActiveBlockFromSelection(event.currentTarget)}
                 >
                   {page.entries.map(({ block, before, from, to, more, contCue }) => (
@@ -2766,6 +2968,17 @@ function App() {
                 {labels[type]}
               </button>
             ))}
+          </div>
+
+          <div className="tags-box">
+            <label className="revision-switch" title="Muestra con su color lo etiquetado para el desglose (se enciende solo al etiquetar)">
+              <input type="checkbox" checked={showTags} onChange={(event) => setShowTags(event.target.checked)} />
+              <span>Ver etiquetas</span>
+            </label>
+            <button className="quiet-button" onMouseDown={(event) => event.preventDefault()} onClick={() => openTagMenu()} title="Etiquetar el texto seleccionado (Ctrl+Alt+E)">
+              <Tag size={14} />
+              Etiquetar
+            </button>
           </div>
 
           <div className="revision-box">
@@ -3384,6 +3597,7 @@ function createDocSnapshot(doc) {
     structure: doc.structure ?? emptyStructure(),
     timeline: doc.timeline ?? emptyTimeline(),
     relations: doc.relations ?? emptyRelations(),
+    tags: doc.tags ?? [],
     language: doc.language,
     activeId: doc.activeId,
     blocks: doc.blocks.map((block) => ({ ...block })),
@@ -3391,7 +3605,7 @@ function createDocSnapshot(doc) {
 }
 
 function hasMeaningfulDocumentChange(current, next) {
-  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames || (current.sceneNumbering ?? "") !== (next.sceneNumbering ?? "") || current.numberLock !== next.numberLock || current.notes !== next.notes || current.story !== next.story || current.cards !== next.cards || current.threads !== next.threads || current.drafts !== next.drafts || current.revision !== next.revision || current.structure !== next.structure || current.timeline !== next.timeline || current.relations !== next.relations) return true;
+  if (current.title !== next.title || current.language !== next.language || (current.author ?? "") !== (next.author ?? "") || current.bible !== next.bible || current.knownCharacters !== next.knownCharacters || current.ignoredNames !== next.ignoredNames || (current.sceneNumbering ?? "") !== (next.sceneNumbering ?? "") || current.numberLock !== next.numberLock || current.notes !== next.notes || current.story !== next.story || current.cards !== next.cards || current.threads !== next.threads || current.drafts !== next.drafts || current.revision !== next.revision || current.structure !== next.structure || current.timeline !== next.timeline || current.relations !== next.relations || current.tags !== next.tags) return true;
   if (current.blocks.length !== next.blocks.length) return true;
   return current.blocks.some((block, index) => {
     const nextBlock = next.blocks[index];

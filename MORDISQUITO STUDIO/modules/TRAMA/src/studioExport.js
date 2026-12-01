@@ -14,6 +14,7 @@ import { isEmptyRevision, sanitizeRevision } from "./revision.js";
 import { isEmptyStructure, sanitizeStructure } from "./structure.js";
 import { isEmptyTimeline, sanitizeTimeline } from "./timeline.js";
 import { isEmptyRelations, relationsFromProject, relationsToProject } from "./relations.js";
+import { buildBreakdown, tagsFromProject, tagsToProject } from "./tags.js";
 import {
   createBlock,
   deriveCharacters,
@@ -175,6 +176,13 @@ export function screenplayExtrasFromProject(project) {
     structure: sanitizeStructure(project?.modules?.TRAMA?.structure),
     timeline: sanitizeTimeline(project?.modules?.TRAMA?.timeline),
     relations: relationsFromProject(project, nameKey),
+    tags: tagsFromProject(
+      project?.modules?.TRAMA?.tags,
+      (() => {
+        const keyOf = new Map((project?.characters ?? []).map((character) => [character.id, nameKey(character.name)]));
+        return (id) => keyOf.get(id) ?? null;
+      })(),
+    ),
   };
 }
 
@@ -207,6 +215,21 @@ export function buildStudioProjectFromTrama(blocks, title, project = createStudi
     if (!isEmptyRelations(relations) || next.modules.BIBLIA) {
       next = { ...next, modules: { ...next.modules, BIBLIA: { ...(next.modules.BIBLIA ?? {}), relations } } };
     }
+  }
+  // Etiquetas del desglose: las pegadas al texto y, por escena y sin repetidos, lo que ORDEN lee (modules.TRAMA.breakdown).
+  if (extras.tags) {
+    const characterRefs = result.refs.characters ?? {};
+    const idOf = (key) => characterRefs[key] ?? extras.characterIds?.[key] ?? null;
+    const stored = tagsToProject(extras.tags, idOf, next.modules.TRAMA?.tags);
+    const trama = { ...(next.modules.TRAMA ?? {}) };
+    if (stored.length) {
+      trama.tags = stored;
+      trama.breakdown = buildBreakdown(stored, blocks, (headingId) => result.refs.scenes?.[headingId] ?? null);
+    } else {
+      delete trama.tags;
+      delete trama.breakdown;
+    }
+    next = { ...next, modules: { ...next.modules, TRAMA: trama } };
   }
   return next;
 }

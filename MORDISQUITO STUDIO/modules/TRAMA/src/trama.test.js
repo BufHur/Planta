@@ -973,7 +973,7 @@ test("posibles personajes: casos reales (nombre con edad, SILENCIO, letrero, nom
   assert.ok(lucia && lucia.id);
   const barScene = first.scenes.find((scene) => scene.heading === "INT. BAR - NOCHE");
   assert.deepEqual(barScene.characterIds, [lucia.id]);
-  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], sceneNumbering: "", numberLock: null, notes: [], story: { idea: "", logline: "", synopsis: "", treatment: "", pdfInclude: ["logline", "synopsis", "treatment"] }, cards: {}, threads: [], drafts: [], revision: { on: false, current: "azul", marks: {}, history: [] }, structure: { template: null, beats: [] }, timeline: { order: {}, notFlashback: [] }, relations: { links: [], layout: {} } });
+  assert.deepEqual(screenplayExtrasFromProject(first), { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], sceneNumbering: "", numberLock: null, notes: [], story: { idea: "", logline: "", synopsis: "", treatment: "", pdfInclude: ["logline", "synopsis", "treatment"] }, cards: {}, threads: [], drafts: [], revision: { on: false, current: "azul", marks: {}, history: [] }, structure: { template: null, beats: [] }, timeline: { order: {}, notFlashback: [] }, relations: { links: [], layout: {} }, tags: [] });
   assert.equal(first.modules.TRAMA.screenplay.blocks.filter((b) => b.type === "character").length, 1);
   // Al volver a guardar o reabrir, el personaje conserva su id; y si empieza a hablar, no se duplica.
   const second = buildStudioProjectFromTrama(blocks, "Obra", first, "", { knownCharacters: ["LUCÍA"], ignoredNames: ["DON PEPE"], characterIds: { lucia: lucia.id } });
@@ -2011,4 +2011,100 @@ test("Mapa de relaciones: el texto de cada relación lleva un fondo de papel que
   assert.ok(plain.lastIndexOf("1. g") < plain.indexOf("(madre de) Tj"));
   // Con el grosor por escenas compartidas, las dos llevan texto («0 escenas») y las dos tienen fondo
   assert.equal((page({ weighted: true, scenes: [] }).match(/^1. g$/gm) ?? []).length, 2);
+});
+
+test("Etiquetas del desglose: «vela» como atrezo y «camisa» de Toni como vestuario dan el desglose por escena, sin repetidos, con otras apariciones, quitar y guardar", async () => {
+  const G = await import("./tags.js");
+  const { BREAKDOWN_CATEGORIES } = await import("../../../core/shared-data/breakdownCategories.js");
+  const { screenplayExtrasFromProject } = await import("./studioExport.js");
+  const { mergeOwnModule } = await import("../../../core/shared-data/mergeModule.js");
+  const { importModuleData } = await import("../../../core/shared-data/studioProject.js");
+  const { writeProjectFile, readProjectFile } = await import("../../../core/shared-data/projectFile.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const original = example.blocks;
+  const firstHeading = original[0];
+  const velaBlock = original.find((b) => b.type === "action" && b.text.includes("una vela"));
+  // «La camisa de Toni»: una línea de acción más en la 1A
+  const shirt = { id: "camisa-a", type: "action", text: "Toni lleva una camisa arrugada." };
+  const blocks = original.flatMap((b) => (b.id === velaBlock.id ? [b, shirt] : [b]));
+  const at = (block, text) => ({ blockId: block.id, start: block.text.indexOf(text), quote: text });
+
+  // Las categorías salen del core (no se copian) y la etiqueta usa su clave
+  assert.equal(BREAKDOWN_CATEGORIES.length, 13);
+  assert.equal(G.breakdownCategory("props").label, "Accesorios y atrezo");
+  assert.equal(G.defaultTagName("una pistola vieja"), "Una pistola vieja");
+
+  const vela = G.createTag({ ...at(velaBlock, "vela"), category: "props", name: "" });
+  assert.equal(vela.name, "Vela"); // por defecto, el texto con mayúscula inicial
+  const camisa = G.createTag({ ...at(shirt, "camisa"), category: "wardrobe", name: "Camisa", character: "toni", qty: "1" });
+  assert.equal(G.createTag({ ...at(velaBlock, "vela"), category: "props", name: "x", character: "toni" }).character, null); // el personaje solo va en vestuario, maquillaje y peluquería
+  const project = buildStudioProjectFromTrama(blocks, example.title, undefined, "", { tags: [vela, camisa] });
+  const idOf = (name) => project.characters.find((c) => c.name === name).id;
+  const scene1 = project.scenes.find((s) => s.heading === firstHeading.text).id;
+  const trama = project.modules.TRAMA;
+  assert.deepEqual(trama.breakdown[scene1].map((e) => [e.key, e.category, e.name, e.characterId, e.qty, e.tagIds]), [
+    ["props|vela|", "props", "Vela", null, null, [vela.id]],
+    [`wardrobe|camisa|${idOf("TONI")}`, "wardrobe", "Camisa", idOf("TONI"), 1, [camisa.id]],
+  ]);
+  assert.equal(Object.keys(trama.breakdown).length, 1);
+  assert.deepEqual(trama.tags.map((t) => [t.id, t.category, t.characterId]), [[vela.id, "props", null], [camisa.id, "wardrobe", idOf("TONI")]]);
+
+  // Etiquetar también las otras apariciones: «vela» llega a la 3A (y no se repite donde ya está)
+  const others = G.otherOccurrences(blocks, vela, [vela]);
+  assert.equal(others.length, 1);
+  const lastBlock = blocks.find((b) => b.id === others[0].blockId);
+  assert.match(lastBlock.text, /^La vela, apagada/);
+  const extra = G.tagOthers(blocks, vela, [vela]);
+  assert.equal(extra.length, 1);
+  assert.deepEqual([extra[0].category, extra[0].name], ["props", "Vela"]);
+  assert.equal(G.otherOccurrences(blocks, vela, [vela, ...extra]).length, 0);
+  const thirdHeading = blocks.filter((b) => b.type === "scene-heading").at(-1);
+  const both = buildStudioProjectFromTrama(blocks, example.title, project, "", { tags: [vela, camisa, ...extra] });
+  const scene3 = both.scenes.find((s) => s.heading === thirdHeading.text).id;
+  assert.deepEqual(both.modules.TRAMA.breakdown[scene3].map((e) => [e.name, e.category, e.tagIds]), [["Vela", "props", [extra[0].id]]]);
+  // Quitar la etiqueta de la 3A la saca del desglose (y la escena sin elementos desaparece)
+  const removed = buildStudioProjectFromTrama(blocks, example.title, both, "", { tags: [vela, camisa] });
+  assert.equal(removed.modules.TRAMA.breakdown[scene3], undefined);
+  assert.equal(removed.modules.TRAMA.breakdown[scene1].length, 2);
+  // Quitarlas todas: no queda nada guardado
+  const none = buildStudioProjectFromTrama(blocks, example.title, removed, "", { tags: [] });
+  assert.equal(none.modules.TRAMA.tags, undefined);
+  assert.equal(none.modules.TRAMA.breakdown, undefined);
+
+  // Sin repetidos: el mismo elemento (aunque cambien mayúsculas, espacios y tildes) cuenta una vez y las cantidades se suman
+  const again = G.createTag({ ...at(velaBlock, "vela"), start: velaBlock.text.indexOf("vela") + 1, quote: "ela", category: "props", name: "  VELA ", qty: 2 });
+  const duplicated = G.createTag({ ...at(velaBlock, "vela"), category: "props", name: "Vela", qty: 3 });
+  const sum = buildStudioProjectFromTrama(blocks, example.title, undefined, "", { tags: [duplicated, again] }).modules.TRAMA.breakdown;
+  const items = Object.values(sum)[0];
+  assert.equal(items.length, 1);
+  assert.deepEqual([items[0].qty, items[0].tagIds.length], [5, 2]);
+  // Otra categoría o otro personaje: elementos distintos
+  const props = G.createTag({ ...at(velaBlock, "vela"), category: "set", name: "Vela" });
+  assert.equal(Object.values(buildStudioProjectFromTrama(blocks, example.title, undefined, "", { tags: [duplicated, props] }).modules.TRAMA.breakdown)[0].length, 2);
+
+  // Si el texto cambia, se busca la cita; si desaparece, la etiqueta ya no está en el desglose (ORDEN la verá como «ya no está»)
+  const moved = blocks.map((b) => (b.id === velaBlock.id ? { ...b, text: `Hay ${b.text}` } : b));
+  assert.deepEqual(G.locateTag(vela, moved), { blockId: velaBlock.id, start: moved.find((b) => b.id === velaBlock.id).text.indexOf("vela") });
+  const gone = blocks.map((b) => (b.id === velaBlock.id ? { ...b, text: "Una mesa para dos." } : b));
+  assert.equal(G.locateTag(vela, gone), null);
+  assert.equal(Object.values(buildStudioProjectFromTrama(gone, example.title, undefined, "", { tags: [vela] }).modules.TRAMA.breakdown ?? {}).length, 0);
+  // Clic encima: la etiqueta que cubre un sitio
+  const placed = G.tagsWithPlaces([vela, camisa], blocks);
+  assert.equal(G.tagAt(placed, velaBlock.id, vela.start + 2)?.id, vela.id);
+  assert.equal(G.tagAt(placed, velaBlock.id, 0), null);
+  // El panel Desglose: por escena y por categoría
+  const grouped = G.tagsByScene(G.tagsWithPlaces([camisa, vela, ...extra], blocks), blocks);
+  assert.deepEqual(grouped.map((g) => g.categories.map((c) => c.category.key)), [["wardrobe", "props"], ["props"]]);
+
+  // Renombrar a Toni conserva el personaje de la etiqueta (por id); guardar y abrir el .mordi; SET y ORDEN no lo pierden
+  assert.equal(G.renameInTags([camisa], "toni", "tonio")[0].character, "tonio");
+  const extras = screenplayExtrasFromProject(project);
+  assert.deepEqual(extras.tags.map((t) => [t.id, t.character]), [[vela.id, null], [camisa.id, "toni"]]);
+  assert.deepEqual(screenplayExtrasFromProject(readProjectFile(writeProjectFile(project, { app: "TRAMA", appVersion: "t" })).project).tags, extras.tags);
+  const fromOrden = importModuleData(project, "ORDEN", { data: { plan: {} } }).project;
+  assert.deepEqual(screenplayExtrasFromProject(fromOrden).tags, extras.tags);
+  assert.deepEqual(fromOrden.modules.TRAMA.breakdown, trama.breakdown);
+  const merged = mergeOwnModule(project, { ...fromOrden, modules: { ...fromOrden.modules, TRAMA: { screenplay: { blocks: [] } } } }, "ORDEN", { baseWork: project.work });
+  assert.deepEqual(merged.modules.TRAMA.breakdown, trama.breakdown);
+  assert.deepEqual(G.sanitizeTags([{ id: "a", blockId: "b", category: "rara", character: 5, qty: "x" }, { id: "a", blockId: "b" }, { blockId: "b" }]), [{ id: "a", blockId: "b", start: 0, quote: "", category: "props", name: "", character: null, qty: null }]);
 });
