@@ -2160,3 +2160,13 @@ test("FDX: el Title de la escena queda libre (no lleva «TRAMA:») y lo propio d
   const other = parseFdx(`<FinalDraft><Content><Paragraph Type="Scene Heading"><SceneProperties Title="La cena"/><Text>INT. SALÓN - NOCHE</Text></Paragraph></Content></FinalDraft>`);
   assert.deepEqual(fields(other.blocks), [["INT. SALÓN - NOCHE", "", "", "", "", false]]);
 });
+
+test("Las cinco vistas agrupan las vistas de antes: cada una tiene casa y cada vista principal tiene su vista por defecto", async () => {
+  const { VIEWS, SUB_VIEWS, groupOfView, defaultViewOf } = await import("./views.js");
+  assert.deepEqual(VIEWS.map((v) => v.key), ["historia", "tarjetas", "guion", "revisar", "desglose"]);
+  const internal = ["guion", "escaleta", "personajes", "historia", "versiones", "informes", "desglose", "notas"];
+  const groups = Object.fromEntries(internal.map((v) => [v, groupOfView(v)]));
+  assert.deepEqual(groups, { guion: "guion", escaleta: "tarjetas", personajes: "historia", historia: "historia", versiones: "revisar", informes: "revisar", desglose: "desglose", notas: "revisar" });
+  VIEWS.forEach((v) => assert.equal(groupOfView(defaultViewOf(v.key)), v.key));
+  Object.entries(SUB_VIEWS).forEach(([main, list]) => list.forEach(([key]) => assert.equal(groupOfView(key), main)));
+});

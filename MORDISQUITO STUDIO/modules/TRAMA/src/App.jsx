@@ -16,6 +16,9 @@ import {
   Save,
   SaveAll,
   Maximize2,
+  Pencil,
+  Redo2,
+  Undo2,
   Moon,
   Search,
   StickyNote,
@@ -65,6 +68,8 @@ import { EMBEDDED, saveScreenplayToStore } from "./embedded.js";
 import { nameKey } from "../../../core/shared-data/studioProject.js";
 import { detectCandidateNames, htmlToPlainText, renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
 import { adoptProjectScenes, bibleFromProject, characterIdsOf, effectiveNumbering, emptySheet, screenplayExtrasFromProject } from "./studioExport.js";
+import Ribbon from "./Ribbon.jsx";
+import { SUB_VIEWS, VIEWS, defaultViewOf, groupOfView } from "./views.js";
 import CharacterSheets from "./CharacterSheets.jsx";
 import FindBar from "./FindBar.jsx";
 import NotesPanel from "./NotesPanel.jsx";
@@ -335,6 +340,10 @@ function App() {
     characters: false,
     locations: false,
   });
+  // Panel izquierdo (pestañas Escenas · Personajes · Lugares · Notas) y Propiedades: se pliegan.
+  const [leftTab, setLeftTab] = useState("escenas");
+  const [showLeft, setShowLeft] = useState(true);
+  const [showRight, setShowRight] = useState(true);
   const [panelWidths, setPanelWidths] = useState(loadInitialLayout);
   const [resizePanel, setResizePanel] = useState(null);
   const blockRefs = useRef(new Map());
@@ -2240,8 +2249,174 @@ function App() {
     );
   }
 
+  const openNoteCount = placedNotes.filter((note) => !note.resolved).length;
+  // Ir a una de las cinco vistas (o a una de las internas que agrupan).
+  function goView(next) {
+    if (next === "versiones") {
+      syncEditorBlocks(null);
+      setVersionView(null);
+    }
+    if (next === "escaleta" && outlineMode === "lista") setOutlineMode("tarjetas");
+    setView(next);
+  }
+  function goMain(main) {
+    if (main === "guion" || groupOfView(view) !== main) goView(defaultViewOf(main));
+  }
+  function exportPdfNow() {
+    setPdfOptionsOpen(false);
+    downloadPdf(getLiveBlocks(), doc.title, {
+      watermark,
+      revision: doc.revision,
+      notes: includeNotesInPdf ? notesForPdf(placedNotes, doc.blocks) : [],
+      author: doc.author,
+      production: link?.project?.work?.production,
+      language: doc.language,
+      sceneNumbering: numberingMode,
+      numberLock: doc.numberLock,
+    });
+  }
+  const icon = (Icon) => <Icon size={18} />;
+  const standalone = !EMBEDDED;
+  const numberOptions = [["none", "Sin números"], ["scenes", "Escenas (1, 2, 3…)"], ["sequences", "Escenas y secuencias (1A, 1B…)"]];
+  const ribbonTabs = [
+    {
+      key: "archivo", label: "Archivo", common: true,
+      groups: [
+        ...(standalone ? [{ name: "Documento", items: [
+          { label: "Nuevo", icon: icon(Plus), onClick: createNewDocument, title: "Empezar un guion nuevo" },
+          { label: "Abrir o importar", icon: icon(FolderOpen), onClick: openFile, title: "Abrir proyecto (.mordi) o importar guion (.fdx, .fountain)" },
+          { label: "Ejemplo «La cena»", icon: icon(BookOpen), onClick: openExample, title: "Abrir un guion de ejemplo" },
+        ] }] : []),
+        ...(standalone ? [{ name: "Guardar", items: [
+          { label: "Guardar", icon: icon(Database), onClick: () => saveFile(), title: "Guardar el proyecto (.mordi): lo abren SET y ORDEN (Ctrl+S)" },
+          { label: "Guardar como…", icon: icon(SaveAll), onClick: () => saveFile({ asCopy: true }), title: "Guardar una copia con otro nombre (Ctrl+Mayús+S)" },
+        ] }] : []),
+        { name: "Exportar", items: [
+          { label: "PDF", icon: icon(FileDown), onClick: exportPdfNow },
+          { label: "Final Draft (.fdx)", icon: icon(Download), onClick: () => exportAs("fdx") },
+          { label: "Fountain", icon: icon(Download), onClick: () => exportAs("fountain") },
+          { label: "Texto (.txt)", icon: icon(Download), onClick: () => exportAs("txt") },
+        ] },
+        { name: "Versiones", items: [
+          { label: "Guardar versión", icon: icon(Save), onClick: saveDraft, title: "Guardar una versión del guion para volver a ella o compararla" },
+          { label: "Ver versiones", icon: icon(FileText), onClick: () => goView("versiones") },
+        ] },
+      ],
+    },
+    {
+      key: "inicio", label: "Inicio",
+      groups: [
+        { name: "Tipo de bloque", items: BLOCK_TYPES.map((type) => ({ label: labels[type], active: activeBlock?.type === type, onClick: () => setBlockType(type) })) },
+        { name: "Nota y etiqueta", items: [
+          { label: "Nota", icon: icon(StickyNote), onClick: () => addNote("selection"), title: "Añadir una nota al fragmento seleccionado (Ctrl+Alt+N)" },
+          { label: "Etiquetar", icon: icon(Tag), onClick: () => openTagMenu(), title: "Etiquetar el texto seleccionado para el desglose (Ctrl+Alt+E)" },
+        ] },
+        { name: "Buscar", items: [{ label: "Buscar", icon: icon(Search), active: find.open, onClick: () => (find.open ? closeFind() : openFind()), title: "Buscar y reemplazar (Ctrl+F)" }] },
+        { name: "Vistas", items: VIEWS.map((item) => ({ label: item.label, active: groupOfView(view) === item.key, onClick: () => goMain(item.key) })) },
+      ],
+    },
+    {
+      key: "edicion", label: "Edición", common: true,
+      groups: [
+        { name: "Deshacer", items: [
+          { label: "Deshacer", icon: icon(Undo2), onClick: () => undoDocumentChange(), title: "Deshacer (Ctrl+Z)" },
+          { label: "Rehacer", icon: icon(Redo2), onClick: () => redoDocumentChange(), title: "Rehacer (Ctrl+Y)" },
+        ] },
+        { name: "Buscar", items: [{ label: "Buscar y reemplazar", icon: icon(Search), onClick: openFind, title: "Buscar y reemplazar (Ctrl+F, Ctrl+H)" }] },
+        { name: "Ir a", items: [
+          { label: "Ir a una escena", icon: icon(FileText), onClick: () => { setShowLeft(true); setLeftTab("escenas"); goView("guion"); }, title: "Abre la lista de escenas" },
+          { label: "Renombrar personaje", icon: icon(Pencil), onClick: () => goView("personajes"), title: "Se renombra en la ficha del personaje" },
+        ] },
+      ],
+    },
+    {
+      key: "ver", label: "Ver", common: true,
+      groups: [
+        { name: "Mostrar", items: [
+          { label: "Etiquetas", active: showTags, onClick: () => setShowTags((value) => !value), title: "Ver con su color lo etiquetado para el desglose" },
+          { label: "Notas en la página", active: noteView !== "none", onClick: () => setNoteView((value) => (value === "none" ? "all" : "none")) },
+          { label: "Guías de bloque", icon: showBlockGuides ? icon(Eye) : icon(EyeOff), active: showBlockGuides, onClick: () => setShowBlockGuides((value) => !value), title: "Mostrar u ocultar las etiquetas de bloque" },
+          { label: "Panel de escenas", active: showLeft, onClick: () => setShowLeft((value) => !value) },
+          { label: "Propiedades", active: showRight, onClick: () => setShowRight((value) => !value) },
+        ] },
+        { name: "Concentración", items: [{ label: "Concentración", icon: icon(Maximize2), onClick: () => toggleFocusMode(true), title: "Solo la página (Ctrl+Mayús+F; Esc para salir)" }] },
+      ],
+    },
+    null,
+    {
+      key: "insertar", label: "Insertar",
+      groups: [
+        { name: "Notas", items: [
+          { label: "Nota en el texto", icon: icon(StickyNote), onClick: () => addNote("selection"), title: "Ctrl+Alt+N" },
+          { label: "Nota en la línea", onClick: () => addNote("line") },
+          { label: "Nota en la escena", onClick: () => addNote("scene") },
+        ] },
+        { name: "Desglose", items: [{ label: "Etiqueta", icon: icon(Tag), onClick: () => openTagMenu(), title: "Ctrl+Alt+E" }] },
+      ],
+    },
+    {
+      key: "formato", label: "Formato",
+      groups: [
+        { name: "Bloques", items: [
+          { type: "note", label: "El guion se escribe por bloques: elige el tipo en Inicio o con Tab y Mayús+Tab." },
+          { label: "Guías de bloque", icon: showBlockGuides ? icon(Eye) : icon(EyeOff), active: showBlockGuides, onClick: () => setShowBlockGuides((value) => !value) },
+        ] },
+      ],
+    },
+    {
+      key: "documento", label: "Documento",
+      groups: [
+        { name: "Numeración", items: [
+          { type: "select", label: "Numeración de las escenas", value: numberingMode, options: numberOptions, onChange: setSceneNumbering },
+          { label: doc.numberLock ? "Numeración bloqueada" : "Bloquear numeración", active: Boolean(doc.numberLock), onClick: toggleNumberLock, title: "Fija los números actuales: al insertar una escena, las demás no cambian." },
+        ] },
+        { name: "PDF", items: [
+          { label: "Marca de agua y notas", icon: icon(FileDown), onClick: () => setPdfOptionsOpen(true), title: "Opciones del PDF: marca de agua y notas al final" },
+        ] },
+        { name: "Idioma", items: [{ label: `Idioma: ${copy.language}`, icon: icon(Languages), onClick: () => patchDocument((current) => ({ ...current, language: current.language === "es" ? "en" : "es" })) }] },
+      ],
+    },
+    {
+      key: "herramientas", label: "Herramientas",
+      groups: [
+        { name: "Análisis", items: [
+          { label: "Informes", icon: icon(FileText), onClick: () => goView("informes") },
+          { label: "Comparar versiones", icon: icon(FileText), onClick: () => goView("versiones") },
+          { label: "Personajes e historia", icon: icon(BookOpen), onClick: () => goView("historia") },
+        ] },
+      ],
+    },
+    {
+      key: "produccion", label: "Producción",
+      groups: [
+        { name: "Números de escena", items: [
+          { type: "select", label: "Numeración", value: numberingMode, options: numberOptions, onChange: setSceneNumbering },
+          { label: doc.numberLock ? "Numeración bloqueada" : "Bloquear numeración", active: Boolean(doc.numberLock), onClick: toggleNumberLock },
+        ] },
+        { name: "Revisión", items: [
+          { label: "Modo revisión", active: Boolean(doc.revision?.on), onClick: () => toggleRevision(!doc.revision?.on), title: "Cada bloque que escribas o cambies quedará marcado con la tanda de color" },
+          ...(doc.revision?.on ? [{ type: "select", label: "Tanda", value: doc.revision.current, options: REVISION_COLORS.map((color) => [color.key, color.label]), onChange: setRevisionColor }] : []),
+          ...(Object.keys(doc.revision?.marks ?? {}).length > 0 ? [{ label: `Limpiar marcas (${Object.keys(doc.revision.marks).length})`, onClick: clearRevisionMarks }] : []),
+        ] },
+        { name: "Desglose", items: [
+          { label: "Ver el desglose", icon: icon(Tag), onClick: () => goView("desglose") },
+          { label: "Etiquetar", onClick: () => openTagMenu() },
+        ] },
+      ],
+    },
+    null,
+    {
+      key: "ayuda", label: "Ayuda", common: true,
+      groups: [
+        { name: "Aprender", items: standalone ? [{ label: "Ejemplo «La cena»", icon: icon(BookOpen), onClick: openExample }] : [{ type: "note", label: "Las teclas útiles salen en la barra de abajo." }] },
+      ],
+    },
+  ];
+
   return (
     <main className={`${EMBEDDED ? "app-shell embedded" : "app-shell"}${focusMode ? ` focus-mode${focusDark ? " focus-dark" : ""}` : ""}`}>
+      <Ribbon tabs={ribbonTabs} />
+
       <header className="topbar">
         {EMBEDDED ? <div /> : <div className="brand-cluster">
           <div className="brand-lockup">
@@ -2259,56 +2434,55 @@ function App() {
           </div>
         </div>}
 
-        <div className="document-status">
-          <div className="title-row">
-            {!EMBEDDED && (
-              <label className="title-field">
-                <span>{copy.titleLabel}</span>
+        <div className="header-context">
+          <nav className="view-tabs" aria-label="Vistas del guion">
+            {VIEWS.map((item) => (
+              <button key={item.key} className={groupOfView(view) === item.key ? "active" : ""} aria-current={groupOfView(view) === item.key ? "page" : undefined} onClick={() => goMain(item.key)}>
+                {item.label}
+              </button>
+            ))}
+          </nav>
+          <div className="document-status">
+            <div className="title-row">
+              {!EMBEDDED && (
+                <label className="title-field">
+                  <span>{copy.titleLabel}</span>
+                  <input
+                    value={doc.title}
+                    onChange={(event) =>
+                      patchDocument((current) => ({ ...current, title: event.target.value }))
+                    }
+                  />
+                </label>
+              )}
+              <label className="title-field author-field" title="Guionista: sale en la portada del PDF y se guarda en el proyecto">
+                <span>{copy.authorLabel}</span>
                 <input
-                  value={doc.title}
+                  value={doc.author ?? ""}
+                  placeholder="—"
                   onChange={(event) =>
-                    patchDocument((current) => ({ ...current, title: event.target.value }))
+                    patchDocument((current) => ({ ...current, author: event.target.value }))
                   }
                 />
               </label>
-            )}
-            <label className="title-field author-field" title="Guionista: sale en la portada del PDF y se guarda en el proyecto">
-              <span>{copy.authorLabel}</span>
-              <input
-                value={doc.author ?? ""}
-                placeholder="—"
-                onChange={(event) =>
-                  patchDocument((current) => ({ ...current, author: event.target.value }))
-                }
-              />
-            </label>
-          </div>
-          <div className={unsavedInFile ? "save-line unsaved" : "save-line"} title={EMBEDDED ? "Se guarda solo en el proyecto" : link ? "Archivo de proyecto" : "Solo en este navegador"}>
-            <Save size={13} />
-            {EMBEDDED
-              ? `Proyecto · ${link?.savedAt ? `guardado ${link.savedAt}` : "al día"}`
-              : link
-              ? `${link.fileName}${link.readOnly ? " · solo lectura" : unsavedInFile ? " · cambios sin guardar" : link.savedAt ? ` · guardado ${link.savedAt}` : " · sin cambios"}`
-              : `En este navegador · ${doc.savedAt || "--:--"}`}
-          </div>
-          {fileMessage && (
-            <div className="file-message" role="status" title="Clic para cerrar" onClick={() => setFileMessage("")}>
-              {fileMessage}
+              <div className={unsavedInFile ? "save-line unsaved" : "save-line"} title={EMBEDDED ? "Se guarda solo en el proyecto" : link ? "Archivo de proyecto" : "Solo en este navegador"}>
+                <Save size={13} />
+                {EMBEDDED
+                  ? `Proyecto · ${link?.savedAt ? `guardado ${link.savedAt}` : "al día"}`
+                  : link
+                  ? `${link.fileName}${link.readOnly ? " · solo lectura" : unsavedInFile ? " · cambios sin guardar" : link.savedAt ? ` · guardado ${link.savedAt}` : " · sin cambios"}`
+                  : `En este navegador · ${doc.savedAt || "--:--"}`}
+              </div>
             </div>
-          )}
+            {fileMessage && (
+              <div className="file-message" role="status" title="Clic para cerrar" onClick={() => setFileMessage("")}>
+                {fileMessage}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="top-actions">
-          {!EMBEDDED && (
-            <button className="icon-button" title="Nuevo" onClick={createNewDocument}>
-              <Plus size={18} />
-            </button>
-          )}
-          {!EMBEDDED && (
-            <button className="icon-button" title="Abrir proyecto (.mordi) o importar guion (.fdx, .fountain)" onClick={openFile}>
-              <FolderOpen size={18} />
-            </button>
-          )}
           <input
             ref={fileInputRef}
             className="visually-hidden"
@@ -2321,63 +2495,13 @@ function App() {
             }}
           />
           {!EMBEDDED && (
-            <button className="quiet-button" title="Abrir un guion de ejemplo" onClick={openExample}>
-              <BookOpen size={16} />
-              <span className="btn-label">Ejemplo</span>
-            </button>
-          )}
-          <button
-            className={showBlockGuides ? "quiet-button active" : "quiet-button"}
-            title="Mostrar u ocultar etiquetas de bloque"
-            onClick={() => setShowBlockGuides((value) => !value)}
-          >
-            {showBlockGuides ? <Eye size={16} /> : <EyeOff size={16} />}
-            <span className="btn-label">Guías</span>
-          </button>
-          <div className="export-menu" ref={exportMenuRef}>
-            <button
-              className={exportMenuOpen ? "quiet-button active" : "quiet-button"}
-              aria-haspopup="menu"
-              aria-expanded={exportMenuOpen}
-              title="Exportar a otros formatos"
-              onClick={() => setExportMenuOpen((open) => !open)}
-            >
-              <Download size={16} />
-              <span className="btn-label">{copy.exportMenu}</span>
-              <ChevronDown size={14} />
-            </button>
-            {exportMenuOpen && (
-              <div className="export-list" role="menu">
-                <button role="menuitem" onClick={() => exportAs("txt")}>
-                  Texto <small>.txt</small>
-                </button>
-                <button role="menuitem" onClick={() => exportAs("fountain")}>
-                  Fountain <small>.fountain</small>
-                </button>
-                <button role="menuitem" onClick={() => exportAs("fdx")}>
-                  Final Draft <small>.fdx</small>
-                </button>
-              </div>
-            )}
-          </div>
-          {!EMBEDDED && (
             <button
               className="quiet-button"
               title="Guardar el proyecto (.mordi): lo abren SET y ORDEN (Ctrl+S)"
               onClick={() => saveFile()}
             >
               <Database size={16} />
-              <span className="btn-label">{copy.exportStudio}</span>
-            </button>
-          )}
-          {!EMBEDDED && (
-            <button
-              className="quiet-button"
-              title="Guardar una copia con otro nombre o en otro sitio; el proyecto queda enlazado al archivo nuevo (Ctrl+Mayús+S)"
-              onClick={() => saveFile({ asCopy: true })}
-            >
-              <SaveAll size={16} />
-              <span className="btn-label">Guardar como…</span>
+              <span className="btn-label">Guardar</span>
             </button>
           )}
           <div className="pdf-options">
@@ -2407,22 +2531,7 @@ function App() {
               </div>
             )}
           </div>
-          <button
-            className="primary-button"
-            onClick={() => {
-              setPdfOptionsOpen(false);
-              downloadPdf(getLiveBlocks(), doc.title, {
-                watermark,
-                revision: doc.revision,
-                notes: includeNotesInPdf ? notesForPdf(placedNotes, doc.blocks) : [],
-                author: doc.author,
-                production: link?.project?.work?.production,
-                language: doc.language,
-                sceneNumbering: numberingMode,
-                numberLock: doc.numberLock,
-              });
-            }}
-          >
+          <button className="primary-button" onClick={exportPdfNow}>
             <FileDown size={16} />
             {copy.exportPdf}
           </button>
@@ -2430,123 +2539,108 @@ function App() {
       </header>
 
       <section
-        className={resizePanel ? "workspace resizing" : "workspace"}
+        className={`workspace${resizePanel ? " resizing" : ""}${showLeft ? "" : " no-left"}${showRight ? "" : " no-right"}`}
         style={{
           "--left-sidebar-width": `${panelWidths.left}px`,
           "--right-sidebar-width": `${panelWidths.right}px`,
         }}
       >
+        {showLeft && (
         <aside className="sidebar left-sidebar">
-          <PanelHeader
-            title={copy.scenePanel}
-            shortTitle="ESC."
-            number="01"
-            collapsed={collapsedSections.scenes}
-            onToggle={() => toggleSidebarSection("scenes")}
-          />
-          {!collapsedSections.scenes && (
-            <>
-          <div className="numbering-box">
-            <label>
-              <span>Numeración</span>
-              <select value={numberingMode} onChange={(event) => setSceneNumbering(event.target.value)} aria-label="Numeración de las escenas">
-                <option value="none">Sin números</option>
-                <option value="scenes">Escenas (1, 2, 3…)</option>
-                <option value="sequences">Escenas y secuencias (1A, 1B…)</option>
-              </select>
-            </label>
-            <button
-              className={doc.numberLock ? "quiet-button numbering-lock locked" : "quiet-button numbering-lock"}
-              onClick={toggleNumberLock}
-              aria-pressed={Boolean(doc.numberLock)}
-              title={doc.numberLock ? "Las escenas conservan su número; una escena nueva toma la letra siguiente de la anterior." : "Fija los números actuales: al insertar una escena, las demás no cambian."}
-            >
-              {doc.numberLock ? "Numeración bloqueada" : "Bloquear numeración"}
-            </button>
-          </div>
-
-          <label className="search-field">
-            <Search size={15} />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={copy.search}
-            />
-          </label>
-
-          <div className="scene-list">
-            {filteredScenes.map((scene) => (
-              <Fragment key={scene.id}>
-                {sequenceLabel(numbering.get(scene.id), numberingMode) && (
-                  <div className="sequence-header">{sequenceLabel(numbering.get(scene.id), numberingMode)}</div>
-                )}
-                <button
-                  className={`scene-row ${scene.id === activeScene?.id ? "active" : ""}`}
-                  onClick={() => focusScene(scene.id)}
-                >
-                  <span className="scene-number">{numbering.get(scene.id)?.label ?? scene.number}</span>
-                  <span>
-                    <strong>{sceneThreads.get(scene.id) && <i className="thread-dot first" style={{ background: sceneThreads.get(scene.id).css }} title={sceneThreads.get(scene.id).name || "Trama"} />}{scene.title}</strong>
-                    <small>
-                      Pág. {measures.get(scene.id)?.pageRange || 1} · {formatEighths(measures.get(scene.id)?.pageEighths)} · {scene.time || "Momento"}
-                    </small>
-                  </span>
-                </button>
-              </Fragment>
+          <div className="side-tabs" role="tablist" aria-label="Panel izquierdo">
+            {[["escenas", "Escenas"], ["personajes", "Personajes"], ["lugares", "Lugares"], ["notas", `Notas${openNoteCount ? ` (${openNoteCount})` : ""}`]].map(([key, text]) => (
+              <button key={key} role="tab" aria-selected={leftTab === key} className={leftTab === key ? "active" : ""} onClick={() => setLeftTab(key)}>
+                {text}
+              </button>
             ))}
           </div>
 
+          {leftTab === "escenas" && (
+            <>
+              <label className="search-field">
+                <Search size={15} />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={copy.search}
+                />
+              </label>
+
+              <div className="scene-list">
+                {filteredScenes.map((scene) => (
+                  <Fragment key={scene.id}>
+                    {sequenceLabel(numbering.get(scene.id), numberingMode) && (
+                      <div className="sequence-header">{sequenceLabel(numbering.get(scene.id), numberingMode)}</div>
+                    )}
+                    <button
+                      className={`scene-row ${scene.id === activeScene?.id ? "active" : ""}`}
+                      onClick={() => {
+                        if (view !== "guion") goView("guion");
+                        focusScene(scene.id);
+                      }}
+                    >
+                      <span className="scene-number">{numbering.get(scene.id)?.label ?? scene.number}</span>
+                      <span>
+                        <strong>{sceneThreads.get(scene.id) && <i className="thread-dot first" style={{ background: sceneThreads.get(scene.id).css }} title={sceneThreads.get(scene.id).name || "Trama"} />}{scene.title}</strong>
+                        <small>
+                          Pág. {measures.get(scene.id)?.pageRange || 1} · {formatEighths(measures.get(scene.id)?.pageEighths)} · {scene.time || "Momento"}
+                        </small>
+                      </span>
+                    </button>
+                  </Fragment>
+                ))}
+              </div>
             </>
           )}
 
-          <PanelHeader
-            title={copy.characterPanel}
-            shortTitle="PE"
-            number="02"
-            compact
-            collapsed={collapsedSections.characters}
-            onToggle={() => toggleSidebarSection("characters")}
-          />
-          {!collapsedSections.characters && (
-          <div className="character-list">
-            {characters.length === 0 ? (
-              <p className="empty-note">Los personajes aparecerán al escribirlos.</p>
-            ) : (
-              characters.map((character) => (
-                <div className="character-row" key={character.name}>
-                  <span>{character.name}</span>
-                  <small>{character.count}</small>
-                </div>
-              ))
-            )}
-          </div>
+          {leftTab === "personajes" && (
+            <div className="character-list">
+              {characters.length === 0 ? (
+                <p className="empty-note">Los personajes aparecerán al escribirlos.</p>
+              ) : (
+                characters.map((character) => (
+                  <div className="character-row" key={character.name}>
+                    <span>{character.name}</span>
+                    <small>{character.count}</small>
+                  </div>
+                ))
+              )}
+            </div>
           )}
 
-          <PanelHeader
-            title={copy.locationPanel}
-            shortTitle="LOC"
-            number="03"
-            compact
-            collapsed={collapsedSections.locations}
-            onToggle={() => toggleSidebarSection("locations")}
-          />
-          {!collapsedSections.locations && (
-          <div className="location-list">
-            {locations.length === 0 ? (
-              <p className="empty-note">Las localizaciones saldrán de los encabezados.</p>
-            ) : (
-              locations.map((location) => (
-                <div className="location-row" key={location.name}>
-                  <span>{location.name}</span>
-                  <small>{location.scenes.length} esc.</small>
-                </div>
-              ))
-            )}
-          </div>
+          {leftTab === "lugares" && (
+            <div className="location-list">
+              {locations.length === 0 ? (
+                <p className="empty-note">Las localizaciones saldrán de los encabezados.</p>
+              ) : (
+                locations.map((location) => (
+                  <div className="location-row" key={location.name}>
+                    <span>{location.name}</span>
+                    <small>{location.scenes.length} esc.</small>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {leftTab === "notas" && (
+            <div className="side-notes">
+              {placedNotes.length === 0 ? (
+                <p className="empty-note">Aún no hay notas. Selecciona un fragmento y pulsa Ctrl+Alt+N.</p>
+              ) : (
+                placedNotes.map((note) => (
+                  <button key={note.id} className={note.resolved ? "side-note resolved" : "side-note"} disabled={!note.place} onClick={() => { goView("guion"); goToNote(note); }}>
+                    <small>{note.page ? `Pág. ${note.page}` : "Sin sitio"}{note.resolved ? " · resuelta" : ""}</small>
+                    <span>{note.body || "Nota vacía"}</span>
+                  </button>
+                ))
+              )}
+            </div>
           )}
         </aside>
+        )}
 
-        <div
+        {showLeft && <div
           className="resize-handle left-resize-handle"
           role="separator"
           aria-label="Ajustar panel izquierdo"
@@ -2555,60 +2649,37 @@ function App() {
             event.preventDefault();
             setResizePanel({ side: "left" });
           }}
-        />
+        />}
 
         <section className="editor-stage" aria-label="Editor de guion" ref={stageRef} data-margin={hasMarginNotes ? "1" : "0"}>
-          <div className="floating-tools">
-            <button className={view === "guion" ? "tool-tab active" : "tool-tab"} onClick={() => setView("guion")}>
-              <FileText size={15} />
-              Guion
-            </button>
-            <button className={view === "escaleta" ? "tool-tab active" : "tool-tab"} onClick={() => setView("escaleta")}>
-              Escaleta
-            </button>
-            <button className={view === "personajes" ? "tool-tab active" : "tool-tab"} onClick={() => setView("personajes")}>
-              Personajes
-            </button>
-            <button className={view === "historia" ? "tool-tab active" : "tool-tab"} onClick={() => setView("historia")}>
-              Historia
-            </button>
-            <button className={view === "versiones" ? "tool-tab active" : "tool-tab"} onClick={() => { syncEditorBlocks(null); setView("versiones"); setVersionView(null); }}>
-              Versiones
-            </button>
-            <button className={view === "informes" ? "tool-tab active" : "tool-tab"} onClick={() => setView("informes")}>
-              Informes
-            </button>
-            <button className={view === "desglose" ? "tool-tab active" : "tool-tab"} onClick={() => setView("desglose")}>
-              Desglose
-            </button>
-            <button
-              className="tool-tab icon-tab"
-              title="Etiquetar el texto seleccionado para el desglose (Ctrl+Alt+E)"
-              aria-label="Etiquetar para el desglose"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => openTagMenu()}
-            >
-              <Tag size={15} />
-            </button>
-            <button className={view === "notas" ? "tool-tab active" : "tool-tab"} onClick={() => setView("notas")}>
-              Notas{(doc.notes ?? []).some((note) => !note.resolved) ? ` (${(doc.notes ?? []).filter((note) => !note.resolved).length})` : ""}
-            </button>
-            <button
-              className="tool-tab icon-tab"
-              title="Añadir una nota al fragmento seleccionado (Ctrl+Alt+N)"
-              aria-label="Añadir una nota"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => addNote("selection")}
-            >
-              <StickyNote size={15} />
-            </button>
-            <button className="tool-tab icon-tab" title="Modo concentración (Ctrl+Mayús+F; Esc para salir)" aria-label="Modo concentración" onClick={() => toggleFocusMode(true)}>
-              <Maximize2 size={15} />
-            </button>
-            <button className={find.open ? "tool-tab active icon-tab" : "tool-tab icon-tab"} title="Buscar y reemplazar (Ctrl+F)" aria-label="Buscar y reemplazar" onClick={() => (find.open ? closeFind() : openFind())}>
-              <Search size={15} />
-            </button>
-          </div>
+          {SUB_VIEWS[groupOfView(view)] && (
+            <div className="floating-tools" role="tablist" aria-label="Partes de la vista">
+              {SUB_VIEWS[groupOfView(view)].map(([key, text]) => (
+                <button key={key} role="tab" aria-selected={view === key} className={view === key ? "tool-tab active" : "tool-tab"} onClick={() => goView(key)}>
+                  {text}{key === "notas" && openNoteCount ? ` (${openNoteCount})` : ""}
+                </button>
+              ))}
+            </div>
+          )}
+          {view === "guion" && !focusMode && (
+            <div className="floating-tools" role="toolbar" aria-label="Herramientas sobre la página">
+              <button className="tool-tab icon-tab" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" onMouseDown={(event) => event.preventDefault()} onClick={() => undoDocumentChange()}>
+                <Undo2 size={15} />
+              </button>
+              <button className={find.open ? "tool-tab active icon-tab" : "tool-tab icon-tab"} title="Buscar y reemplazar (Ctrl+F)" aria-label="Buscar y reemplazar" onClick={() => (find.open ? closeFind() : openFind())}>
+                <Search size={15} />
+              </button>
+              <button className="tool-tab icon-tab" title="Añadir una nota al fragmento seleccionado (Ctrl+Alt+N)" aria-label="Añadir una nota" onMouseDown={(event) => event.preventDefault()} onClick={() => addNote("selection")}>
+                <StickyNote size={15} />
+              </button>
+              <button className="tool-tab icon-tab" title="Etiquetar el texto seleccionado para el desglose (Ctrl+Alt+E)" aria-label="Etiquetar para el desglose" onMouseDown={(event) => event.preventDefault()} onClick={() => openTagMenu()}>
+                <Tag size={15} />
+              </button>
+              <button className="tool-tab icon-tab" title="Modo concentración (Ctrl+Mayús+F; Esc para salir)" aria-label="Modo concentración" onClick={() => toggleFocusMode(true)}>
+                <Maximize2 size={15} />
+              </button>
+            </div>
+          )}
 
           {focusMode && (
             <div className="focus-controls" role="toolbar" aria-label="Modo concentración">
@@ -2945,7 +3016,7 @@ function App() {
           )}
         </section>
 
-        <div
+        {showRight && <div
           className="resize-handle right-resize-handle"
           role="separator"
           aria-label="Ajustar panel derecho"
@@ -2954,10 +3025,11 @@ function App() {
             event.preventDefault();
             setResizePanel({ side: "right" });
           }}
-        />
+        />}
 
+        {showRight && (
         <aside className="sidebar right-sidebar">
-          <PanelHeader title={copy.format} number="03" />
+          <PanelHeader title="Propiedades" number="03" />
           <div className="type-grid">
             {BLOCK_TYPES.map((type) => (
               <button
@@ -2968,36 +3040,6 @@ function App() {
                 {labels[type]}
               </button>
             ))}
-          </div>
-
-          <div className="tags-box">
-            <label className="revision-switch" title="Muestra con su color lo etiquetado para el desglose (se enciende solo al etiquetar)">
-              <input type="checkbox" checked={showTags} onChange={(event) => setShowTags(event.target.checked)} />
-              <span>Ver etiquetas</span>
-            </label>
-            <button className="quiet-button" onMouseDown={(event) => event.preventDefault()} onClick={() => openTagMenu()} title="Etiquetar el texto seleccionado (Ctrl+Alt+E)">
-              <Tag size={14} />
-              Etiquetar
-            </button>
-          </div>
-
-          <div className="revision-box">
-            <label className="revision-switch" title="Cada bloque que escribas o cambies quedará marcado con la tanda de color">
-              <input type="checkbox" checked={Boolean(doc.revision?.on)} onChange={(event) => toggleRevision(event.target.checked)} />
-              <span>Modo revisión</span>
-            </label>
-            {doc.revision?.on && (
-              <div className="revision-options">
-                <select value={doc.revision.current} onChange={(event) => setRevisionColor(event.target.value)} aria-label="Tanda de la revisión">
-                  {REVISION_COLORS.map((color) => <option key={color.key} value={color.key}>{color.label}</option>)}
-                </select>
-              </div>
-            )}
-            {Object.keys(doc.revision?.marks ?? {}).length > 0 && (
-              <button className="quiet-button" onClick={clearRevisionMarks}>
-                Limpiar marcas ({Object.keys(doc.revision.marks).length})
-              </button>
-            )}
           </div>
 
           <PanelHeader title={copy.metadata} number="04" compact />
@@ -3108,31 +3150,28 @@ function App() {
             cambia el tipo del bloque activo.
           </div>
         </aside>
+        )}
       </section>
 
       <footer className="bottombar">
-        <div className="bottom-group">
-          <button
-            className="bottom-control"
-            onClick={() =>
-              patchDocument((current) => ({
-                ...current,
-                language: current.language === "es" ? "en" : "es",
-              }))
-            }
-          >
-            <Languages size={15} />
-            {copy.language}
-          </button>
-        </div>
-        <div className="bottom-center">
-          <span>{doc.blocks.length} bloques</span>
+        <div className="status-info">
+          <span>{pageCount} pág.</span>
           <span>{scenes.length} escenas</span>
-          <span>{pageCount} pag.</span>
-          <span>{pageCount} min aprox.</span>
+          <span>{doc.blocks.length} bloques</span>
+          {activeBlock && <span>{labels[activeBlock.type]}</span>}
         </div>
-        <div className="bottom-group">
-          <span className="scale-note">Formato cine estándar</span>
+        <div className="status-switches" role="group" aria-label="Qué se ve">
+          {[
+            ["Notas", noteView !== "none", () => setNoteView((value) => (value === "none" ? "all" : "none"))],
+            ["Etiquetas", showTags, () => setShowTags((value) => !value)],
+            ["Guías", showBlockGuides, () => setShowBlockGuides((value) => !value)],
+            ["Panel izq.", showLeft, () => setShowLeft((value) => !value)],
+            ["Propiedades", showRight, () => setShowRight((value) => !value)],
+          ].map(([text, on, toggle]) => (
+            <button key={text} className={on ? "status-switch on" : "status-switch"} aria-pressed={on} onClick={toggle}>
+              {text}
+            </button>
+          ))}
         </div>
       </footer>
     </main>
