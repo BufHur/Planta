@@ -12,7 +12,7 @@ export function newDraftId() {
 }
 
 // Los campos de un bloque que forman parte del guion (sin nada de la pantalla).
-const BLOCK_FIELDS = ["id", "type", "text", "sequence", "letter", "storyDay", "joinPrevious", "sequenceTitle", "sceneId", "dual"];
+const BLOCK_FIELDS = ["id", "type", "text", "sequence", "letter", "storyDay", "joinPrevious", "sequenceTitle", "shortTitle", "sceneId", "dual"];
 const copyBlock = (block) => Object.fromEntries(BLOCK_FIELDS.filter((key) => block[key] !== undefined).map((key) => [key, block[key]]));
 
 export function formatDraftDate(iso) {

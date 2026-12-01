@@ -69,6 +69,7 @@ import { nameKey } from "../../../core/shared-data/studioProject.js";
 import { detectCandidateNames, htmlToPlainText, renameCharacterInBlocks, replaceBlockRange } from "./screenplayRules.js";
 import { adoptProjectScenes, bibleFromProject, characterIdsOf, effectiveNumbering, emptySheet, screenplayExtrasFromProject } from "./studioExport.js";
 import Ribbon from "./Ribbon.jsx";
+import { NUMBERED_TYPES, formatClock, keyHelp, sceneSeconds, timePosition, typeForDigit } from "./timing.js";
 import { SUB_VIEWS, VIEWS, defaultViewOf, groupOfView } from "./views.js";
 import CharacterSheets from "./CharacterSheets.jsx";
 import FindBar from "./FindBar.jsx";
@@ -203,7 +204,7 @@ const withoutName = (list, name) => (list ?? []).filter((item) => nameKey(item) 
 function signatureOf(blocks, title, author, bible, lists = {}) {
   const squash = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
   return JSON.stringify([
-    blocks.map((block) => [block.id, block.type, squash(block.text), block.sequence ?? "", block.letter ?? "", block.storyDay ?? "", Boolean(block.joinPrevious), block.sequenceTitle ?? "", block.sceneId ?? ""]),
+    blocks.map((block) => [block.id, block.type, squash(block.text), block.sequence ?? "", block.letter ?? "", block.storyDay ?? "", Boolean(block.joinPrevious), block.sequenceTitle ?? "", block.sceneId ?? "", block.shortTitle ?? ""]),
     squash(title),
     squash(author),
     bible ?? {},
@@ -344,6 +345,7 @@ function App() {
   const [leftTab, setLeftTab] = useState("escenas");
   const [showLeft, setShowLeft] = useState(true);
   const [showRight, setShowRight] = useState(true);
+  const [showShortcuts, setShowShortcuts] = useState(true);
   const [panelWidths, setPanelWidths] = useState(loadInitialLayout);
   const [resizePanel, setResizePanel] = useState(null);
   const blockRefs = useRef(new Map());
@@ -1420,6 +1422,14 @@ function App() {
       return;
     }
 
+    // Ctrl+0…6: el tipo de bloque por su número (el de la columna de Propiedades).
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && /^[0-6]$/.test(event.key)) {
+      event.preventDefault();
+      const type = typeForDigit(event.key);
+      updateBlock(block.id, { type, text: normalizeTextForType(type, rawText) });
+      return;
+    }
+
     if (event.key === "Tab") {
       event.preventDefault();
       const type = tabType(block.type, event.shiftKey);
@@ -2250,6 +2260,9 @@ function App() {
   }
 
   const openNoteCount = placedNotes.filter((note) => !note.resolved).length;
+  // Dónde estás: página, tiempo (aproximado) y total.
+  const timeInfo = timePosition(doc.blocks, measures, activeBlock?.id);
+  const activePage = Math.max(1, paginatedBlocks.findIndex((page) => page.entries.some((entry) => entry.block.id === activeBlock?.id)) + 1);
   // Ir a una de las cinco vistas (o a una de las internas que agrupan).
   function goView(next) {
     if (next === "versiones") {
@@ -2567,8 +2580,13 @@ function App() {
               </label>
 
               <div className="scene-list">
-                {filteredScenes.map((scene) => (
+                {filteredScenes.map((scene) => {
+                  const shortTitle = doc.blocks.find((block) => block.id === scene.id)?.shortTitle?.trim() ?? "";
+                  const first = firstAction(doc.blocks, scene.id);
+                  const notesHere = openNotesByScene.get(scene.id) ?? 0;
+                  return (
                   <Fragment key={scene.id}>
+                    {actMap.get(scene.id) && <div className="act-header">{actMap.get(scene.id)}</div>}
                     {sequenceLabel(numbering.get(scene.id), numberingMode) && (
                       <div className="sequence-header">{sequenceLabel(numbering.get(scene.id), numberingMode)}</div>
                     )}
@@ -2580,15 +2598,25 @@ function App() {
                       }}
                     >
                       <span className="scene-number">{numbering.get(scene.id)?.label ?? scene.number}</span>
-                      <span>
-                        <strong>{sceneThreads.get(scene.id) && <i className="thread-dot first" style={{ background: sceneThreads.get(scene.id).css }} title={sceneThreads.get(scene.id).name || "Trama"} />}{scene.title}</strong>
+                      <span className="scene-body">
+                        <span className="scene-top">
+                          <strong>{sceneThreads.get(scene.id) && <i className="thread-dot first" style={{ background: sceneThreads.get(scene.id).css }} title={sceneThreads.get(scene.id).name || "Trama"} />}{shortTitle || scene.title}</strong>
+                          <em className="scene-time" title="Duración aproximada">{formatClock(sceneSeconds(measures.get(scene.id)?.pageEighths))}</em>
+                        </span>
+                        {shortTitle && <small className="scene-heading-line">{scene.title}</small>}
+                        {first && <small className="scene-first">{first}</small>}
                         <small>
-                          Pág. {measures.get(scene.id)?.pageRange || 1} · {formatEighths(measures.get(scene.id)?.pageEighths)} · {scene.time || "Momento"}
+                          Pág. {measures.get(scene.id)?.pageRange || 1} · {formatEighths(measures.get(scene.id)?.pageEighths)}{notesHere > 0 ? ` · ${notesHere} ${notesHere === 1 ? "nota" : "notas"}` : ""}
                         </small>
                       </span>
                     </button>
                   </Fragment>
-                ))}
+                  );
+                })}
+              </div>
+              <div className="scene-total">
+                <span>Duración total</span>
+                <b>{formatClock(timeInfo.total)}</b>
               </div>
             </>
           )}
@@ -2666,6 +2694,9 @@ function App() {
               <button className="tool-tab icon-tab" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" onMouseDown={(event) => event.preventDefault()} onClick={() => undoDocumentChange()}>
                 <Undo2 size={15} />
               </button>
+              <select className="float-type" value={activeBlock?.type ?? "action"} onChange={(event) => setBlockType(event.target.value)} aria-label="Tipo de bloque" title="Tipo de bloque (Ctrl+0…6)">
+                {NUMBERED_TYPES.map((type, index) => <option key={type} value={type}>{index} · {labels[type]}</option>)}
+              </select>
               <button className={find.open ? "tool-tab active icon-tab" : "tool-tab icon-tab"} title="Buscar y reemplazar (Ctrl+F)" aria-label="Buscar y reemplazar" onClick={() => (find.open ? closeFind() : openFind())}>
                 <Search size={15} />
               </button>
@@ -3030,25 +3061,39 @@ function App() {
         {showRight && (
         <aside className="sidebar right-sidebar">
           <PanelHeader title="Propiedades" number="03" />
-          <div className="type-grid">
-            {BLOCK_TYPES.map((type) => (
-              <button
-                key={type}
-                className={activeBlock?.type === type ? "type-chip active" : "type-chip"}
-                onClick={() => setBlockType(type)}
-              >
-                {labels[type]}
-              </button>
-            ))}
-          </div>
-
-          <PanelHeader title={copy.metadata} number="04" compact />
           <div className="metadata-box">
-            <strong>{activeScene ? `${numbering.get(activeScene.id)?.label ? `ESC. ${numbering.get(activeScene.id).label} · ` : ""}${activeScene.title}` : "Sin escena"}</strong>
+            <strong>{activeScene ? `${numbering.get(activeScene.id)?.label ? `ESC. ${numbering.get(activeScene.id).label} · ` : ""}${activeHeading?.shortTitle?.trim() || activeScene.title}` : "Sin escena"}</strong>
             {activeHeading && (
               <div className="scene-meta-fields">
+                <label className="wide">
+                  <span>Título corto</span>
+                  <input
+                    value={activeHeading.shortTitle ?? ""}
+                    placeholder="Opcional: «Lucía espera»"
+                    onChange={(event) => updateSceneMeta(activeHeading.id, { shortTitle: event.target.value })}
+                  />
+                </label>
+                <div className="wide scene-heading-line">
+                  <span>Encabezado</span>
+                  <b>{activeScene?.title}</b>
+                </div>
+                <label>
+                  <span>Día de ficción</span>
+                  <input
+                    value={activeHeading.storyDay ?? ""}
+                    placeholder="1"
+                    onChange={(event) => updateSceneMeta(activeHeading.id, { storyDay: event.target.value })}
+                  />
+                </label>
+                <label>
+                  <span>Trama</span>
+                  <select value={doc.cards?.[activeHeading.id]?.threadId ?? ""} onChange={(event) => updateCard(activeHeading.id, { threadId: event.target.value || null })} disabled={threads.length === 0} title={threads.length === 0 ? "Las tramas se crean en la vista Tarjetas" : undefined}>
+                    <option value="">Sin trama</option>
+                    {threads.map((thread) => <option key={thread.id} value={thread.id}>{thread.name || "Trama"}</option>)}
+                  </select>
+                </label>
                 {numberingMode === "sequences" && (
-                <label className="sequence-join" title="Agrupa esta escena con la anterior en una misma secuencia: 2A, 2B, 2C…">
+                <label className="sequence-join wide" title="Agrupa esta escena con la anterior en una misma secuencia: 2A, 2B, 2C…">
                   <input
                     type="checkbox"
                     checked={!activeNumber?.startsSequence}
@@ -3070,14 +3115,6 @@ function App() {
                   />
                 </label>
                 )}
-                <label>
-                  <span>Día de ficción</span>
-                  <input
-                    value={activeHeading.storyDay ?? ""}
-                    placeholder="1"
-                    onChange={(event) => updateSceneMeta(activeHeading.id, { storyDay: event.target.value })}
-                  />
-                </label>
                 {numberingMode === "sequences" && !doc.numberLock && (
                 <details className="wide manual-numbering">
                   <summary>Numeración a mano</summary>
@@ -3107,12 +3144,16 @@ function App() {
             )}
             <dl>
               <div>
-                <dt>Extensión</dt>
-                <dd>{formatEighths(measures.get(activeScene?.id)?.pageEighths)} pág.</dd>
+                <dt>Personajes</dt>
+                <dd>{activeScene?.characters?.join(", ") || "--"}</dd>
               </div>
               <div>
                 <dt>Páginas</dt>
-                <dd>{measures.get(activeScene?.id)?.pageRange || 1}</dd>
+                <dd>{measures.get(activeScene?.id)?.pageRange || 1} · {formatEighths(measures.get(activeScene?.id)?.pageEighths)} pág.</dd>
+              </div>
+              <div>
+                <dt>Duración</dt>
+                <dd>{formatClock(sceneSeconds(measures.get(activeScene?.id)?.pageEighths))}</dd>
               </div>
               <div>
                 <dt>Localización</dt>
@@ -3122,11 +3163,30 @@ function App() {
                 <dt>Momento</dt>
                 <dd>{activeScene?.time || "--"}</dd>
               </div>
-              <div>
-                <dt>Personajes</dt>
-                <dd>{activeScene?.characters?.join(", ") || "--"}</dd>
-              </div>
             </dl>
+          </div>
+
+          <div className="block-column-head">
+            <PanelHeader title="Escribiendo" number="04" compact />
+            <label className="shortcuts-toggle">
+              <input type="checkbox" checked={showShortcuts} onChange={(event) => setShowShortcuts(event.target.checked)} />
+              <span>Mostrar atajos</span>
+            </label>
+          </div>
+          <div className={showShortcuts ? "block-list" : "block-list no-shortcuts"} role="listbox" aria-label="Tipo de bloque">
+            {NUMBERED_TYPES.map((type, index) => (
+              <button
+                key={type}
+                role="option"
+                aria-selected={activeBlock?.type === type}
+                className={activeBlock?.type === type ? "block-option active" : "block-option"}
+                onClick={() => setBlockType(type)}
+              >
+                <span className="block-key">{index}</span>
+                {labels[type]}
+                <span className="block-shortcut">Ctrl+{index}</span>
+              </button>
+            ))}
           </div>
 
           <PanelHeader title={copy.review} number="05" compact />
@@ -3144,21 +3204,17 @@ function App() {
               ))
             )}
           </div>
-
-          <div className="help-note">
-            <strong>Enter</strong> crea el siguiente bloque lógico. <strong>Tab</strong> y <strong>Mayús+Tab</strong>{" "}
-            cambia el tipo del bloque activo.
-          </div>
         </aside>
+
         )}
       </section>
 
       <footer className="bottombar">
         <div className="status-info">
-          <span>{pageCount} pág.</span>
-          <span>{scenes.length} escenas</span>
-          <span>{doc.blocks.length} bloques</span>
-          {activeBlock && <span>{labels[activeBlock.type]}</span>}
+          <span>Pág. <b>{activePage}</b> de {pageCount}</span>
+          <span title="Tiempo aproximado: una página, un minuto"><b>{formatClock(timeInfo.at)}</b> de {formatClock(timeInfo.total)}</span>
+          {activeScene && <span>Escena <b>{numbering.get(activeScene.id)?.label ?? activeScene.number}</b>{activeBlock ? ` · ${labels[activeBlock.type]}` : ""}</span>}
+          {activeBlock && <span className="status-keys">{keyHelp(activeBlock.type, labels)}</span>}
         </div>
         <div className="status-switches" role="group" aria-label="Qué se ve">
           {[
@@ -3657,7 +3713,8 @@ function hasMeaningfulDocumentChange(current, next) {
       block.letter !== nextBlock.letter ||
       block.storyDay !== nextBlock.storyDay ||
       Boolean(block.joinPrevious) !== Boolean(nextBlock.joinPrevious) ||
-      (block.sequenceTitle ?? "") !== (nextBlock.sequenceTitle ?? "")
+      (block.sequenceTitle ?? "") !== (nextBlock.sequenceTitle ?? "") ||
+      (block.shortTitle ?? "") !== (nextBlock.shortTitle ?? "")
     );
   });
 }

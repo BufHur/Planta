@@ -2170,3 +2170,38 @@ test("Las cinco vistas agrupan las vistas de antes: cada una tiene casa y cada v
   VIEWS.forEach((v) => assert.equal(groupOfView(defaultViewOf(v.key)), v.key));
   Object.entries(SUB_VIEWS).forEach(([main, list]) => list.forEach(([key]) => assert.equal(groupOfView(key), main)));
 });
+
+test("Tiempos de la barra de estado: un octavo de página son 7,5 s, «m:ss», dónde estás y total, y la ayuda de teclas según el bloque", async () => {
+  const T = await import("./timing.js");
+  const { sceneMeasures } = await import("./studioExport.js");
+  const { TYPE_LABELS } = await import("./screenplayRules.js");
+  assert.equal(T.formatClock(0), "0:00");
+  assert.equal(T.formatClock(75), "1:15");
+  assert.equal(T.formatClock(3725), "1:02:05");
+  assert.equal(T.sceneSeconds(8), 60);
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const measures = sceneMeasures(example.blocks);
+  const total = [...measures.values()].reduce((sum, m) => sum + T.sceneSeconds(m.pageEighths), 0);
+  const first = T.timePosition(example.blocks, measures, example.blocks[0].id);
+  assert.equal(first.at, 0);
+  assert.equal(first.total, total);
+  const last = T.timePosition(example.blocks, measures, example.blocks.at(-1).id);
+  assert.ok(last.at > first.at && last.at <= total);
+  assert.equal(T.keyHelp("character", TYPE_LABELS.es), "Intro: Diálogo · Tab: Encabezado · Ctrl+0…6: tipo de bloque");
+  assert.equal(T.typeForDigit(0), "scene-heading");
+  assert.equal(T.typeForDigit(6), "shot");
+  assert.equal(T.typeForDigit(7), null);
+});
+
+test("Título corto de la escena: TRAMA lo publica en scenes.title, vuelve al abrir el proyecto y vacío no publica nada", async () => {
+  const { blocksFromProject, screenplayExtrasFromProject } = await import("./studioExport.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks.map((b, i) => (i === 0 ? { ...b, shortTitle: "  Lucía espera " } : b));
+  const project = buildStudioProjectFromTrama(blocks, example.title, undefined, "");
+  const active = project.scenes.filter((s) => s.status === "active");
+  assert.equal(active[0].title, "Lucía espera");
+  assert.equal(active[1].title, "");
+  assert.equal(blocksFromProject(project)[0].shortTitle, "Lucía espera");
+  assert.equal(blocksFromProject(project).filter((b) => b.shortTitle).length, 1);
+  void screenplayExtrasFromProject;
+});

@@ -89,6 +89,8 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
       letter,
       order: index,
       heading: scene.title,
+      // Título corto y legible de la escena («Lucía espera»): dueño TRAMA; vacío = se enseña el encabezado.
+      title: String(heading?.shortTitle ?? "").trim(),
       locationRef: locationName ? nameKey(locationName) : null,
       intExt: parsed.setting || "",
       timeOfDay: parsed.time || "",
@@ -120,7 +122,7 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
     scenes: [...studioScenes.filter((scene) => scene.id), ...studioScenes.filter((scene) => !scene.id)],
     data: {
       screenplay: {
-        blocks: blocks.map(({ id, type, text, sequence, letter, storyDay, joinPrevious, sequenceTitle, dual }) => ({
+        blocks: blocks.map(({ id, type, text, sequence, letter, storyDay, joinPrevious, sequenceTitle, shortTitle, dual }) => ({
           id, type, text,
           ...(type === "character" && dual ? { dual: true } : {}),
           ...(type === "scene-heading"
@@ -129,6 +131,7 @@ export function tramaStudioData(blocks, title, author = "", { characterIds = {},
                 letter: letter ?? "",
                 storyDay: storyDay ?? "",
                 ...(joinPrevious ? { joinPrevious: true } : {}),
+                ...(String(shortTitle ?? "").trim() ? { shortTitle: String(shortTitle).trim() } : {}),
                 ...(String(sequenceTitle ?? "").trim() ? { sequenceTitle: String(sequenceTitle).trim() } : {}),
               }
             : {}),
@@ -448,6 +451,7 @@ export function blocksFromProject(project) {
       sequence: String(sequence?.number ?? ""),
       letter: String(scene.letter ?? ""),
       storyDay: String(scene.storyDay ?? ""),
+      ...(String(scene.title ?? "").trim() ? { shortTitle: String(scene.title).trim() } : {}),
       ...(sequenceTitle ? { sequenceTitle } : {}),
     });
     blocks.push(createBlock("action", scene.summary || ""));
