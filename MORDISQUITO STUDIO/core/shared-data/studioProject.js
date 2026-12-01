@@ -61,6 +61,7 @@ const FIELDS = {
   episodes: { number: "", title: "", order: 0 },
   sequences: { episodeId: null, number: "", title: "", order: 0 },
   scenes: { sequenceId: null, letter: "", heading: "", locationId: null, intExt: "", timeOfDay: "", characterIds: [], summary: "", order: 0,
+    title: "",           // título corto y legible: «Lucía espera» (dueño TRAMA; vacío = se enseña el encabezado)
     storyDay: "",        // día de ficción: «1», «2»… (dueño TRAMA)
     pageEighths: null,   // extensión en octavos de página: 10 = 1 2/8 (dueño TRAMA)
     pageRange: "",       // páginas del guion: «3-4» (dueño TRAMA)

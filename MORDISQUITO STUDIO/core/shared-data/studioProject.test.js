@@ -234,6 +234,18 @@ test("B5 (SET → TRAMA): insertar una escena entre dos escenas de SET no le qui
   assert.ok(![first, second].includes(active.find((scene) => scene.origin.ref === "blk-new").id));
 });
 
+test("título corto de la escena: lo publica TRAMA, vacío por defecto, y otra app no lo cambia", () => {
+  const { project } = importModuleData(createStudioProject(), "TRAMA", tramaScript({
+    scenes: [{ ref: "b1", sequenceRef: "seq-1", letter: "A", locationRef: "banco", title: "Lucía espera" }, { ref: "b2", sequenceRef: "seq-1", letter: "B", locationRef: "comisaria" }],
+  }));
+  const [first, second] = project.scenes.filter((scene) => scene.status === "active");
+  assert.equal(first.title, "Lucía espera");
+  assert.equal(second.title, "");
+  assert.equal(normalizeStudioProject(project).scenes.find((scene) => scene.id === first.id).title, "Lucía espera");
+  const { project: fromSet } = importModuleData(project, "SET", { complete: false, scenes: [{ id: first.id, title: "Otro" }] });
+  assert.equal(fromSet.scenes.find((scene) => scene.id === first.id).title, "Lucía espera");
+});
+
 test("TRAMA publica quién solo suena fuera de plano en cada escena (voiceOnlyIds)", () => {
   const { project } = importModuleData(createStudioProject(), "TRAMA", tramaScript({
     scenes: [{ ref: "b1", sequenceRef: "seq-1", letter: "A", locationRef: "banco", characterRefs: ["lucia", "toni"], voiceOnlyRefs: ["toni"] }],
