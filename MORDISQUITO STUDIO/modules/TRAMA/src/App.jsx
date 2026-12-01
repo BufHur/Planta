@@ -2412,8 +2412,8 @@ function App() {
           { label: "Fountain", icon: icon(Download), onClick: () => exportAs("fountain") },
           { label: "Texto (.txt)", icon: icon(Download), onClick: () => exportAs("txt") },
         ] },
-        { name: "Versiones", items: [
-          { label: "Guardar versión", icon: icon(Save), onClick: saveDraft, title: "Guardar una versión del guion para volver a ella o compararla" },
+        { name: "Versiones del guion", items: [
+          { label: "Crear versión", icon: icon(Save), onClick: saveDraft, title: "Crear una versión del guion para volver a ella o compararla" },
           { label: "Ver versiones", icon: icon(FileText), onClick: () => goView("versiones") },
         ] },
       ],

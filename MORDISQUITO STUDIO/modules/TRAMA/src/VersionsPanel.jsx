@@ -14,7 +14,7 @@ export default function VersionsPanel({ drafts, current, onSave, onView, onCompa
       <div className="versions-head">
         <button className="quiet-button" onClick={onSave}>
           <Save size={14} />
-          Guardar versión…
+          Crear versión…
         </button>
         <p className="versions-hint">
           Guarda una copia del guion con un nombre. Después puedes verla, compararla con el guion actual o con otra versión, o volver a ella.
