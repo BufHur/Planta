@@ -496,35 +496,19 @@ function Planner({ project, source, file, onFile, onChange }) {
       <header className="ms-cabecera">
         {!EMBEDDED && <Brand />}
         <div className="ms-contexto">
-          {!EMBEDDED && <div className="ms-contexto-nombre">{project.work.title || "Sin título"}</div>}
-          <nav className="vistas">
-            {VIEWS.map(([key, label]) => <button key={key} className={view === key ? "activa" : ""} onClick={() => setView(key)}>{label}</button>)}
+          <nav className="ms-vistas" aria-label="Vistas">
+            {VIEWS.map(([key, label]) => <button key={key} className={view === key ? "activa" : ""} aria-current={view === key ? "page" : undefined} onClick={() => setView(key)}>{label}</button>)}
           </nav>
           <div className="ms-estado-guardado">
+            {!EMBEDDED && <><b className="nombre-proyecto">{project.work.title || "Sin título"}</b> · </>}
             {EMBEDDED ? (saved === "error al guardar" ? "No se pudo guardar en el proyecto" : /^\d/.test(saved) ? "Guardado en el proyecto" : "") : file ? `${file.name}${file.readOnly ? " (solo lectura)" : ""} · ${fileNote || (unsaved ? "cambios sin guardar" : unchecked ? "sin comprobar con el archivo" : file.savedAt ? `guardado ${file.savedAt}` : "sin cambios")}` : source === "store" ? `En este navegador · ${saved || "sin cambios"}${fileNote ? ` · ${fileNote}` : ""}` : `Sin guardar${saved ? ` · ${saved}` : ""}${fileNote ? ` · ${fileNote}` : ""}`}
-            <button className="ms-boton-icono deshacer" onClick={undo} disabled={!history.current.past.length} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
-            <button className="ms-boton-icono deshacer" onClick={redo} disabled={!history.current.future.length} title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>
           </div>
         </div>
         <div className="ms-acciones">
-          {view === "plan" && (
-            <span className="disposicion" role="group" aria-label="Disposición del plan">
-              <button className={`ms-boton ${layout === "vertical" ? "activa" : ""}`} onClick={() => chooseLayout("vertical")} title="Tiras en vertical (stripboard)">Vertical</button>
-              <button className={`ms-boton ${layout === "horizontal" ? "activa" : ""}`} onClick={() => chooseLayout("horizontal")} title="Una fila por escena, con su hora">Horizontal</button>
-            </span>
-          )}
-          {view === "plan" && pending.length > 0 && <button className="ms-boton" onClick={() => change(proposeByLocation(project, plan))} title="Crea una jornada por cada localización con las escenas que aún no tienen jornada">Una jornada por localización</button>}
-          {view === "plan" && <button className="ms-boton" onClick={addNewScene} title="Si hay una jornada seleccionada, la escena entra en ella">+ Escena</button>}
-          {view === "plan" && <button className="ms-boton" onClick={addDay}>+ Jornada</button>}
           {!EMBEDDED && (
-            <>
-              <button className="ms-boton" onClick={() => saveFile()} disabled={file?.readOnly}
-                title={file?.handle ? `Guarda en ${file.name} (solo cambia lo de ORDEN) · Ctrl+S` : `Guarda el proyecto en un archivo ${PROJECT_EXTENSION} · Ctrl+S`}>{file?.handle ? "Guardar" : "Guardar archivo"}</button>
-              <button className="ms-boton" onClick={() => saveFile(true)} disabled={file?.readOnly}
-                title="Guarda una copia en otro archivo (pregunta dónde) y sigue trabajando en él · Ctrl+Mayús+S">Guardar como…</button>
-            </>
+            <button className="ms-boton" onClick={() => saveFile()} disabled={file?.readOnly}
+              title={file?.handle ? `Guarda en ${file.name} (solo cambia lo de ORDEN) · Ctrl+S` : `Guarda el proyecto en un archivo ${PROJECT_EXTENSION} · Ctrl+S`}>Guardar</button>
           )}
-          {view === "budget" && <button className="ms-boton" onClick={() => exportBudgetCsv(project, plan)} title="Hoja de cálculo (CSV) para seguir en Excel u otra herramienta">Hoja de cálculo</button>}
           {exportPdf && <button className="ms-boton-principal" onClick={exportPdf}>Exportar PDF</button>}
         </div>
       </header>
@@ -566,7 +550,7 @@ async function writeHandle(handle, text) {
 // Hora de guardado, como en SET: «En este navegador · 11:36».
 const clock = () => new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 
-const VIEWS = [["plan", "Plan de rodaje"], ["call", "Orden del día"], ["breakdown", "Desglose"], ["production", "Producción"], ["budget", "Presupuesto"]];
+const VIEWS = [["plan", "Plan"], ["call", "Orden del día"], ["breakdown", "Desglose"], ["production", "Producción"], ["budget", "Presupuesto"]];
 
 // Marca común de las apps (design-system): nombre, mordisco y «EDITOR DE …».
 function Brand() {

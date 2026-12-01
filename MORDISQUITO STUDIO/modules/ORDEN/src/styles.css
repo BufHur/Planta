@@ -159,10 +159,8 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 .ms-cabecera, .app > .ms-cinta { flex: none; background: var(--papel); }
 .app > .ms-cinta { background: var(--papel-claro); }
 .ms-marca-nombre img { display: block; }
-.vistas { display: inline-flex; gap: 2px; margin-top: 6px; }
-.vistas button { height: 26px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--piedra); font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.vistas button:hover:not(:disabled) { color: var(--tinta); border-color: transparent; }
-.vistas button.activa { color: var(--tinta); border-bottom-color: var(--mordisco); }
+.ms-contexto .ms-vistas { display: flex; width: max-content; margin: 0 auto; }
+.ms-estado-guardado .nombre-proyecto { color: var(--tinta); font-weight: 600; }
 .ms-boton, .ms-boton-principal, .ms-pestanas button { border-radius: 0; }
 .area { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .area-plan { display: grid; grid-template-columns: 270px minmax(0, 1fr) 320px; overflow: hidden; }
@@ -312,7 +310,7 @@ select.cell-editor { width: 140px; padding: 2px; cursor: pointer; overflow: hidd
 /* Modo incrustado en la carcasa: sin marca ni título (los pone la carcasa); vistas a la izquierda */
 .app.incrustada .ms-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: auto; min-height: 52px; padding: 8px 16px; }
 .app.incrustada .ms-contexto { justify-self: auto; display: flex; align-items: center; gap: 16px; text-align: left; }
-.app.incrustada .vistas, .app.incrustada .ms-estado-guardado { margin-top: 0; }
+.app.incrustada .ms-vistas, .app.incrustada .ms-estado-guardado { margin-top: 0; }
 .grid tr.sin-citar td { opacity: 0.5; } .grid tr.sin-citar td:first-child { opacity: 1; }
 
 /* Presupuesto */
