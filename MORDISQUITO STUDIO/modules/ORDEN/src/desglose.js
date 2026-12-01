@@ -7,27 +7,19 @@
 // creadas en ORDEN.
 
 import { createId } from "../../../core/shared-data/studioProject.js";
+import { BREAKDOWN_CATEGORIES } from "../../../core/shared-data/breakdownCategories.js";
 
 export const SOURCES = ["PROPIO", "PRESTADO", "ALQUILADO", "COMPRADO", "FABRICADO"];
 export const FX_TYPES = ["FX", "VFX"];
 
-// Categorías con el color o símbolo de la plantilla y los campos que lleva cada elemento.
-// `rgb` sirve para la marca de la categoría en pantalla y en el PDF.
-export const CATEGORIES = [
-  { key: "wardrobe", label: "Vestuario", mark: "◯", rgb: [60, 60, 60], fields: ["character", "qty", "source"], hint: "Liam – Día 1 – Vestimenta 1" },
-  { key: "props", label: "Accesorios y atrezo", mark: "■", rgb: [120, 70, 150], fields: ["qty", "source"], hint: "Llaves del coche" },
-  { key: "extras", label: "Figuración", mark: "■", rgb: [70, 130, 80], fields: ["qty"], hint: "Hombres" },
-  { key: "set", label: "Decoración", mark: "■", rgb: [205, 165, 30], fields: ["qty", "source"], hint: "Mesas grandes" },
-  { key: "makeup", label: "Maquillaje", mark: "✱", rgb: [60, 60, 60], fields: ["character"], hint: "Cicatriz" },
-  { key: "hair", label: "Peluquería", mark: "✱", rgb: [60, 60, 60], fields: ["character"], hint: "Pelo engominado" },
-  { key: "stunts", label: "Especialistas y dobles", mark: "■", rgb: [215, 120, 40], fields: ["qty"], hint: "Doble de Ana (caída)" },
-  { key: "vehicles", label: "Vehículos y animales", mark: "■", rgb: [215, 120, 160], fields: ["qty", "source"], hint: "Mercedes W116" },
-  { key: "sound", label: "Música y sonido", mark: "■", rgb: [138, 106, 74], fields: [], hint: "Música de fiesta" },
-  { key: "fx", label: "Efectos FX / VFX", mark: "■", rgb: [60, 110, 180], fields: ["fxType"], hint: "Lluvia" },
-  { key: "lighting", label: "Efectos de iluminación", mark: "■", rgb: [150, 150, 150], fields: [], hint: "Parpadeo de luz" },
-  { key: "equipment", label: "Equipo especial", mark: "☐", rgb: [60, 60, 60], fields: ["qty", "source"], hint: "Dron, grúa, steadicam" },
-  { key: "production", label: "Producción", mark: "■", rgb: [111, 111, 111], fields: [], hint: "Permiso de rodaje" },
-];
+// Las categorías (clave, nombre, símbolo, color y ejemplo) son comunes a toda la suite y viven en
+// core/shared-data/breakdownCategories.js; aquí solo se añade lo de ORDEN: qué campos lleva cada
+// elemento. Las claves guardadas no cambian, así que los proyectos de antes se abren igual.
+const FIELDS = {
+  wardrobe: ["character", "qty", "source"], props: ["qty", "source"], extras: ["qty"], set: ["qty", "source"], makeup: ["character"], hair: ["character"],
+  stunts: ["qty"], vehicles: ["qty", "source"], sound: [], fx: ["fxType"], lighting: [], equipment: ["qty", "source"], production: [],
+};
+export const CATEGORIES = BREAKDOWN_CATEGORIES.map((category) => ({ ...category, fields: FIELDS[category.key] ?? [] }));
 
 const CATEGORY_KEYS = new Set(CATEGORIES.map((category) => category.key));
 
