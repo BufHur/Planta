@@ -48,8 +48,8 @@ export default function TagsPanel({ groups, orphans, labels, onGo, onRemove, sho
 
       {orphans.length > 0 && (
         <section className="tags-scene tags-orphans">
-          <h3>Ya no están en el texto ({orphans.length})</h3>
-          <p className="tags-hint">El texto etiquetado cambió o se borró: en ORDEN estos elementos salen como «Ya no está en el guion».</p>
+          <h3>{orphans.length === 1 ? "Ya no está en el texto (1)" : `Ya no están en el texto (${orphans.length})`}</h3>
+          <p className="tags-hint">El texto etiquetado cambió o se borró: en ORDEN {orphans.length === 1 ? "este elemento sale" : "estos elementos salen"} como «Ya no está en el guion».</p>
           <ul>
             {orphans.map((tag) => (
               <li key={tag.id}>

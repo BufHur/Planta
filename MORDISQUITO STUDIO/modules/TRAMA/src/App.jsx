@@ -748,7 +748,7 @@ function App() {
       const tag = createTag({ blockId: menu.blockId, start: menu.start, quote: menu.quote, category, name, character, qty });
       const extra = others ? tagOthers(doc.blocks, tag, tags) : [];
       patchDocument((current) => ({ ...current, tags: [...(current.tags ?? []), tag, ...extra] }));
-      if (extra.length) setFileMessage(`Etiquetado «${tag.name}» en ${extra.length + 1} sitios.`);
+      if (extra.length) setFileMessage(`Etiquetado «${tag.name}» en ${extra.length + 1} ${extra.length === 0 ? "sitio" : "sitios"}.`);
       return;
     }
     const updated = { ...createTag({ blockId: menu.tag.blockId, start: menu.tag.start, quote: menu.tag.quote, category, name, character, qty }), id: menu.tag.id };
@@ -839,7 +839,7 @@ function App() {
   function clearRevisionMarks() {
     const count = Object.keys(doc.revision?.marks ?? {}).length;
     if (!count) return;
-    if (!window.confirm(`Se quitarán las ${count} marcas de revisión y la lista de revisiones. Ctrl+Z lo deshace. ¿Seguir?`)) return;
+    if (!window.confirm(`Se quitará${count === 1 ? " la marca" : `n las ${count} marcas`} de revisión y la lista de revisiones. Ctrl+Z lo deshace. ¿Seguir?`)) return;
     patchDocument((current) => ({ ...current, revision: clearMarks(current.revision ?? emptyRevision()) }));
   }
 

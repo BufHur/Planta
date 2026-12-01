@@ -3,7 +3,7 @@
 //   modules.TRAMA.tags      = [{ id, blockId, start, quote, category, name, characterId, qty }]   (pegadas al bloque, como las notas)
 //   modules.TRAMA.breakdown = { [idDeEscena]: [{ key, category, name, characterId, qty, tagIds }] }   (lo que ORDEN lee)
 // En el documento, el personaje va por nombre normalizado (`character`); al guardar se pasa a id del contrato (`characterId`).
-import { BREAKDOWN_CATEGORIES, breakdownCategory, breakdownNameKey, isBreakdownCategory } from "../../../core/shared-data/breakdownCategories.js";
+import { BREAKDOWN_CATEGORIES, breakdownCategory, breakdownNameKey, breakdownSuggestedName, isBreakdownCategory } from "../../../core/shared-data/breakdownCategories.js";
 import { locateNote } from "./notes.js";
 
 export { BREAKDOWN_CATEGORIES, breakdownCategory };
@@ -14,10 +14,13 @@ export function newTagId() {
   return `tag_${Date.now().toString(36)}${counter.toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 }
 
-// «una pistola vieja» → «Una pistola vieja» (el nombre por defecto del elemento; se puede cambiar).
-export function defaultTagName(quote) {
-  const text = String(quote ?? "").replace(/\s+/g, " ").trim();
-  return text ? text.charAt(0).toLocaleUpperCase("es") + text.slice(1) : "";
+// El nombre que se propone al etiquetar (el del core): «una pistola vieja» → «Pistola vieja».
+export const defaultTagName = (quote) => breakdownSuggestedName(quote);
+
+// El texto de la casilla de las otras apariciones: «la otra aparición» con 1 y «las otras N apariciones» con 2 o más.
+export function othersLabel(count, editing = false) {
+  const what = count === 1 ? "la otra aparición" : `las otras ${count} apariciones`;
+  return editing ? `Aplicar también a ${what}` : `Etiquetar también ${what}`;
 }
 
 const quantity = (value) => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { othersLabel } from "./tags.js";
 import { BREAKDOWN_CATEGORIES, breakdownCss } from "../../../core/shared-data/breakdownCategories.js";
 
 // Menú pequeño junto a la selección para etiquetar el guion para el desglose: la categoría (con su color y su símbolo), el
@@ -89,7 +90,7 @@ export default function TagMenu({ menu, characters, othersCount, onSubmit, onRem
       {othersCount > 0 && (
         <label className="tag-others">
           <input type="checkbox" checked={others} onChange={(event) => setOthers(event.target.checked)} />
-          <span>{editing ? `Aplicar también a las otras ${othersCount} ${othersCount === 1 ? "aparición" : "apariciones"}` : `Etiquetar también las otras ${othersCount} ${othersCount === 1 ? "aparición" : "apariciones"}`}</span>
+          <span>{othersLabel(othersCount, editing)}</span>
         </label>
       )}
       <div className="tag-actions">

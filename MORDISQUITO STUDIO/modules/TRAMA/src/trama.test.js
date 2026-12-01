@@ -2032,7 +2032,7 @@ test("Etiquetas del desglose: «vela» como atrezo y «camisa» de Toni como ves
   // Las categorías salen del core (no se copian) y la etiqueta usa su clave
   assert.equal(BREAKDOWN_CATEGORIES.length, 13);
   assert.equal(G.breakdownCategory("props").label, "Accesorios y atrezo");
-  assert.equal(G.defaultTagName("una pistola vieja"), "Una pistola vieja");
+  assert.equal(G.defaultTagName("una pistola vieja"), "Pistola vieja"); // sin el artículo, como el core
 
   const vela = G.createTag({ ...at(velaBlock, "vela"), category: "props", name: "" });
   assert.equal(vela.name, "Vela"); // por defecto, el texto con mayúscula inicial
@@ -2107,4 +2107,31 @@ test("Etiquetas del desglose: «vela» como atrezo y «camisa» de Toni como ves
   const merged = mergeOwnModule(project, { ...fromOrden, modules: { ...fromOrden.modules, TRAMA: { screenplay: { blocks: [] } } } }, "ORDEN", { baseWork: project.work });
   assert.deepEqual(merged.modules.TRAMA.breakdown, trama.breakdown);
   assert.deepEqual(G.sanitizeTags([{ id: "a", blockId: "b", category: "rara", character: 5, qty: "x" }, { id: "a", blockId: "b" }, { blockId: "b" }]), [{ id: "a", blockId: "b", start: 0, quote: "", category: "props", name: "", character: null, qty: null }]);
+});
+
+test("Etiquetas: «una vela» propone «Vela», y «vela» y «la vela» en la misma escena cuentan como un solo elemento", async () => {
+  const G = await import("./tags.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+  const block = blocks.find((b) => b.type === "action" && b.text.includes("una vela"));
+  assert.equal(G.defaultTagName("una vela"), "Vela");
+  assert.equal(G.defaultTagName("La vela"), "Vela");
+  assert.equal(G.defaultTagName("vela"), "Vela");
+  assert.equal(G.createTag({ blockId: block.id, start: block.text.indexOf("una vela"), quote: "una vela", category: "props", name: "" }).name, "Vela");
+  // «vela» y «la vela» (con o sin artículo, de una u otra forma) en la misma escena: un solo elemento
+  const one = G.createTag({ blockId: block.id, start: block.text.indexOf("vela"), quote: "vela", category: "props", name: "vela", qty: 1 });
+  const two = G.createTag({ blockId: block.id, start: block.text.indexOf("una vela"), quote: "una vela", category: "props", name: "la vela", qty: 2 });
+  const three = G.createTag({ blockId: block.id, start: block.text.indexOf("una vela"), quote: "una vela", category: "props", name: "Una vela" });
+  const breakdown = Object.values(buildStudioProjectFromTrama(blocks, example.title, undefined, "", { tags: [one, two, three] }).modules.TRAMA.breakdown)[0];
+  assert.equal(breakdown.length, 1);
+  assert.deepEqual([breakdown[0].qty, breakdown[0].tagIds.length], [3, 3]);
+});
+
+test("Etiquetas: el texto de las otras apariciones va en singular con 1 y en plural con 2 o más", async () => {
+  const { othersLabel } = await import("./tags.js");
+  assert.equal(othersLabel(1), "Etiquetar también la otra aparición");
+  assert.equal(othersLabel(2), "Etiquetar también las otras 2 apariciones");
+  assert.equal(othersLabel(7), "Etiquetar también las otras 7 apariciones");
+  assert.equal(othersLabel(1, true), "Aplicar también a la otra aparición");
+  assert.equal(othersLabel(3, true), "Aplicar también a las otras 3 apariciones");
 });
