@@ -1330,3 +1330,12 @@ button { border: 0; cursor: pointer; }
 .view-page { grid-row: 3; grid-column: 1; z-index: 15; min-height: 0; overflow: auto; background: var(--papel); padding: 18px 22px 24px; }
 .sheet-dialog.is-inline { width: 100%; max-height: none; overflow: visible; }
 .continuity-page { max-width: 760px; margin: 0 auto; }
+
+/* Dentro de la aplicación única: sin marca ni Guardar (ya están en su barra); las vistas a la izquierda
+   y el botón rojo de exportar a la derecha, como ORDEN (docs/SUITE-PANTALLA.md). */
+.app-shell.incrustada { grid-template-rows: auto 52px minmax(0, 1fr) auto 54px; }
+.app-shell.incrustada.animation-closed { grid-template-rows: auto 52px minmax(0, 1fr) 54px; }
+.app-shell.incrustada .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; }
+.app-shell.incrustada .brand-area { display: none; }
+.app-shell.incrustada .project-meta { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; margin-right: auto; text-align: left; }
+.app-shell.incrustada .header-context { gap: 12px; }
