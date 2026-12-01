@@ -2494,6 +2494,7 @@ function App() {
         { name: "PDF", items: [
           { label: "Marca de agua y notas", icon: icon(FileDown), onClick: () => setPdfOptionsOpen(true), title: "Opciones del PDF: marca de agua y notas al final" },
         ] },
+        ...(EMBEDDED ? [{ name: "Portada", items: [{ type: "text", label: copy.authorLabel, value: doc.author ?? "", placeholder: "—", title: "Guionista: sale en la portada del PDF y se guarda en el proyecto", onChange: (value) => patchDocument((current) => ({ ...current, author: value })) }] }] : []),
         { name: "Idioma", items: [{ label: `Idioma: ${copy.language}`, icon: icon(Languages), onClick: () => patchDocument((current) => ({ ...current, language: current.language === "es" ? "en" : "es" })) }] },
       ],
     },
@@ -2563,6 +2564,7 @@ function App() {
               </button>
             ))}
           </nav>
+          {!EMBEDDED && (
           <div className="document-status">
             <div className="title-row">
               {!EMBEDDED && (
@@ -2601,6 +2603,7 @@ function App() {
               </div>
             )}
           </div>
+          )}
         </div>
 
         <div className="top-actions">

@@ -4,7 +4,7 @@ import { useState } from "react";
 // (como en Word). Es la cinta común de la suite: usa las clases `.ms-cinta*` de design-system/components.css.
 // `tabs` = [{ key, label, common?, groups: [{ name, items }] }] con `null` entre pestañas para una raya.
 // Un elemento: { label, icon, onClick, active, disabled, title } o { type: "select", label, value, options, onChange }
-// o { type: "note", label } (un texto breve).
+// o { type: "text", label, value, placeholder, onChange } (un campo de texto) o { type: "note", label } (un texto breve).
 export default function Ribbon({ tabs }) {
   const [open, setOpen] = useState(null);
   const current = tabs.find((tab) => tab && tab.key === open);
@@ -40,6 +40,11 @@ export default function Ribbon({ tabs }) {
                       <select value={item.value} onChange={(event) => item.onChange(event.target.value)}>
                         {item.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                       </select>
+                    </label>
+                  ) : item.type === "text" ? (
+                    <label className="ms-cinta-desplegable" key={item.label} title={item.title}>
+                      <span>{item.label}</span>
+                      <input value={item.value} placeholder={item.placeholder} onChange={(event) => item.onChange(event.target.value)} />
                     </label>
                   ) : item.type === "note" ? (
                     <p className="ms-cinta-nota" key={item.label}>{item.label}</p>

@@ -1683,3 +1683,8 @@ button {
 /* Propiedades del personaje: Rol y Edad uno debajo del otro, a todo el ancho */
 .character-props .scene-meta-fields { grid-template-columns: minmax(0, 1fr); }
 .character-props .scene-meta-fields select, .character-props .scene-meta-fields input { width: 100%; box-sizing: border-box; min-width: 0; }
+
+/* Dentro de la aplicación única: las vistas a la izquierda y «Exportar PDF» a la derecha (sin marca, sin Guardar, sin autor) */
+.app-shell.embedded .header-context { justify-items: start; }
+.app-shell.embedded .ms-vistas { justify-self: start; }
+.ms-cinta-desplegable input { min-height: 28px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 12px; }
