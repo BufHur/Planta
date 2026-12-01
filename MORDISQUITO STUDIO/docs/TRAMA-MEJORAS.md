@@ -151,6 +151,11 @@ decide en el chat central).
   - Mapa de relaciones entre personajes, con PDF.
 
   Revisado por el central en la aplicación única y abriendo el PDF.
+- 01-12-2026: punto 24, etiquetar el guion para el desglose, según `ETIQUETAS-DESGLOSE.md`:
+  - TRAMA (7f69897, 582797c) y ORDEN (e785dc2, cab64b0, 2db0605), con categorías comunes en
+    `core/shared-data/breakdownCategories.js`.
+  - Probado por el central en la aplicación única: «vela» etiquetada en el guion sale en la
+    hoja de desglose de la 1A con «G» y, con COMPRADO, en el presupuesto.
 - Siguiente según este estudio:
   - Fase 4 original: series con episodios, otros formatos (teatro, radio, cómic), importar PDF
     y Word, y lectura en voz alta.
