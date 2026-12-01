@@ -21,7 +21,8 @@ export default function CardsBoard({
   beats = [],
   onBeat = () => {},
   lanes = { acts: [], sequences: [] },
-  onShortTitle = () => {},
+  selectedId = null,
+  onSelect = () => {},
 }) {
   const [dragId, setDragId] = useState(null);
   const [overId, setOverId] = useState(null);
@@ -122,49 +123,38 @@ export default function CardsBoard({
       {filtering && <p className="cards-note">Con una trama filtrada no se pueden mover las tarjetas: elige «Todas» para reordenar.</p>}
       {items.length === 0 && <p className="empty-note">Aún no hay escenas. Crea la primera tarjeta o escribe un encabezado en el guion.</p>}
 
-      {(lanes.acts.length > 0 || lanes.sequences.length > 0) && (
-        <div className="cards-lanes">
-          {lanes.acts.length > 0 && (
-            <div className="cards-lane">
-              <span className="cards-lane-label">Actos</span>
-              <div className="cards-lane-row">
-                {lanes.acts.map((act) => (
-                  <div key={act.id} className="lane-card act">
-                    <h4>{act.name}</h4>
-                    {act.target && <div className="lane-goal">Objetivo: {act.target}</div>}
-                    <small>En tu guion: {act.real}{act.over ? " · se pasa del objetivo" : ""}</small>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {lanes.sequences.length > 0 && (
-            <div className="cards-lane">
-              <span className="cards-lane-label">Secuencias</span>
-              <div className="cards-lane-row">
-                {lanes.sequences.map((sequence) => (
-                  <div key={sequence.id} className="lane-card sequence">
-                    <h4>{sequence.name}</h4>
-                    <small>{sequence.scenes} {sequence.scenes === 1 ? "escena" : "escenas"} · {sequence.real}</small>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          <span className="cards-lane-label">Escenas</span>
-        </div>
-      )}
-
       <div className="cards-grid">
         {shown.map((item) => {
           const position = items.findIndex((entry) => entry.id === item.id);
           return (
           <Fragment key={item.id}>
-            {item.act && <div className="cards-act" role="separator">{item.act}</div>}
+            {item.act && (() => {
+              const info = lanes.acts.find((act) => act.name.toLowerCase() === item.act.split("·").pop().trim().toLowerCase());
+              return (
+                <div className="cards-act" role="separator">
+                  {item.act}
+                  {info && <small>{info.target ? ` · Objetivo: ${info.target}` : ""} · En tu guion: {info.real}{info.over ? " · se pasa del objetivo" : ""}</small>}
+                </div>
+              );
+            })()}
             {grouped && item.sequenceHeader && <div className="cards-sequence">{item.sequenceHeader}</div>}
             <article
-              className={`scene-card${dragId === item.id ? " dragging" : ""}${overId === item.id ? " over" : ""}`}
+              className={`scene-card compact${dragId === item.id ? " dragging" : ""}${overId === item.id ? " over" : ""}${selectedId === item.id ? " selected" : ""}`}
               draggable={!filtering}
+              tabIndex={0}
+              aria-label={`Escena ${item.label || ""} ${item.shortTitle || item.title}`}
+              onClick={(event) => {
+                if (event.target.closest("button")) return;
+                onSelect(item.id);
+              }}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return;
+                if (event.key === "Enter") onOpen(item.id);
+                if (event.key === " ") {
+                  event.preventDefault();
+                  onSelect(item.id);
+                }
+              }}
               onDragStart={(event) => {
                 setDragId(item.id);
                 event.dataTransfer.effectAllowed = "move";
@@ -174,10 +164,7 @@ export default function CardsBoard({
                 setDragId(null);
                 setOverId(null);
               }}
-              onDoubleClick={(event) => {
-                if (event.target.closest("input, textarea, select, button")) return;
-                onOpen(item.id);
-              }}
+              onDoubleClick={() => onOpen(item.id)}
               {...dropProps(item.id)}
             >
               {item.threadId && <span className="card-thread" style={{ background: threadCss(item.threadColor) }} title={item.threadName || "Trama"} />}
@@ -191,54 +178,14 @@ export default function CardsBoard({
                     </span>
                   )}
                 </b>
-                <select
-                  className={`card-status s-${item.status}`}
-                  value={item.status}
-                  aria-label="Estado de la escena"
-                  onChange={(event) => onCardChange(item.id, { status: event.target.value })}
-                >
-                  {CARD_STATUSES.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}
-                </select>
+                {item.status && <span className={`card-status s-${item.status}`}>{CARD_STATUSES.find((status) => status.key === item.status)?.label}</span>}
               </div>
-              <input
-                className="card-short"
-                value={item.shortTitle ?? ""}
-                placeholder="Título corto"
-                aria-label="Título corto de la escena"
-                onChange={(event) => onShortTitle(item.id, event.target.value)}
-              />
-              <input
-                className="card-title"
-                value={item.title}
-                placeholder="INT. LUGAR - DÍA"
-                aria-label="Encabezado de la escena"
-                onChange={(event) => onTitleChange(item.id, event.target.value)}
-              />
+              <h4 className="card-short-title">{item.shortTitle || item.title}</h4>
+              {item.shortTitle && <div className="card-heading">{item.title}</div>}
               {item.beatNames?.length > 0 && <div className="beat-chips">{item.beatNames.map((name) => <em key={name} className="beat-chip">{name}</em>)}</div>}
-              <textarea
-                className="card-summary"
-                rows={3}
-                value={item.ownSummary}
-                placeholder={item.firstAction || "Resumen de la escena"}
-                aria-label="Resumen de la escena"
-                onChange={(event) => onCardChange(item.id, { summary: event.target.value })}
-              />
-              {beats.length > 0 && (
-                <select value="" aria-label="Poner un momento de la estructura en esta escena" onChange={(event) => event.target.value && onBeat(event.target.value, item.id)}>
-                  <option value="">Momento de la estructura…</option>
-                  {beats.map((beat) => <option key={beat.id} value={beat.key}>{beat.name}{beat.sceneId === item.id ? " ✓" : ""}</option>)}
-                </select>
-              )}
+              <p className={item.ownSummary || item.firstAction ? "card-summary-text" : "card-summary-text empty"}>{item.ownSummary || item.firstAction || "Sin resumen"}</p>
               <div className="card-foot">
-                <select
-                  value={item.threadId ?? ""}
-                  aria-label="Trama de la escena"
-                  onChange={(event) => onCardChange(item.id, { threadId: event.target.value || null })}
-                >
-                  <option value="">Sin trama</option>
-                  {threads.map((thread) => <option key={thread.id} value={thread.id}>{thread.name || "Sin nombre"}</option>)}
-                </select>
-                <small>{[item.pages ? `pág. ${item.pages}` : "", item.characters.join(", ")].filter(Boolean).join(" · ")}</small>
+                <small>{[item.characters.join(", "), item.duration].filter(Boolean).join(" · ")}</small>
               </div>
               <div className="card-actions">
                 <button className="icon-button" disabled={filtering || position <= 0} onClick={() => onMove(item.id, items[position - 1].id)} title="Mover antes: esta escena pasa delante de la anterior" aria-label="Mover antes">
@@ -247,7 +194,7 @@ export default function CardsBoard({
                 <button className="icon-button" disabled={filtering || position >= items.length - 1} onClick={() => onMove(item.id, items[position + 2]?.id ?? null)} title="Mover después: esta escena pasa detrás de la siguiente" aria-label="Mover después">
                   <ChevronRight size={15} />
                 </button>
-                <button className="quiet-button" onClick={() => onOpen(item.id)}>Abrir</button>
+                <button className="quiet-button" onClick={() => onOpen(item.id)} title="Ir a la escena en el guion (doble clic)">Abrir</button>
                 <button className="quiet-button" onClick={() => onNew(item.id)} title="Una escena nueva justo después de esta">
                   <Plus size={13} />
                   Después

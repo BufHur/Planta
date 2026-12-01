@@ -82,7 +82,7 @@ import CardsBoard from "./CardsBoard.jsx";
 import { emptyStory, treatmentFromScenes } from "./storyDocs.js";
 import { REVISION_COLORS, clearMarks, emptyRevision, markChanges, revisionCss } from "./revision.js";
 import VersionsPanel, { VersionViewer } from "./VersionsPanel.jsx";
-import { actBreaks, addCustomBeat, beatNamesByScene, beatsOf, emptyStructure, removeCustomBeat, renameCustomBeat, setBeatScene, setTemplate, structureMap } from "./structure.js";
+import { STRUCTURE_OPTIONS, actBreaks, addCustomBeat, beatNamesByScene, beatsOf, emptyStructure, removeCustomBeat, renameCustomBeat, setBeatScene, setTemplate, structureMap } from "./structure.js";
 import StructurePanel from "./StructurePanel.jsx";
 import { buildTimeline, canMoveInStory, emptyTimeline, moveInStory, setFlashback } from "./timeline.js";
 import TimelineView from "./TimelineView.jsx";
@@ -92,7 +92,7 @@ import { BREAKDOWN_CATEGORIES } from "../../../core/shared-data/breakdownCategor
 import TagMenu from "./TagMenu.jsx";
 import TagsPanel from "./TagsPanel.jsx";
 import { DRAFTS_WARN_BYTES, blocksOfDraft, createDraft, diffBlocks, draftsSize, formatBytes, formatDraftDate } from "./drafts.js";
-import { cardOf, moveScene, newSceneAfter, newThreadId, threadCss } from "./cards.js";
+import { CARD_STATUSES, cardOf, moveScene, newSceneAfter, newThreadId, threadCss } from "./cards.js";
 import { downloadStoryPdf } from "./exporters/storyPdf.js";
 import { downloadRelationsPdf } from "./exporters/relationsPdf.js";
 import { downloadCardsPdf } from "./exporters/cardsPdf.js";
@@ -562,6 +562,7 @@ function App() {
           label: info?.label ?? "",
           title: doc.blocks.find((block) => block.id === scene.id)?.text ?? scene.title,
           shortTitle: doc.blocks.find((block) => block.id === scene.id)?.shortTitle ?? "",
+          duration: formatClock(sceneSeconds(measures.get(scene.id)?.pageEighths)),
           ownSummary: card.summary,
           firstAction: firstAction(doc.blocks, scene.id),
           status: card.status,
@@ -960,6 +961,7 @@ function App() {
   }) || scenes[0];
   const activeHeading = doc.blocks.find((block) => block.id === activeScene?.id);
   const activeNumber = activeHeading ? numbering.get(activeHeading.id) : null;
+  const activeCard = activeHeading ? cardOf(doc.cards, activeScene, doc.blocks) : null;
   const activeSceneIndex = scenes.findIndex((scene) => scene.id === activeScene?.id);
 
   useEffect(() => {
@@ -1711,7 +1713,7 @@ function App() {
   function openExample() {
     if (!confirmReplace()) return;
     const example = createExampleScreenplay();
-    replaceDocument(example.title, example.blocks, example.author, {}, { sceneNumbering: "sequences" });
+    replaceDocument(example.title, example.blocks, example.author, {}, { sceneNumbering: "sequences", threads: example.threads, cards: example.cards, structure: example.structure });
     fileHandleRef.current = null;
     setLink(null);
     setFileMessage("Ejemplo abierto: «La cena». Escribe encima o pulsa + para empezar el tuyo.");
@@ -2648,7 +2650,7 @@ function App() {
                       <span className="scene-number">{numbering.get(scene.id)?.label ?? scene.number}</span>
                       <span className="scene-body">
                         <span className="scene-top">
-                          <strong>{sceneThreads.get(scene.id) && <i className="thread-dot first" style={{ background: sceneThreads.get(scene.id).css }} title={sceneThreads.get(scene.id).name || "Trama"} />}{shortTitle || scene.title}</strong>
+                          <strong className={shortTitle ? "scene-short" : "scene-heading-title"}>{sceneThreads.get(scene.id) && <i className="thread-dot first" style={{ background: sceneThreads.get(scene.id).css }} title={sceneThreads.get(scene.id).name || "Trama"} />}{shortTitle || scene.title}</strong>
                           <em className="scene-time" title="Duración aproximada">{formatClock(sceneSeconds(measures.get(scene.id)?.pageEighths))}</em>
                         </span>
                         {shortTitle && <small className="scene-heading-line">{scene.title}</small>}
@@ -2727,7 +2729,7 @@ function App() {
           }}
         />}
 
-        <section className="editor-stage" aria-label="Editor de guion" ref={stageRef} data-margin={hasMarginNotes ? "1" : "0"}>
+        <section className="editor-stage" aria-label="Editor de guion" ref={stageRef} data-margin={hasMarginNotes ? "1" : "0"} data-view={view}>
           {SUB_VIEWS[groupOfView(view)] && (
             <div className="floating-tools" role="tablist" aria-label="Partes de la vista">
               {SUB_VIEWS[groupOfView(view)].map(([key, text]) => (
@@ -2855,6 +2857,8 @@ function App() {
           )}
 
           {view === "escaleta" && (
+            <details className="structure-details">
+              <summary>Estructura{structure.template ? `: ${STRUCTURE_OPTIONS.find((option) => option.key === structure.template)?.label ?? ""}` : " (sin plantilla)"}</summary>
             <StructurePanel
               structure={structure}
               beats={beatList}
@@ -2867,6 +2871,7 @@ function App() {
               onRemoveBeat={(id) => patchStructure((current) => removeCustomBeat(current, id))}
               onOpenScene={openCard}
             />
+            </details>
           )}
 
           {view === "escaleta" && outlineMode === "tiempo" && (
@@ -2896,7 +2901,8 @@ function App() {
               onMove={moveCard}
               onNew={newCard}
               lanes={cardLanes}
-              onShortTitle={(id, text) => updateBlock(id, { shortTitle: text })}
+              selectedId={activeScene?.id ?? null}
+              onSelect={(id) => focusBlock(id, "start")}
               onOpen={openCard}
               onThreads={(next) => patchDocument((current) => ({ ...current, threads: next, cards: Object.fromEntries(Object.entries(current.cards ?? {}).map(([id, card]) => [id, next.some((thread) => thread.id === card.threadId) ? card : { ...card, threadId: null }])) }))}
               onPrint={printCards}
@@ -3142,6 +3148,31 @@ function App() {
                     {threads.map((thread) => <option key={thread.id} value={thread.id}>{thread.name || "Trama"}</option>)}
                   </select>
                 </label>
+                <label className="wide">
+                  <span>Resumen (el de la tarjeta)</span>
+                  <textarea
+                    rows={3}
+                    value={activeCard?.summary ?? ""}
+                    placeholder={firstAction(doc.blocks, activeHeading.id) || "Resumen de la escena"}
+                    onChange={(event) => updateCard(activeHeading.id, { summary: event.target.value })}
+                  />
+                </label>
+                <label>
+                  <span>Estado</span>
+                  <select value={activeCard?.status ?? ""} onChange={(event) => updateCard(activeHeading.id, { status: event.target.value })}>
+                    <option value="">Sin estado</option>
+                    {CARD_STATUSES.map((status) => <option key={status.key} value={status.key}>{status.label}</option>)}
+                  </select>
+                </label>
+                {beatList.length > 0 && (
+                  <label>
+                    <span>Momento</span>
+                    <select value="" onChange={(event) => event.target.value && patchStructure((current) => setBeatScene(current, event.target.value, activeHeading.id))} aria-label="Poner un momento de la estructura en esta escena">
+                      <option value="">{(beatNamesMap.get(activeHeading.id) ?? []).join(", ") || "Ninguno"}</option>
+                      {beatList.map((beat) => <option key={beat.id} value={beat.key}>{beat.name}{beat.sceneId === activeHeading.id ? " ✓" : ""}</option>)}
+                    </select>
+                  </label>
+                )}
                 {numberingMode === "sequences" && (
                 <label className="sequence-join wide" title="Agrupa esta escena con la anterior en una misma secuencia: 2A, 2B, 2C…">
                   <input

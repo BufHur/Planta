@@ -1647,3 +1647,28 @@ button {
 .card-short { width: 100%; border: 0; border-bottom: 1px dashed var(--line); background: none; font-size: 14px; font-weight: 700; }
 .app-shell.focus-mode .workspace { min-height: 0; overflow: hidden; }
 .app-shell.focus-mode .bottombar { position: relative; z-index: 5; background: var(--paper-soft); }
+/* El título corto, tal como se escribió; el encabezado, en mayúsculas */
+.scene-row .scene-short { text-transform: none; letter-spacing: normal; }
+.scene-row .scene-heading-title { text-transform: uppercase; }
+
+/* Tarjetas compactas, en fila bajo su acto y su secuencia; lo que se edita está en Propiedades */
+.cards-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.cards-grid .cards-act, .cards-grid .cards-sequence { flex: 0 0 100%; }
+.scene-card.compact { width: 210px; flex: 0 0 210px; gap: 4px; cursor: pointer; }
+.scene-card.compact.selected { outline: 2px solid var(--ink); outline-offset: 1px; }
+.card-short-title { margin: 0; font-size: 16px; line-height: 1.2; }
+.card-heading { color: var(--muted); font-size: 10.5px; letter-spacing: .02em; text-transform: uppercase; }
+.card-summary-text { margin: 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 12.5px; line-height: 1.4; }
+.card-summary-text.empty { color: var(--muted); font-style: italic; }
+.scene-card.compact .card-foot { color: var(--muted); font-size: 11px; }
+.scene-card.compact .card-actions { opacity: 0; transition: opacity .12s; }
+.scene-card.compact:hover .card-actions, .scene-card.compact:focus-within .card-actions, .scene-card.compact.selected .card-actions { opacity: 1; }
+.card-end { flex: 0 0 210px; }
+.scene-meta-fields textarea { width: 100%; resize: vertical; font-size: 12.5px; }
+/* Sin la barra flotante no hace falta el hueco de arriba */
+.editor-stage[data-view="escaleta"], .editor-stage[data-view="desglose"], .editor-stage[data-view="personajes"] { padding-top: 18px; }
+.structure-details { width: min(100%, 1040px); margin: 0 auto 10px; padding: 0 12px; }
+.structure-details > summary { cursor: pointer; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 6px 0; }
+.cards-act small { margin-left: 6px; color: var(--muted); font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.scene-card.compact { grid-template-columns: minmax(0, 1fr); box-sizing: border-box; }
+.scene-card.compact .card-actions { flex-wrap: wrap; }

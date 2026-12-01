@@ -2246,3 +2246,19 @@ test("Mapa del guion: carriles de actos, secuencias y escenas a la misma escala,
   // Muchas páginas: las marcas no se amontonan
   assert.ok(M.buildScriptMap([{ id: "z", eighths: 800 }]).ticks.length <= 17);
 });
+
+test("Ejemplo «La cena»: trae dos tramas con color y la estructura Tres actos, y por eso salen los actos en el mapa", async () => {
+  const { createExampleScreenplay } = await import("./exampleScreenplay.js");
+  const { actBreaks } = await import("./structure.js");
+  const { buildScriptMap } = await import("./scriptMap.js");
+  const example = createExampleScreenplay();
+  const heads = example.blocks.filter((b) => b.type === "scene-heading").map((b) => b.id);
+  const colorOf = (id) => example.threads.find((t) => t.id === example.cards[id].threadId).color;
+  assert.deepEqual(example.threads.map((t) => [t.name, t.color]), [["A · Lucía y Toni", "rojo"], ["B · La madre", "azul"]]);
+  assert.deepEqual(heads.map(colorOf), ["rojo", "azul", "rojo"]);
+  assert.equal(example.structure.template, "tres-actos");
+  const acts = actBreaks(example.structure, heads);
+  assert.deepEqual([...acts.values()], ["ACTO I", "ACTO II", "ACTO III"]);
+  const map = buildScriptMap(heads.map((id) => ({ id, eighths: 8 })), { actStarts: acts });
+  assert.deepEqual(map.acts.map((a) => a.name), ["Acto I", "Acto II", "Acto III"]);
+});

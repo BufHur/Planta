@@ -3,6 +3,7 @@
 // lo que TRAMA hace: encabezados con INT./EXT. y momento del día, acción, diálogos con acotación,
 // voz en off, transiciones, una localización que se repite (el salón) y secuencias numeradas.
 import { createBlock } from "./screenplayRules.js";
+import { newThreadId } from "./cards.js";
 
 export const EXAMPLE_TITLE = "LA CENA";
 
@@ -49,5 +50,19 @@ export function createExampleScreenplay() {
     dialogue("Ya está aquí."),
     transition("CORTE A NEGRO:"),
   ];
-  return { title: EXAMPLE_TITLE, author: "", blocks };
+  // Dos tramas con color (A «Lucía y Toni» en las escenas 1 y 3, B «La madre» en la 2) y la estructura de Tres actos, para que se vean
+  // los colores en el mapa y en la lista y salga el carril de actos.
+  const [first, second, third] = blocks.filter((block) => block.type === "scene-heading").map((block) => block.id);
+  const threadA = { id: newThreadId(), name: "A · Lucía y Toni", color: "rojo" };
+  const threadB = { id: newThreadId(), name: "B · La madre", color: "azul" };
+  const card = (threadId) => ({ summary: "", status: "", threadId });
+  const beat = (key, name, sceneId) => ({ id: `tres-actos:${key}`, template: "tres-actos", key, name, sceneId });
+  return {
+    title: EXAMPLE_TITLE,
+    author: "",
+    blocks,
+    threads: [threadA, threadB],
+    cards: { [first]: card(threadA.id), [second]: card(threadB.id), [third]: card(threadA.id) },
+    structure: { template: "tres-actos", beats: [beat("planteamiento", "Planteamiento", first), beat("giro1", "Primer punto de giro", second), beat("giro2", "Segundo punto de giro", third), beat("desenlace", "Desenlace", third)] },
+  };
 }
