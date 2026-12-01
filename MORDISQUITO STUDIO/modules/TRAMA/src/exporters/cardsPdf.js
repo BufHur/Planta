@@ -1,6 +1,7 @@
 // PDF de las tarjetas (corcho): 6 por página A4 (2 columnas × 3 filas), con la cabecera y el pie comunes. Es un documento de
 // trabajo: sirve para recortar las tarjetas y ponerlas en la pared.
 import { jsPDF } from "jspdf";
+import { guardDoc } from "./pdfText.js";
 import { CARD_STATUSES, threadHex } from "../cards.js";
 import { drawFrame } from "./reportsPdf.js";
 
@@ -12,7 +13,7 @@ const hexToRgb = (hex) => [1, 3, 5].map((index) => Number.parseInt(hex.slice(ind
 
 // cards: [{ label, title, summary, status, threadName, threadColor, pages, characters }].
 export function buildCardsPdf(cards, work = {}) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const doc = guardDoc(new jsPDF({ unit: "mm", format: "a4" }));
   const width = doc.internal.pageSize.getWidth();
   const height = doc.internal.pageSize.getHeight();
   const cellW = (width - 2 * M - GAP) / 2;

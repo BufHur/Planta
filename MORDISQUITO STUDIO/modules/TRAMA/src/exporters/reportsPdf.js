@@ -1,6 +1,7 @@
 // PDF de los informes del guion (A4 vertical). Es un documento de trabajo, no el guion: lleva la cabecera y el pie comunes
 // de los PDF de MORDISQUITO STUDIO (design-system/README.md): obra · productora · documento, y dirección · fecha · página n / N.
 import { jsPDF } from "jspdf";
+import { guardDoc } from "./pdfText.js";
 import { formatDuration, formatPages } from "../reports.js";
 
 const INK = [17, 17, 17];
@@ -32,10 +33,11 @@ export function drawFrame(doc, work, documentName) {
     }
     doc.setFont("helvetica", "bold").setFontSize(7.5).setTextColor(...INK);
     const title = work.title || "Sin título";
+    const titleWidth = doc.getTextWidth(title); // en negrita, como se dibuja
     doc.text(title, M, 6.5);
     if (work.production) {
       doc.setFont("helvetica", "normal").setTextColor(...MUTED);
-      doc.text(` · ${work.production}`, M + doc.getTextWidth(title), 6.5);
+      doc.text(` · ${work.production}`, M + titleWidth, 6.5);
     }
     doc.setFont("helvetica", "bold").setTextColor(...INK).text(documentName.toUpperCase(), right, 6.5, { align: "right" });
     doc.setDrawColor(...LINE).setLineWidth(0.2).line(M, 8.2, width - M, 8.2);
@@ -48,7 +50,7 @@ export function drawFrame(doc, work, documentName) {
 // Informes → PDF. `report`: lo que devuelve buildReports(). `work`: datos de la obra { title, production, direction, logo }.
 // Devuelve el documento jsPDF (sin guardar), para poder comprobarlo; downloadReportsPdf lo guarda.
 export function buildReportsPdf(report, work = {}) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const doc = guardDoc(new jsPDF({ unit: "mm", format: "a4" }));
   const width = doc.internal.pageSize.getWidth();
   const bottom = doc.internal.pageSize.getHeight() - 14;
   const usable = width - 2 * M;
@@ -96,7 +98,7 @@ export function buildReportsPdf(report, work = {}) {
   doc.setFont("helvetica", "bold").setFontSize(15).setTextColor(...INK).text("Informes del guion", M, y);
   y += 7;
   doc.setFont("helvetica", "normal").setFontSize(9.5).setTextColor(...MUTED);
-  const summary = `${totals.scenes} ${totals.scenes === 1 ? "escena" : "escenas"} · ${formatPages(totals)} · duración estimada ${formatDuration(totals.minutes)} (una página ≈ un minuto) · ${characters.length} ${characters.length === 1 ? "personaje" : "personajes"}`;
+  const summary = `${totals.scenes} ${totals.scenes === 1 ? "escena" : "escenas"} · ${formatPages(totals)} · duración estimada ${formatDuration(totals.minutes)} (una página, un minuto aprox.) · ${characters.length} ${characters.length === 1 ? "personaje" : "personajes"}`;
   doc.text(doc.splitTextToSize(summary, usable), M, y);
   y += 6;
 

@@ -2,6 +2,7 @@
 // aspecto que el guion (Courier 12). Es un documento literario, como el guion: va sin la cabecera y el pie de los PDF de
 // producción. Solo salen los documentos marcados y que no están vacíos.
 import { jsPDF } from "jspdf";
+import { guardDoc } from "./pdfText.js";
 import { STORY_DOCS, parseBlocks, parseInline } from "../storyDocs.js";
 import { addCoverPage } from "./pdfExporter.js";
 
@@ -50,7 +51,7 @@ function writeParagraph(doc, text, y, { bold = false, newPage }) {
 
 // story: { idea, logline, synopsis, treatment, pdfInclude }. meta: { title, author, language }.
 export function buildStoryPdf(story, { title = "", author = "", language = "es" } = {}, include = story?.pdfInclude ?? []) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const doc = guardDoc(new jsPDF({ unit: "mm", format: "a4" }));
   doc.setFont("courier", "normal").setFontSize(12);
   addCoverPage(doc, title, { author, language });
   let page = 1;

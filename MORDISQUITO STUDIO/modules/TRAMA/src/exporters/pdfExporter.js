@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { guardDoc } from "./pdfText.js";
 import { MORE_TEXT, SCREENPLAY_PAGE, blockTextLines, layoutScreenplay } from "../screenplayFormat.js";
 import { sceneNumbering } from "../studioExport.js";
 
@@ -30,7 +31,7 @@ const COVER_TEXT = {
 
 // options: { author, production, language, date } — todo opcional.
 export function downloadPdf(blocks, title, options = {}) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const doc = guardDoc(new jsPDF({ unit: "mm", format: "a4" }));
   doc.setFont("courier", "normal");
   doc.setFontSize(12);
 

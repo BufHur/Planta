@@ -1499,3 +1499,48 @@ test("Colores de las tramas: son los de etiqueta del design-system (variable CSS
   });
   assert.equal(threadCss("desconocido"), "var(--etiqueta-gris)");
 });
+
+test("PDF de TRAMA: solo usan letras que la fuente estándar sabe dibujar y la cabecera no pega el título a la productora", async () => {
+  const { sanitizeForPdf, winAnsiSafe, isWinAnsi } = await import("./exporters/pdfText.js");
+  const { buildReportsPdf } = await import("./exporters/reportsPdf.js");
+  const { buildCardsPdf } = await import("./exporters/cardsPdf.js");
+  const { buildStoryPdf } = await import("./exporters/storyPdf.js");
+  const { buildReports } = await import("./reports.js");
+  const { emptyStory } = await import("./storyDocs.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const work = { title: "La cena", production: "El Mordisquito Films", direction: "Juan" };
+
+  // Las letras de WinAnsi (acentos, ñ, «», ·, –, —, …) pasan; ≈, flechas y símbolos raros se cambian
+  assert.equal(winAnsiSafe("Pág. 1 · «Lucía» – 30… ñ ü ¿¡"), "Pág. 1 · «Lucía» – 30… ñ ü ¿¡");
+  assert.equal(winAnsiSafe("una página ≈ un minuto → fin"), "una página ~ un minuto -> fin");
+  assert.deepEqual(sanitizeForPdf("a✨b"), { text: "a?b", replaced: 1 });
+  assert.equal(isWinAnsi("≈"), false);
+
+  // Nuestros propios textos no dependen de ningún reemplazo: ninguna letra fuera de WinAnsi en estos PDF
+  const report = buildReports(example.blocks);
+  const reports = buildReportsPdf(report, work);
+  const cards = buildCardsPdf([{ label: "1A", title: "INT. SALÓN - NOCHE", summary: "Cenan. ".repeat(60), status: "escrita", threadName: "A · Lucía", threadColor: "azul", pages: "1-2", characters: ["LUCÍA", "TONI"] }], work);
+  const story = buildStoryPdf({ ...emptyStory(), logline: "Una frase.", synopsis: "Otra «frase» – con … y ñ.", treatment: "# 1A · INT. SALÓN\n\nCenan." }, { title: "La cena", author: "Juan" }, ["logline", "synopsis", "treatment"]);
+  assert.equal(reports.__pdfReplaced, 0);
+  assert.equal(cards.__pdfReplaced, 0);
+  assert.equal(story.__pdfReplaced, 0);
+
+  // Lo que escribe el usuario también sale sin romperse (se cuenta, pero no descuadra)
+  const hostile = buildCardsPdf([{ label: "1", title: "ESCENA ≈ → ✨", summary: "Texto ≈ raro", status: "idea", threadName: "", threadColor: null, pages: "1", characters: [] }], work);
+  assert.ok(hostile.__pdfReplaced > 0);
+  const raw = hostile.output();
+  assert.ok([...raw].every((char) => char.codePointAt(0) < 256));
+
+  // Cabecera común: el título se mide en negrita (como se dibuja), así que la productora no queda pegada
+  const header = (documentName) => {
+    const doc = buildReportsPdf({ ...report, scenes: [], characters: [], locations: [], settings: [], dayNight: [], totals: { scenes: 0, pages: 0, sheets: 0, eighths: 0, minutes: 0 } }, { ...work, title: "WWWW Muy Largo" });
+    return doc;
+  };
+  const doc = header();
+  const normal = doc.setFont("helvetica", "normal").setFontSize(7.5).getTextWidth("WWWW Muy Largo");
+  const bold = doc.setFont("helvetica", "bold").setFontSize(7.5).getTextWidth("WWWW Muy Largo");
+  assert.ok(bold > normal, "la negrita es más ancha: medir en normal deja la productora pegada");
+  const source = (await import("node:fs")).readFileSync(new URL("./exporters/reportsPdf.js", import.meta.url), "utf8");
+  assert.match(source, /const titleWidth = doc\.getTextWidth\(title\);[^]*?M \+ titleWidth/);
+  assert.ok(source.indexOf("const titleWidth") < source.indexOf('doc.text(title, M, 6.5)'));
+});
