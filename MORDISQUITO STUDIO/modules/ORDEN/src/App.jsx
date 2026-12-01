@@ -19,6 +19,8 @@ import { exportCallSheetPdf } from "./callsheetPdf.js";
 import { CallSheetView } from "./callsheet.jsx";
 import { ProductionView } from "./production.jsx";
 import { BudgetView } from "./budget.jsx";
+import Ribbon from "./Ribbon.jsx";
+import { budgetOf, updateBudgetSettings } from "./budget.js";
 import { applyScriptBreakdown } from "./fromScript.js";
 import { exportBudgetCsv, exportBudgetPdf } from "./budgetExport.js";
 import { BreakdownView } from "./breakdown.jsx";
@@ -422,8 +424,75 @@ function Planner({ project, source, file, onFile, onChange }) {
     budget: () => exportBudgetPdf(project, plan),
   }[view];
 
+  // Cinta plegada: Archivo · Edición · Ver | Plan · Desglose · Presupuesto | Ayuda. Solo lo que existe.
+  const canSave = !EMBEDDED;
+  const ribbonTabs = [
+    {
+      key: "archivo", label: "Archivo", common: true,
+      groups: [
+        ...(canSave ? [{ name: "Proyecto", items: [
+          { label: "Guardar", onClick: () => saveFile(), disabled: file?.readOnly, title: file?.handle ? `Guarda en ${file.name} (solo cambia lo de ORDEN) · Ctrl+S` : `Guarda el proyecto en un archivo ${PROJECT_EXTENSION} · Ctrl+S` },
+          { label: "Guardar como…", onClick: () => saveFile(true), disabled: file?.readOnly, title: "Guarda una copia en otro archivo (pregunta dónde) y sigue trabajando en él · Ctrl+Mayús+S" },
+        ] }] : []),
+        { name: "Exportar", items: [
+          { label: "Exportar PDF", onClick: exportPdf || undefined, disabled: !exportPdf, title: "PDF de lo que se está viendo" },
+          { label: "Hoja de cálculo", onClick: () => exportBudgetCsv(project, plan), disabled: view !== "budget", title: "Presupuesto en CSV, para seguir en Excel u otra herramienta (solo en Presupuesto)" },
+        ] },
+      ],
+    },
+    {
+      key: "edicion", label: "Edición", common: true,
+      groups: [{ name: "Historial", items: [
+        { label: "Deshacer", onClick: undo, disabled: !history.current.past.length, title: "Deshacer (Ctrl+Z)" },
+        { label: "Rehacer", onClick: redo, disabled: !history.current.future.length, title: "Rehacer (Ctrl+Y)" },
+      ] }],
+    },
+    {
+      key: "ver", label: "Ver", common: true,
+      groups: [{ name: "Plan de rodaje", items: view === "plan" ? [
+        { label: "Vertical", active: layout === "vertical", onClick: () => chooseLayout("vertical"), title: "Tiras en vertical (stripboard)" },
+        { label: "Horizontal", active: layout === "horizontal", onClick: () => chooseLayout("horizontal"), title: "Una fila por escena, con su hora" },
+      ] : [{ type: "note", label: "La disposición vertical u horizontal se elige en la vista Plan." }] }],
+    },
+    null,
+    {
+      key: "plan", label: "Plan",
+      groups: [{ name: "Escenas y jornadas", items: [
+        { label: "+ Escena", onClick: () => { setView("plan"); addNewScene(); }, title: "Si hay una jornada seleccionada, la escena entra en ella" },
+        { label: "+ Jornada", onClick: () => { setView("plan"); addDay(); } },
+        { label: "Una jornada por localización", onClick: () => { setView("plan"); change(proposeByLocation(project, plan)); }, disabled: pending.length === 0, title: "Crea una jornada por cada localización con las escenas que aún no tienen jornada" },
+      ] }],
+    },
+    {
+      key: "desglose", label: "Desglose",
+      groups: [{ name: "Hoja de desglose", items: [
+        { label: "Ver el desglose", active: view === "breakdown", onClick: () => setView("breakdown") },
+        { label: "PDF del desglose", onClick: () => exportBreakdownPdf(project, plan), disabled: project.scenes.length === 0 },
+      ] }],
+    },
+    {
+      key: "presupuesto", label: "Presupuesto",
+      groups: [
+        { name: "Presupuesto", items: [
+          { label: "Ver el presupuesto", active: view === "budget", onClick: () => setView("budget") },
+          { label: "Ver como modelo ICAA", active: Boolean(budgetOf(plan).icaaView), onClick: () => { setView("budget"); change(updateBudgetSettings(plan, { icaaView: !budgetOf(plan).icaaView })); }, title: "Reordena las mismas líneas en las cuentas del modelo oficial del ICAA, sin duplicar datos" },
+        ] },
+        { name: "Exportar", items: [
+          { label: "Hoja de cálculo", onClick: () => exportBudgetCsv(project, plan), title: "Presupuesto en CSV, para seguir en Excel u otra herramienta" },
+          { label: "PDF del presupuesto", onClick: () => exportBudgetPdf(project, plan) },
+        ] },
+      ],
+    },
+    null,
+    {
+      key: "ayuda", label: "Ayuda", common: true,
+      groups: [{ name: "Teclas", items: [{ type: "note", label: "Ctrl+Z deshacer · Ctrl+Y rehacer · Ctrl+S guardar · Ctrl+Mayús+S guardar como" }] }],
+    },
+  ];
+
   return (
     <div className={`app ${EMBEDDED ? "incrustada" : ""}`}>
+      <Ribbon tabs={ribbonTabs} />
       <header className="ms-cabecera">
         {!EMBEDDED && <Brand />}
         <div className="ms-contexto">
