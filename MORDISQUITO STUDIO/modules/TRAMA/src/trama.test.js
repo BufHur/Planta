@@ -1708,3 +1708,47 @@ test("Marca de agua: sale en todas las páginas menos la portada, debajo del tex
   const project = buildStudioProjectFromTrama(example.blocks, example.title);
   assert.equal(JSON.stringify(project).includes("Festival"), false);
 });
+
+test("Marca de agua: el texto girado queda centrado en la hoja y sus cuatro esquinas dentro de los márgenes, con un texto corto y con uno largo", async () => {
+  const { watermarkGeometry, guardDoc } = await import("./exporters/pdfText.js");
+  const { jsPDF } = await import("jspdf");
+  const doc = guardDoc(new jsPDF({ unit: "mm", format: "a4" }));
+  const texts = [
+    "Copia para Festival de Málaga · Ana Gil",
+    "Ana",
+    "Copia confidencial para la comisión de lectura del Festival Internacional de Cine de Málaga · Ana Gil Martínez · no copiar ni difundir",
+    "MUY LARGO ".repeat(8),
+  ];
+  texts.forEach((text) => {
+    const g = watermarkGeometry(doc, text);
+    // Las cuatro esquinas del texto girado, dentro de la hoja con margen
+    g.corners.forEach((corner) => {
+      assert.ok(corner.x >= g.margin - 0.01 && corner.x <= 210 - g.margin + 0.01, `x ${corner.x.toFixed(1)} fuera (${text.slice(0, 20)})`);
+      assert.ok(corner.y >= g.margin - 0.01 && corner.y <= 297 - g.margin + 0.01, `y ${corner.y.toFixed(1)} fuera (${text.slice(0, 20)})`);
+    });
+    // El centro del texto es el centro de la hoja
+    const cx = g.corners.reduce((sum, c) => sum + c.x, 0) / 4;
+    const cy = g.corners.reduce((sum, c) => sum + c.y, 0) / 4;
+    assert.ok(Math.abs(cx - 105) < 0.01 && Math.abs(cy - 148.5) < 0.01, `centro (${cx.toFixed(1)}, ${cy.toFixed(1)})`);
+    // Sube hacia la derecha: empieza abajo a la izquierda del centro
+    assert.ok(g.start.x < 105 && g.start.y > 148.5 - g.height);
+    assert.equal(g.angle, 45);
+    assert.ok(g.size >= 4 && g.size <= 46);
+  });
+  // El corto no se hace gigante y el largo se reduce
+  assert.equal(watermarkGeometry(doc, "Ana").size, 46);
+  assert.ok(watermarkGeometry(doc, texts[2]).size < watermarkGeometry(doc, texts[0]).size);
+  // El PDF lleva el texto en el punto de inicio calculado (no pegado al borde)
+  const { buildScriptPdf } = await import("./exporters/pdfExporter.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const page = buildScriptPdf(example.blocks, "La cena", { watermark: texts[0] }).internal.pages[2].join("\n");
+  const g = watermarkGeometry(doc, texts[0]);
+  const num = "(-?[0-9.]+)";
+  const at = page.match(new RegExp(`${[num, num, num, num, num, num].join(" ")} Tm\n\\(Copia para Festival`));
+  assert.ok(at, "la marca está en la página con matriz de giro");
+  assert.ok(Math.abs(Number.parseFloat(at[1]) - Math.SQRT1_2) < 0.001 && Math.abs(Number.parseFloat(at[3]) + Math.SQRT1_2) < 0.001, "girada 45 grados");
+  // Y empieza justo donde dice la geometría (en puntos: x · 72/25,4; y desde abajo), no pegada al borde
+  assert.ok(Math.abs(Number.parseFloat(at[5]) - (g.start.x * 72) / 25.4) < 0.5);
+  assert.ok(Math.abs(Number.parseFloat(at[6]) - ((297 - g.start.y) * 72) / 25.4) < 0.5);
+  assert.ok(g.start.x > 20 && g.start.x < 105);
+});
