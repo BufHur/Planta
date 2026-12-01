@@ -81,6 +81,21 @@ plantilla. Es lo más interesante de todos y cambia la propuesta.
    El guionista escribe debajo de cada uno. Para estudiantes es oro.
 4. **Notas en el margen derecho**, como marcas de color. Las nuestras ya funcionan así.
 
+Más capturas de Juan (Final Draft 13) enseñan cinco cosas más:
+
+5. **Los carriles se quedan arriba en todas las vistas.** En el Beat Board (tarjetas) siguen
+   encima, y las tarjetas tienen el color de su nivel: acto verde azulado, secuencia morada o
+   verde, momento blanco. Cada tarjeta dice **«Goal: 1-7»**, las páginas que debería ocupar, y
+   las tarjetas se pueden unir con líneas.
+6. **La nota del margen es una ficha pequeña**: título, autor («Nicole»), fecha, color, **tipo**
+   («Producer») y flechas anterior y siguiente.
+7. **Tabla de personajes** (Navigator): color propio, **«resaltar sus diálogos»**, voz para la
+   lectura en voz alta, rol (protagonista, secundario), edad, género, ocupación…
+8. **El esquema son bloques del guion.** El selector de tipo de bloque incluye «Act», «End of
+   Act» y «Summary», como Acción o Diálogo, pero sin imprimirse.
+9. **La barra de estado enseña qué hace cada tecla** en el bloque actual («[Tab] New Act,
+   [Enter] New Act»), junto a la página, la escena, el temporizador, el modo oscuro y el zoom.
+
 **Qué tiene ya MORDISQUITO para esto:** secuencias (contrato), actos y momentos (estructura de la
 fase 4), resúmenes de escena (tarjetas), plantillas de estructura y colores de trama. Falta
 **mostrarlo dentro de la página y en carriles**, y la **plantilla para empezar**. KIT tiene
@@ -132,6 +147,20 @@ panel «Propiedades» y un único botón rojo para exportar):
     nivel y sin imprimirse.
   - Líneas verticales anidadas en el margen izquierdo.
   - El resumen se edita ahí mismo y es el mismo que el de la tarjeta.
+- **Los carriles se ven también en Tarjetas.** Allí, las tarjetas de acto y de secuencia llevan
+  el color de su nivel y su **objetivo de páginas** («Objetivo: págs. 1-7»), que sale de la guía
+  de la estructura. Si la escena real se pasa, se ve, sin ponerse en rojo.
+- **Bloques de esquema**: «Acto», «Secuencia» y «Resumen» son tipos de bloque más, que no se
+  imprimen, en el mismo selector que Acción o Diálogo. Sus títulos son los de la estructura y las
+  secuencias del contrato, de modo que lo escrito en la página y en las tarjetas es lo mismo.
+- **Notas**: la ficha de la nota suma **autor** y **tipo** (Profesor, Dirección, Producción,
+  Propia), y se pueden filtrar por tipo. Para clase es clave: el alumno ve qué le dice el
+  profesor.
+- **Personajes en tabla**: además de fichas y relaciones, una tabla con color, rol (protagonista,
+  principal, secundario, pequeña parte: los mismos niveles que el ICAA), edad, ocupación y la
+  casilla **«Resaltar sus diálogos»**, que sirve para ensayar o para comprobar cuánto habla cada
+  uno.
+- **Barra de estado con ayuda de teclas**: «Tab: Personaje · Intro: Acción» según el bloque.
 - **«Empezar desde una plantilla»** al crear un guion: Tres actos, Save the Cat o Viaje del
   héroe crean los actos y momentos con su explicación dentro de la página. La explicación
   desaparece al escribir debajo, o se oculta con «Ver esquema».
