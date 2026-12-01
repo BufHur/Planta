@@ -75,20 +75,33 @@ test("la cantidad viene del guion mientras ORDEN no la cambie; si la cambia, man
   assert.equal(elements(project, sceneA.id)[0].qty, 9);
 });
 
-test("uno escrito a mano con el mismo nombre se une, sin repetidos y conservando lo suyo", () => {
+test("uno escrito a mano con el mismo nombre se une (sin artículo ni mayúsculas), sin repetidos y conservando lo suyo", () => {
   let plan = planOf(example);
   plan = addElement(plan, sceneA.id, "props", { name: "la vela ", qty: 2, source: "ALQUILADO" }).plan;
   plan = addElement(plan, sceneA.id, "props", { name: "Vela", characterId: toni }).plan; // otro personaje: no se une
-  let project = setPlan(example, plan);
-  // «la vela» y «Vela» no son el mismo nombre (artículo), así que se une el que coincide exactamente.
-  plan = addElement(planOf(project), sceneA.id, "props", { name: " VELA", source: "PRESTADO", qty: 2 }).plan;
-  project = apply(withScript(setPlan(project, plan), { [sceneA.id]: [vela()] })).project;
+  plan = addElement(plan, sceneA.id, "props", { name: " VELA", source: "PRESTADO", qty: 5 }).plan; // coincide también, pero es posterior
+  const project = apply(withScript(setPlan(example, plan), { [sceneA.id]: [vela()] })).project;
   const props = elementsOf(planOf(project), sceneA.id, "props");
+  // Cuando varios escritos a mano coinciden, se une el primero de la lista (el más antiguo) y los demás se quedan como están.
   assert.equal(props.length, 3);
-  const merged = props.find((element) => isFromScript(element));
-  assert.equal(merged.source, "PRESTADO");
-  assert.equal(merged.qty, 2);
-  assert.equal(merged.name, "Vela");
+  const merged = props.filter((element) => isFromScript(element));
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].source, "ALQUILADO");
+  assert.equal(merged[0].qty, 2);
+  assert.equal(merged[0].name, "Vela");
+  const others = props.filter((element) => !isFromScript(element));
+  assert.deepEqual(others.map((element) => [element.name, element.source, element.qty]), [["Vela", "", null], [" VELA", "PRESTADO", 5]]);
+});
+
+test("«una vela» del guion y «Vela» escrita a mano se unen", () => {
+  let plan = planOf(example);
+  plan = addElement(plan, sceneA.id, "props", { name: "Vela", source: "COMPRADO", qty: 3 }).plan;
+  const project = apply(withScript(setPlan(example, plan), { [sceneA.id]: [vela({ key: "props|una vela|", name: "una vela" })] })).project;
+  const props = elementsOf(planOf(project), sceneA.id, "props");
+  assert.equal(props.length, 1);
+  assert.ok(isFromScript(props[0]));
+  assert.equal(props[0].source, "COMPRADO");
+  assert.equal(props[0].qty, 3);
 });
 
 test("si desaparece del guion no se borra: queda marcado; «Quitar» lo borra y «Mantener» lo deja de ORDEN", () => {
