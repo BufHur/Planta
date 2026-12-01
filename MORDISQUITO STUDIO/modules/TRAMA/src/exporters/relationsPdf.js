@@ -53,7 +53,12 @@ export function buildRelationsPdf(characters, relations, work = {}, { weighted =
     const text = [link.label, weighted ? `${shared} ${shared === 1 ? "escena" : "escenas"}` : ""].filter(Boolean).join(" · ");
     if (text) {
       doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(17, 17, 17);
-      doc.text(text, (start.x + end.x) / 2 + px * 0.4, (start.y + end.y) / 2 + py * 0.4 - 1.2, { align: "center" });
+      const mx = (start.x + end.x) / 2 + px * 0.4;
+      const my = (start.y + end.y) / 2 + py * 0.4;
+      // Fondo blanco, un poco más ancho que las letras, que corta la línea para que el texto se lea limpio
+      const textWidth = doc.getTextWidth(text) + 3;
+      doc.setFillColor(255, 255, 255).rect(mx - textWidth / 2, my - 2.4, textWidth, 4.8, "F");
+      doc.text(text, mx, my + 1.1, { align: "center" });
     }
   });
 

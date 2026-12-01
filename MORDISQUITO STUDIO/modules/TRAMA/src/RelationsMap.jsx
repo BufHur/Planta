@@ -108,7 +108,8 @@ export default function RelationsMap({ characters, relations, bible, scenes, onC
     const start = { x: a.x + ux * RADIUS + px, y: a.y + uy * RADIUS + py };
     const end = { x: b.x - ux * (RADIUS + (link.mutual ? 0 : 6)) + px, y: b.y - uy * (RADIUS + (link.mutual ? 0 : 6)) + py };
     const shared = sharedScenes(scenes, nameOf(link.from), nameOf(link.to));
-    return { start, end, mid: { x: (start.x + end.x) / 2 + px * 0.4, y: (start.y + end.y) / 2 + py * 0.4 }, width: weighted ? 1.5 + Math.min(shared, 6) * 1.4 : 2.2, shared };
+    const text = [link.label.trim(), weighted ? `${shared} ${shared === 1 ? "escena" : "escenas"}` : ""].filter(Boolean).join(" · ");
+    return { text, start, end, mid: { x: (start.x + end.x) / 2 + px * 0.4, y: (start.y + end.y) / 2 + py * 0.4 }, width: weighted ? 1.5 + Math.min(shared, 6) * 1.4 : 2.2, shared };
   }
 
   return (
@@ -170,10 +171,12 @@ export default function RelationsMap({ characters, relations, bible, scenes, onC
                   strokeWidth={line.width}
                   markerEnd={link.mutual ? undefined : `url(#arrow-${type.key})`}
                 />
-                {(link.label || weighted) && (
-                  <text x={line.mid.x} y={line.mid.y - 5} textAnchor="middle" fontSize="13" fill="var(--tinta, #111)" stroke="var(--papel-claro, #faf8f3)" strokeWidth="4" paintOrder="stroke">
-                    {link.label}{weighted ? `${link.label ? " · " : ""}${line.shared} ${line.shared === 1 ? "escena" : "escenas"}` : ""}
-                  </text>
+                {line.text && (
+                  <>
+                    {/* Fondo de papel, un poco más ancho que las letras, para que el texto corte la línea y se lea limpio */}
+                    <rect x={line.mid.x - (line.text.length * 6.9 + 12) / 2} y={line.mid.y - 10} width={line.text.length * 6.9 + 12} height="20" rx="3" fill="var(--papel-claro, #faf8f3)" />
+                    <text x={line.mid.x} y={line.mid.y + 4.5} textAnchor="middle" fontSize="13" fill="var(--tinta, #111)">{line.text}</text>
+                  </>
                 )}
               </g>
             );

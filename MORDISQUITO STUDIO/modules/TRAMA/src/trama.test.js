@@ -1998,3 +1998,17 @@ test("Relaciones: por id de personaje, sobreviven a renombrar y a que el persona
   assert.match(text, /madre de/);
   assert.match(text, /1 \/ 1/);
 });
+
+test("Mapa de relaciones: el texto de cada relación lleva un fondo de papel que corta la línea; sin texto, nada", async () => {
+  const { buildRelationsPdf } = await import("./exporters/relationsPdf.js");
+  const characters = [{ key: "a", name: "Ana" }, { key: "b", name: "Beto" }];
+  const relations = { links: [{ id: "1", from: "a", to: "b", type: "pareja", label: "madre de", mutual: true }, { id: "2", from: "b", to: "a", type: "otra", label: "", mutual: true }], layout: {} };
+  const page = (options) => buildRelationsPdf(characters, relations, { title: "x" }, options).internal.pages[1].join("\n");
+  // Sin escenas compartidas: solo la relación con texto lleva fondo blanco, y va justo antes del texto
+  const plain = page({});
+  assert.equal((plain.match(/^1. g$/gm) ?? []).length, 1);
+  assert.match(plain, /re\nf\nBT\n[^]*?\(madre de\) Tj/);
+  assert.ok(plain.lastIndexOf("1. g") < plain.indexOf("(madre de) Tj"));
+  // Con el grosor por escenas compartidas, las dos llevan texto («0 escenas») y las dos tienen fondo
+  assert.equal((page({ weighted: true, scenes: [] }).match(/^1. g$/gm) ?? []).length, 2);
+});
