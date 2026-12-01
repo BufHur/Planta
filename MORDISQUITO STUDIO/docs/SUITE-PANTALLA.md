@@ -33,6 +33,20 @@ De arriba abajo:
    - Ver: paneles y zoom.
    - Ayuda: ejemplo «La cena», atajos de teclado y dar mi opinión.
 
+## Dentro de la aplicación única (modo incrustado)
+
+La aplicación única ya tiene arriba su barra: Proyectos, nombre, secciones, Guardar. Cada app,
+cuando está dentro:
+- **No enseña** su marca ni su botón Guardar, para que no haya dos.
+- **Sí enseña**:
+  - la cinta;
+  - las vistas, a la izquierda;
+  - su botón rojo de exportar, a la derecha;
+  - los paneles y la barra de estado.
+- En la cinta, Archivo oculta lo que hace la aplicación única: nuevo, abrir, guardar, recientes.
+
+ORDEN ya lo hace así (01-12-2026), y es la referencia.
+
 ## SET
 
 Hoy:
