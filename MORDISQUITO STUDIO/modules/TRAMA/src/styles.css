@@ -1462,3 +1462,17 @@ button {
 .act-break, .cards-act { grid-column: 1 / -1; padding: 6px 0 2px; font-size: 12px; font-weight: 800; letter-spacing: 0.18em; color: var(--tinta, #111); border-bottom: 2px solid var(--tinta, #111); margin-top: 6px; }
 .beat-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
 .beat-chip { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; padding: 1px 6px; background: var(--mordisco-suave, #f1e1dd); color: var(--mordisco, #8b2e23); border-radius: 9px; }
+
+/* Línea de tiempo */
+.timeline-view { width: min(100%, 1100px); margin: 0 auto 24px; padding: 0 12px; display: grid; gap: 10px; }
+.timeline-note { margin: 0; font-size: 12.5px; color: var(--piedra, #6f6f6f); }
+.timeline-scroll { overflow-x: auto; background: var(--papel-claro, #faf8f3); border: 1px solid var(--line, rgba(17,17,17,0.13)); }
+.timeline-scene, .timeline-mini, .timeline-chip { cursor: pointer; outline: none; }
+.timeline-scene:focus rect, .timeline-scene:hover rect { stroke-width: 3; stroke: var(--mordisco, #8b2e23); }
+.timeline-mini:focus rect, .timeline-chip:focus rect { stroke: var(--mordisco, #8b2e23); stroke-width: 2; }
+.timeline-mini.disabled { opacity: 0.35; cursor: default; }
+.timeline-noday { display: grid; gap: 6px; padding: 8px 12px; border: 1px solid var(--line, rgba(17,17,17,0.13)); background: var(--papel-claro, #faf8f3); }
+.timeline-noday h3 { margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.timeline-noday ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.timeline-noday li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.noday-input { width: 70px; min-height: 28px; }

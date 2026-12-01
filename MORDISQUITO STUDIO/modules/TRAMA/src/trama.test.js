@@ -1828,3 +1828,90 @@ test("Estructura: plantillas, momentos en escenas, actos, mapa con guía y que c
   // Sin nada puesto, no se guarda nada
   assert.equal(buildStudioProjectFromTrama(blocks, example.title).modules.TRAMA.structure, undefined);
 });
+
+test("Línea de tiempo: orden del guion y de la historia, cruces, flashback, «Sin día» y ordenar dentro del día sin tocar el guion", async () => {
+  const T = await import("./timeline.js");
+  const { screenplayExtrasFromProject } = await import("./studioExport.js");
+  const { mergeOwnModule } = await import("../../../core/shared-data/mergeModule.js");
+  const { importModuleData } = await import("../../../core/shared-data/studioProject.js");
+  const { writeProjectFile, readProjectFile } = await import("../../../core/shared-data/projectFile.js");
+  const { deriveScenes } = await import("./screenplayRules.js");
+  const example = (await import("./exampleScreenplay.js")).createExampleScreenplay();
+  const blocks = example.blocks;
+  const headings = blocks.filter((b) => b.type === "scene-heading");
+  const withDays = (days) => blocks.map((b) => (b.type === "scene-heading" ? { ...b, storyDay: days[headings.findIndex((h) => h.id === b.id)] } : b));
+  const scenesOf = (list) => {
+    const derived = deriveScenes(list);
+    return derived.map((scene) => ({ id: scene.id, storyDay: list.find((b) => b.id === scene.id).storyDay, time: scene.time }));
+  };
+  const [s1, s2, s3] = headings.map((h) => h.id);
+
+  // Momentos del día, en el orden pedido; «Más tarde» va después de la anterior
+  assert.deepEqual(T.TIME_OF_DAY, ["Madrugada", "Amanecer", "Mañana", "Mediodía", "Día", "Tarde", "Atardecer", "Noche", "Medianoche"]);
+  assert.deepEqual(["MADRUGADA", "AMANECER", "MAÑANA", "MEDIODÍA", "DÍA", "TARDE", "ATARDECER", "NOCHE", "MEDIANOCHE"].map(T.timeRank), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(T.timeRank("CUALQUIER COSA"), 4);
+  assert.equal(T.dayNumber("2"), 2);
+  assert.equal(T.dayNumber("0"), 0);
+  assert.equal(T.dayNumber(""), null);
+  assert.equal(T.dayNumber("lunes"), null);
+
+  // 1A y 2A en el día 1 y la 3A en el día 2: no hay cruces
+  const ok = T.buildTimeline(scenesOf(withDays(["1", "1", "2"])));
+  assert.deepEqual(ok.script, [s1, s2, s3]);
+  assert.deepEqual(ok.story, [s1, s2, s3]);
+  assert.deepEqual(ok.crossings, []);
+  assert.deepEqual(ok.flashbacks, []);
+  assert.deepEqual(ok.days.map((d) => [d.day, d.scenes.length]), [[1, 2], [2, 1]]);
+
+  // La 3A en el día 0: las líneas se cruzan y la 3A sale como «Flashback»
+  const jump = T.buildTimeline(scenesOf(withDays(["1", "1", "0"])));
+  assert.deepEqual(jump.story, [s3, s1, s2]);
+  assert.deepEqual(jump.crossings, [[s1, s3], [s2, s3]]);
+  assert.deepEqual(jump.flashbacks, [s3]);
+  // La etiqueta se puede quitar y volver a poner
+  const removed = T.setFlashback(T.emptyTimeline(), s3, false);
+  assert.deepEqual(T.buildTimeline(scenesOf(withDays(["1", "1", "0"])), removed).flashbacks, []);
+  assert.deepEqual(T.buildTimeline(scenesOf(withDays(["1", "1", "0"])), T.setFlashback(removed, s3, true)).flashbacks, [s3]);
+
+  // Una escena sin día sale en «Sin día», no entra en las filas y se le puede poner el día
+  const missing = T.buildTimeline(scenesOf(withDays(["1", "", "2"])));
+  assert.deepEqual(missing.noDay, [s2]);
+  assert.deepEqual(missing.script, [s1, s3]);
+  assert.equal(T.buildTimeline(scenesOf(withDays(["1", "1", "2"]))).noDay.length, 0);
+
+  // Dentro de un mismo día y momento, ordenar solo cambia el orden de la historia: no mueve nada en el guion
+  const sameNight = withDays(["1", "1", "1"]).map((b) => (b.type === "scene-heading" ? { ...b, text: b.text.replace(/ - .*$/, " - NOCHE") } : b));
+  const scenes = scenesOf(sameNight);
+  assert.deepEqual(T.buildTimeline(scenes).story, [s1, s2, s3]);
+  assert.deepEqual(T.canMoveInStory(scenes, T.emptyTimeline(), s2), { before: true, after: true });
+  assert.deepEqual(T.canMoveInStory(scenes, T.emptyTimeline(), s1), { before: false, after: true });
+  const moved = T.moveInStory(scenes, T.emptyTimeline(), s3, -1);
+  assert.deepEqual(T.buildTimeline(scenes, moved).story, [s1, s3, s2]);
+  assert.deepEqual(T.buildTimeline(scenes, T.moveInStory(scenes, moved, s3, -1)).story, [s3, s1, s2]);
+  assert.equal(T.moveInStory(scenes, T.emptyTimeline(), s1, -1).order[s1], undefined); // en el borde: no cambia
+  assert.deepEqual(T.buildTimeline(scenes, moved).script, [s1, s2, s3]); // el guion, igual
+  assert.equal(sameNight.map((b) => b.id).join(), blocks.map((b) => b.id).join());
+  // Momentos distintos no se mezclan: la de la noche no pasa por delante de la del amanecer
+  const mixed = scenesOf(withDays(["1", "1", "1"])); // 1A noche, 2A noche, 3A amanecer
+  assert.deepEqual(T.buildTimeline(mixed).story, [s3, s1, s2]);
+  assert.deepEqual(T.canMoveInStory(mixed, T.emptyTimeline(), s3), { before: false, after: false });
+
+  // «Más tarde» va después de la escena anterior del mismo día
+  const later = T.buildTimeline([
+    { id: "a", storyDay: "1", time: "NOCHE" },
+    { id: "b", storyDay: "1", time: "AMANECER" },
+    { id: "c", storyDay: "1", time: "MÁS TARDE" },
+  ]);
+  assert.deepEqual(later.story, ["b", "c", "a"]);
+
+  // Guardar y abrir el .mordi; SET y ORDEN no lo pierden
+  const timeline = moved;
+  const project = buildStudioProjectFromTrama(blocks, example.title, undefined, "", { timeline });
+  assert.deepEqual(screenplayExtrasFromProject(project).timeline, T.sanitizeTimeline(timeline));
+  const fromSet = importModuleData(project, "SET", { data: { plants: [] } }).project;
+  assert.deepEqual(screenplayExtrasFromProject(fromSet).timeline, T.sanitizeTimeline(timeline));
+  const merged = mergeOwnModule(project, { ...fromSet, modules: { ...fromSet.modules, TRAMA: { screenplay: { blocks: [] } } } }, "SET", { baseWork: project.work });
+  assert.deepEqual(merged.modules.TRAMA.timeline, T.sanitizeTimeline(timeline));
+  assert.deepEqual(screenplayExtrasFromProject(readProjectFile(writeProjectFile(project, { app: "TRAMA", appVersion: "t" })).project).timeline, T.sanitizeTimeline(timeline));
+  assert.deepEqual(T.sanitizeTimeline({ order: { a: 1, b: "x" }, notFlashback: ["z", "z", 3] }), { order: { a: 1 }, notFlashback: ["z"] });
+});

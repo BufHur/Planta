@@ -75,7 +75,8 @@ import { REVISION_COLORS, clearMarks, emptyRevision, markChanges, revisionCss } 
 import VersionsPanel, { VersionViewer } from "./VersionsPanel.jsx";
 import { actBreaks, addCustomBeat, beatNamesByScene, beatsOf, emptyStructure, removeCustomBeat, renameCustomBeat, setBeatScene, setTemplate, structureMap } from "./structure.js";
 import StructurePanel from "./StructurePanel.jsx";
-import { emptyTimeline } from "./timeline.js";
+import { buildTimeline, canMoveInStory, emptyTimeline, moveInStory, setFlashback } from "./timeline.js";
+import TimelineView from "./TimelineView.jsx";
 import { emptyRelations, renameInRelations } from "./relations.js";
 import { DRAFTS_WARN_BYTES, blocksOfDraft, createDraft, diffBlocks, draftsSize, formatBytes, formatDraftDate } from "./drafts.js";
 import { cardOf, moveScene, newSceneAfter, newThreadId, threadCss } from "./cards.js";
@@ -554,6 +555,25 @@ function App() {
       }),
     [scenes, doc.cards, doc.blocks, threads, numbering, numberingMode, measures, openNotesByScene, beatNamesMap, actMap],
   );
+
+  // Línea de tiempo: orden del guion frente al orden de la historia (día de ficción y momento del día).
+  const timeline = doc.timeline ?? emptyTimeline();
+  const timelineScenes = useMemo(
+    () =>
+      view === "escaleta" && outlineMode === "tiempo"
+        ? scenes.map((scene) => ({
+            id: scene.id,
+            label: numbering.get(scene.id)?.label ?? "",
+            title: doc.blocks.find((block) => block.id === scene.id)?.text ?? scene.title,
+            storyDay: doc.blocks.find((block) => block.id === scene.id)?.storyDay ?? "",
+            time: scene.time,
+          }))
+        : [],
+    [view, outlineMode, scenes, numbering, doc.blocks],
+  );
+  const timelineBuilt = useMemo(() => buildTimeline(timelineScenes, timeline), [timelineScenes, timeline]);
+  const timelineWould = useMemo(() => new Set(buildTimeline(timelineScenes, { ...timeline, notFlashback: [] }).flashbacks), [timelineScenes, timeline]);
+  const patchTimeline = (change) => patchDocument((current) => ({ ...current, timeline: change(current.timeline ?? emptyTimeline()) }));
 
   function updateCard(id, patch) {
     patchDocument((current) => ({ ...current, cards: { ...(current.cards ?? {}), [id]: { summary: "", status: "", threadId: null, ...(current.cards ?? {})[id], ...patch } } }));
@@ -2475,6 +2495,7 @@ function App() {
             <div className="outline-mode" role="group" aria-label="Cómo ver la escaleta">
               <button className={outlineMode === "lista" ? "tool-tab active" : "tool-tab"} onClick={() => setOutlineMode("lista")}>Lista</button>
               <button className={outlineMode === "tarjetas" ? "tool-tab active" : "tool-tab"} onClick={() => setOutlineMode("tarjetas")}>Tarjetas</button>
+              <button className={outlineMode === "tiempo" ? "tool-tab active" : "tool-tab"} onClick={() => setOutlineMode("tiempo")}>Línea de tiempo</button>
             </div>
           )}
 
@@ -2490,6 +2511,19 @@ function App() {
               onRenameBeat={(id, name) => patchStructure((current) => renameCustomBeat(current, id, name))}
               onRemoveBeat={(id) => patchStructure((current) => removeCustomBeat(current, id))}
               onOpenScene={openCard}
+            />
+          )}
+
+          {view === "escaleta" && outlineMode === "tiempo" && (
+            <TimelineView
+              scenes={timelineScenes}
+              built={timelineBuilt}
+              wouldBeFlashback={timelineWould}
+              canMove={(id) => canMoveInStory(timelineScenes, timeline, id)}
+              onOpen={openCard}
+              onMove={(id, direction) => patchTimeline((current) => moveInStory(timelineScenes, current, id, direction))}
+              onFlashback={(id, isFlashback) => patchTimeline((current) => setFlashback(current, id, isFlashback))}
+              onSetDay={(id, day) => updateBlock(id, { storyDay: day })}
             />
           )}
 
