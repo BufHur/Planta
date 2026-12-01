@@ -49,6 +49,39 @@ export default function CardsBoard({
     },
   });
 
+  // Los actos, uno al lado del otro (columnas); dentro de cada acto, sus secuencias una debajo de otra y las tarjetas en fila.
+  // Sin actos queda una sola columna.
+  function renderGroups(list, renderCard) {
+    const groups = [];
+    list.forEach((item) => {
+      if (item.act || groups.length === 0) groups.push({ act: item.act || "", seqs: [] });
+      const group = groups.at(-1);
+      if (group.seqs.length === 0 || (grouped && item.sequenceHeader)) group.seqs.push({ header: grouped ? item.sequenceHeader : "", items: [] });
+      group.seqs.at(-1).items.push(item);
+    });
+    return groups.map((group, groupIndex) => {
+      const info = group.act ? lanes.acts.find((act) => act.name.toLowerCase() === group.act.split("·").pop().trim().toLowerCase()) : null;
+      return (
+        <section key={groupIndex} className={group.act ? "cards-act-col" : "cards-act-col plain"}>
+          {group.act && (
+            <div className="cards-act">
+              {group.act}
+              {info && <small>{info.target ? ` · Objetivo: ${info.target}` : ""} · En tu guion: {info.real}{info.over ? " · se pasa del objetivo" : ""}</small>}
+            </div>
+          )}
+          {group.seqs.map((seq, seqIndex) => (
+            <div key={seqIndex} className="cards-seq">
+              {seq.header && <div className="cards-sequence">{seq.header}</div>}
+              <div className="cards-row">
+                {seq.items.map((item) => <Fragment key={item.id}>{renderCard(item)}</Fragment>)}
+              </div>
+            </div>
+          ))}
+        </section>
+      );
+    });
+  }
+
   return (
     <div className="cards-board">
       <div className="cards-bar">
@@ -123,21 +156,10 @@ export default function CardsBoard({
       {filtering && <p className="cards-note">Con una trama filtrada no se pueden mover las tarjetas: elige «Todas» para reordenar.</p>}
       {items.length === 0 && <p className="empty-note">Aún no hay escenas. Crea la primera tarjeta o escribe un encabezado en el guion.</p>}
 
-      <div className="cards-grid">
-        {shown.map((item) => {
+      <div className="cards-columns">
+        {renderGroups(shown, (item) => {
           const position = items.findIndex((entry) => entry.id === item.id);
           return (
-          <Fragment key={item.id}>
-            {item.act && (() => {
-              const info = lanes.acts.find((act) => act.name.toLowerCase() === item.act.split("·").pop().trim().toLowerCase());
-              return (
-                <div className="cards-act" role="separator">
-                  {item.act}
-                  {info && <small>{info.target ? ` · Objetivo: ${info.target}` : ""} · En tu guion: {info.real}{info.over ? " · se pasa del objetivo" : ""}</small>}
-                </div>
-              );
-            })()}
-            {grouped && item.sequenceHeader && <div className="cards-sequence">{item.sequenceHeader}</div>}
             <article
               className={`scene-card compact${dragId === item.id ? " dragging" : ""}${overId === item.id ? " over" : ""}${selectedId === item.id ? " selected" : ""}`}
               draggable={!filtering}
@@ -201,7 +223,6 @@ export default function CardsBoard({
                 </button>
               </div>
             </article>
-          </Fragment>
           );
         })}
         {!filtering && items.length > 0 && (

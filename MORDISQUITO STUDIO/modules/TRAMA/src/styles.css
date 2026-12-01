@@ -1681,7 +1681,7 @@ button {
 .outline-sequence input { flex: 1; min-width: 0; border: 0; background: none; color: var(--etiqueta-ocre); font: inherit; letter-spacing: 0; }
 .outline-summary textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; padding: 4px 8px; border: 0; border-left: 4px solid var(--muted); background: var(--control); color: var(--ink); font: italic 12.5px/1.4 var(--fuente-interfaz, Manrope, Arial, sans-serif); }
 .block-shell.note-line .screenplay-block { width: 57ch; padding: 3px 8px; border-left: 4px solid var(--etiqueta-azul); background: var(--control); color: var(--etiqueta-azul); font-family: var(--fuente-interfaz, Manrope, Arial, sans-serif); font-size: 12px; font-style: italic; }
-.block-shell.leveled::before { content: ""; position: absolute; top: calc(var(--gap, 0px) * -1); bottom: 0; left: -44px; width: 30px; pointer-events: none;
+.block-shell.leveled::before { content: ""; position: absolute; top: calc(var(--gap, 0px) * -1); bottom: 0; left: -128px; width: 30px; pointer-events: none;
   background:
     linear-gradient(var(--lv-act), var(--lv-act)) 0 0 / 4px 100% no-repeat,
     linear-gradient(var(--lv-seq), var(--lv-seq)) 11px 0 / 4px 100% no-repeat,
@@ -1694,3 +1694,13 @@ button {
 .cast .screenplay-block { font-weight: 700; text-transform: uppercase; }
 .lyrics { padding-left: 144px; }
 .lyrics .screenplay-block { width: 33ch; font-style: italic; }
+
+/* Tarjetas: los actos, uno al lado del otro; si no cabe, se desplaza de lado */
+.cards-board { width: 100%; max-width: none; }
+.cards-columns { display: flex; align-items: flex-start; gap: 28px; overflow-x: auto; padding: 4px 4px 14px; }
+.cards-act-col { display: grid; gap: 10px; flex: 0 0 auto; align-content: start; }
+.cards-act-col .cards-act { padding-bottom: 4px; border-bottom: 2px solid var(--ink); }
+.cards-seq { display: grid; gap: 6px; }
+.cards-row { display: flex; gap: 10px; align-items: flex-start; }
+.cards-columns .scene-card.compact { width: 200px; flex: 0 0 200px; }
+.cards-columns .card-end { flex: 0 0 160px; align-self: stretch; }
