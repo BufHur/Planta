@@ -135,8 +135,17 @@ decide en el chat central).
   
   Revisado por el central en la aplicación única: al mover una escena, la planta de SET y el plan
   de ORDEN siguen enlazados.
-- Siguiente según este estudio: fase 3 (versiones y comparar, modo revisión, marca de agua) o
-  los puntos 12 a 14 (estructura en actos, línea de tiempo y relaciones entre personajes).
+- 01-12-2026: el central abrió los PDF nuevos (Informes, Historia, Tarjetas e ICAA). Se
+  arreglaron un carácter que la letra del PDF no dibujaba («≈») y la cabecera común pegada en
+  TRAMA y ORDEN. Ahora todos los PDF de TRAMA filtran los caracteres que la letra no tiene.
+- 01-12-2026: fase 3, según `TRAMA-FASE-3.md` (3516107 y el arreglo de la marca de agua):
+  - Versiones del guion: guardar, ver, comparar palabra a palabra, recuperar sin perder nada.
+  - Modo revisión con tandas de color y asterisco en el margen y en el PDF.
+  - Marca de agua centrada en el PDF del guion y en el de Historia.
+
+  Revisado por el central abriendo el PDF.
+- Siguiente según este estudio: puntos 12 a 14 (estructura en actos, línea de tiempo y
+  relaciones entre personajes), páginas bloqueadas (21A) si Juan las pide, y la fase 4.
 
 ## Recomendación del central
 
