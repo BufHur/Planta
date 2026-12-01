@@ -1328,3 +1328,18 @@ button { border: 0; cursor: pointer; }
 .continuity-warning button { flex: none; font-size: 11px; border: 1px solid var(--piedra, #888); background: transparent; border-radius: 10px; padding: 2px 8px; cursor: pointer; }
 .continuity-warnings details summary { font-size: 11px; color: var(--piedra); cursor: pointer; }
 .continuity-flag { color: var(--mordisco, #b3261e); margin-left: 6px; font-size: 10px; }
+
+/* Cabecera común: vistas en el centro, «escenario · estado» debajo; Guardar y Exportar a la derecha */
+.header-center { display: grid; justify-items: center; align-content: center; gap: 5px; }
+.header-context { display: flex; align-items: center; justify-content: center; gap: 12px; max-width: 100%; min-width: 0; }
+.header-context .save-state { margin-top: 0; }
+.header-context .project-name { width: 180px; }
+.header-save { gap: 6px; }
+.export-wrap { position: relative; }
+.export-menu { position: absolute; z-index: 40; top: calc(100% + 4px); right: 0; min-width: 170px; background: var(--papel-claro); border: 1px solid var(--linea); border-top: 2px solid var(--mordisco); }
+.export-menu button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; padding: 0 12px; background: transparent; font-size: 12.5px; text-align: left; }
+.export-menu button:hover { color: var(--mordisco); background: var(--control); }
+/* Vistas Guion técnico y Continuidad: ocupan el sitio del espacio de trabajo, el lienzo sigue debajo */
+.view-page { grid-row: 3; grid-column: 1; z-index: 15; min-height: 0; overflow: auto; background: var(--papel); padding: 18px 22px 24px; }
+.sheet-dialog.is-inline { width: 100%; max-height: none; overflow: visible; }
+.continuity-page { max-width: 760px; margin: 0 auto; }

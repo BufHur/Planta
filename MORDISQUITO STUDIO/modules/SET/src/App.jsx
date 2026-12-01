@@ -312,13 +312,29 @@ function BrandMark() {
   return <img className="bite-mark" src={mordisquitoSlashes} alt="" aria-hidden="true" />;
 }
 
+const APP_VIEWS = [["planta", "Planta"], ["guion", "Guion técnico"], ["continuidad", "Continuidad"]];
+
+// Cabecera de tres zonas (design-system): marca · vistas con «escenario · estado» debajo · Guardar y
+// un solo botón rojo «Exportar» (PNG o PDF a elegir). Lo demás está en la cinta.
 function Header({
-  onNew, onOpenExample, onSave, onSaveAs, onLoad, onImportImage, onExport, onExportJpg, onExportPdf,
-  onRename, onDuplicateProject, onCloseProject, onRecover, canRecover, onProjectInfo, onExportSettings,
-  onUndo, onRedo, canUndo, canRedo, savedAt, fileStatus, scene, onScene, sceneTitle,
-  onFeedback, onShotList, animationOpen, onToggleAnimation,
-  recentProjects, onOpenRecent, onDeleteRecent, onClearRecents, embedded = false,
+  onSave, onExport, onExportPdf, onProjectInfo, savedAt, fileStatus, scene, onScene, sceneTitle,
+  view, onView, embedded = false,
 }) {
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportRef = useRef(null);
+  useEffect(() => {
+    if (!exportOpen) return undefined;
+    const closeOutside = (event) => { if (!exportRef.current?.contains(event.target)) setExportOpen(false); };
+    const closeWithEscape = (event) => { if (event.key === "Escape") setExportOpen(false); };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeWithEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeWithEscape);
+    };
+  }, [exportOpen]);
+  const runExport = (action) => { setExportOpen(false); action(); };
+
   return (
     <header className="topbar">
       <div className="brand-area">
@@ -330,28 +346,38 @@ function Header({
           </div>
         </div>}
       </div>
-      <div className="project-meta">
-        {/* Con datos de escena, la cabecera identifica la escena (ESC. 3B · Comisaría · INT. DÍA). */}
-        {sceneTitle
-          ? <button className="scene-heading" title="Editar obra y escena" onClick={onProjectInfo}>{sceneTitle}</button>
-          : <input className="project-name" value={scene} onChange={(event) => onScene(event.target.value)} aria-label="Nombre de la planta" />}
-        {/* Guardado en el navegador siempre; la copia en archivo es la que se puede llevar a otro ordenador. */}
-        {embedded
-          ? <span className="save-state is-file" title="Se guarda sola en el proyecto"><Save size={13} /> Guardado · {savedAt}</span>
-          : fileStatus?.readOnly
-          ? <span className="save-state" title={`${fileStatus.name}: se guardó con una versión más nueva de SET`}><Save size={13} /> Solo lectura · versión más nueva</span>
-          : fileStatus?.current
-          ? <span className="save-state is-file" title={`Copia en archivo: ${fileStatus.name}`}><Save size={13} /> Guardado en archivo · {fileStatus.time}</span>
-          : <span className="save-state">
-            <Save size={13} /> En este navegador · {savedAt}
-            <button className="save-copy" title="Guarda una copia independiente en un archivo (Ctrl+S)" onClick={onSave}>{fileStatus ? "Actualizar copia" : "Guardar copia"}</button>
-          </span>}
+      <div className="project-meta header-center">
+        <div className="ms-vistas" role="tablist" aria-label="Vistas">
+          {APP_VIEWS.map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? "activa" : ""} onClick={() => onView(key)}>{label}</button>
+          ))}
+        </div>
+        <div className="header-context">
+          {/* Con datos de escena, la cabecera identifica la escena (ESC. 3B · Comisaría · INT. DÍA). */}
+          {sceneTitle
+            ? <button className="scene-heading" title="Editar obra y escena" onClick={onProjectInfo}>{sceneTitle}</button>
+            : <input className="project-name" value={scene} onChange={(event) => onScene(event.target.value)} aria-label="Nombre de la planta" />}
+          {/* Guardado en el navegador siempre; la copia en archivo es la que se puede llevar a otro ordenador. */}
+          {embedded
+            ? <span className="save-state is-file" title="Se guarda sola en el proyecto"><Save size={13} /> Guardado · {savedAt}</span>
+            : fileStatus?.readOnly
+            ? <span className="save-state" title={`${fileStatus.name}: se guardó con una versión más nueva de SET`}><Save size={13} /> Solo lectura · versión más nueva</span>
+            : fileStatus?.current
+            ? <span className="save-state is-file" title={`Copia en archivo: ${fileStatus.name}`}><Save size={13} /> Guardado en archivo · {fileStatus.time}</span>
+            : <span className="save-state"><Save size={13} /> {fileStatus ? "Cambios sin guardar en el archivo" : "En este navegador"} · {savedAt}</span>}
+        </div>
       </div>
-      <div className="header-actions">
-        <button className="icon-button" aria-label="Deshacer" title="Deshacer · Ctrl+Z" onClick={onUndo} disabled={!canUndo}><Undo2 size={17} /></button>
-        <button className="icon-button" aria-label="Rehacer" title="Rehacer · Ctrl+Y" onClick={onRedo} disabled={!canRedo}><Redo2 size={17} /></button>
-        <button className="feedback-button" title="Guion técnico de la escena" aria-label="Guion técnico" onClick={onShotList}><ListOrdered size={15} /> Guion técnico</button>
-        <button className="export-button" onClick={() => onExport()}><ImageDown size={16} /> Exportar PNG</button>
+      <div className="header-actions" ref={exportRef}>
+        {!embedded && <button type="button" className="ms-boton header-save" title="Guarda el proyecto en un archivo .mordi (Ctrl+S)" onClick={onSave}><Save size={15} /> Guardar</button>}
+        <div className="export-wrap">
+          <button type="button" className="export-button" aria-haspopup="menu" aria-expanded={exportOpen} onClick={() => setExportOpen((open) => !open)}><ImageDown size={16} /> Exportar <ChevronDown size={13} /></button>
+          {exportOpen && (
+            <div className="export-menu" role="menu">
+              <button type="button" role="menuitem" onClick={() => runExport(() => onExport())}><FileImage size={15} /><span>Imagen PNG</span></button>
+              <button type="button" role="menuitem" onClick={() => runExport(onExportPdf)}><FileText size={15} /><span>Documento PDF</span></button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );
@@ -440,7 +466,7 @@ function ExportSettingsDialog({ settings, onSettings, onClose }) {
 // Guion técnico de la escena (antes «Lista de planos»): una fila por cámara, con lo que pide
 // la plantilla de rodaje. Lo que se cambia aquí se guarda en cada cámara. Los tiempos son de la
 // persona: SET propone unos orientativos (en gris) y solo suma los que se han escrito.
-function ShotListDialog({ objects, actionAxes, notes, onNotes, onUpdate, onUpdateMany, onSelect, onExportPdf, onClose }) {
+function ShotListDialog({ objects, actionAxes, notes, onNotes, onUpdate, onUpdateMany, onSelect, onExportPdf, onClose, inline = false }) {
   const rows = shotListRows(objects, actionAxes);
   const totals = shotListTotals(rows);
   const minutes = (value) => (value === "" ? null : Math.max(0, Math.round(Number(value))));
@@ -452,12 +478,11 @@ function ShotListDialog({ objects, actionAxes, notes, onNotes, onUpdate, onUpdat
       ...(row.shootMinutes === null ? { shotShootMinutes: row.suggested.shoot } : {}),
     },
   })));
-  return (
-    <div className="sheet-dialog-backdrop" role="presentation" onPointerDown={onClose}>
-      <section className="sheet-dialog shot-list-dialog" role="dialog" aria-modal="true" aria-labelledby="shot-list-title" onPointerDown={(event) => event.stopPropagation()}>
+  const section = (
+      <section className={`sheet-dialog shot-list-dialog${inline ? " is-inline" : ""}`} role={inline ? undefined : "dialog"} aria-modal={inline ? undefined : "true"} aria-labelledby="shot-list-title" onPointerDown={inline ? undefined : (event) => event.stopPropagation()}>
         <header>
           <div><small>Escena</small><h2 id="shot-list-title">Guion técnico</h2></div>
-          <button className="sheet-dialog-close" aria-label="Cerrar" onClick={onClose}><X size={17} /></button>
+          {!inline && <button className="sheet-dialog-close" aria-label="Cerrar" onClick={onClose}><X size={17} /></button>}
         </header>
         <p className="sheet-dialog-intro">Una fila por cámara. La óptica se toma del inspector; los cambios aquí se guardan en cada cámara. Los tiempos en gris son una sugerencia: escribe los tuyos o pulsa «Usar la sugerencia».</p>
         {rows.length ? (
@@ -502,12 +527,14 @@ function ShotListDialog({ objects, actionAxes, notes, onNotes, onUpdate, onUpdat
           <div className="shot-list-actions">
             {totals.pending > 0 && <button className="secondary" title="Rellena con la sugerencia solo los tiempos vacíos" onClick={fillSuggested}>Usar la sugerencia</button>}
             <button className="secondary" onClick={onExportPdf} disabled={!rows.length}>Exportar PDF</button>
-            <button onClick={onClose}>Cerrar</button>
+            <button onClick={onClose}>{inline ? "Ver la planta" : "Cerrar"}</button>
           </div>
         </footer>
       </section>
-    </div>
   );
+  return inline
+    ? <div className="view-page">{section}</div>
+    : <div className="sheet-dialog-backdrop" role="presentation" onPointerDown={onClose}>{section}</div>;
 }
 
 function FeedbackDialog({ onSubmit, onClose }) {
@@ -580,7 +607,6 @@ function SidebarTabs({ activePanel, onPanel }) {
       <button className={activePanel === "scenes" ? "active" : ""} onClick={() => onPanel("scenes")} role="tab">Escenas</button>
       <button className={activePanel === "library" ? "active" : ""} onClick={() => onPanel("library")} role="tab">Biblioteca</button>
       <button className={activePanel === "layers" ? "active" : ""} onClick={() => onPanel("layers")} role="tab">Capas</button>
-      <button className={activePanel === "continuity" ? "active" : ""} onClick={() => onPanel("continuity")} role="tab">Continuidad</button>
     </div>
   );
 }
@@ -2236,6 +2262,8 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [leftPanel, setLeftPanel] = useState("library");
+  // Vistas de la cabecera: Planta (el lienzo), Guion técnico y Continuidad (páginas sobre el lienzo).
+  const [view, setView] = useState("planta");
   const [tool, setTool] = useState("select");
   const [drawingSmoothing, setDrawingSmoothing] = useState("medium");
   const [showGrid, setShowGrid] = useState(true);
@@ -4249,12 +4277,12 @@ export default function App() {
         { label: "Eje de acción", icon: <Move size={18} />, onClick: createActionAxis, title: "Eje de acción (180°) entre los dos personajes seleccionados" },
       ] },
       { name: "Planos", items: [
-        { label: "Guion técnico", icon: <ListOrdered size={18} />, onClick: () => setActiveSheet("shot-list"), title: "Guion técnico de la escena" },
+        { label: "Guion técnico", icon: <ListOrdered size={18} />, onClick: () => setView("guion"), title: "Guion técnico de la escena" },
       ] },
     ] },
     { key: "continuidad", label: "Continuidad", groups: [
       { name: "Raccord", items: [
-        { label: "Abrir continuidad", icon: <NotebookPen size={18} />, onClick: () => setLeftPanel("continuity"), title: "Fichas de personaje, atrezo y notas por plano" },
+        { label: "Abrir continuidad", icon: <NotebookPen size={18} />, onClick: () => setView("continuidad"), title: "Fichas de personaje, atrezo y notas por plano" },
         { label: "PDF de la escena", icon: <FileText size={18} />, onClick: () => exportContinuityPdf("scene") },
         { label: "PDF del día", icon: <FileText size={18} />, onClick: () => exportContinuityPdf("day"), title: "Hoja de continuidad de todas las escenas del mismo día de ficción" },
       ] },
@@ -4279,39 +4307,17 @@ export default function App() {
       <Ribbon tabs={ribbonTabs} />
       <Header
         embedded={EMBEDDED}
-        onNew={newProject}
+        view={view}
+        onView={setView}
         fileStatus={fileSave ? { current: fileSave.project === project, name: fileSave.name, time: fileSave.time, readOnly: fileSave.readOnly } : null}
-        onOpenExample={openExampleProject}
         onSave={saveProject}
-        onSaveAs={saveProjectAs}
-        onLoad={openProject}
-        onRename={renameProject}
-        onDuplicateProject={duplicateProject}
-        onCloseProject={closeProject}
-        onRecover={recoverLastVersion}
-        canRecover={hasRecovery}
         onProjectInfo={() => setActiveSheet("project-info")}
         sceneTitle={sceneHeading(metadata, activeSceneNumber)}
-        onExportSettings={() => setActiveSheet("export-settings")}
-        onImportImage={() => requestImageImport()}
         onExport={exportPlan}
-        onExportJpg={() => exportPlan("jpg")}
         onExportPdf={exportPdf}
-        onFeedback={() => setActiveSheet("feedback")}
-        onShotList={() => setActiveSheet("shot-list")}
-        animationOpen={timelineOpen}
-        onToggleAnimation={toggleAnimationMode}
-        onUndo={undo}
-        onRedo={redo}
-        canUndo={canUndo}
-        canRedo={canRedo}
         savedAt={savedAt}
         scene={scene}
         onScene={(value) => changeProject((current) => ({ ...current, scene: value }))}
-        recentProjects={recentProjects}
-        onOpenRecent={openRecentProject}
-        onDeleteRecent={deleteRecentProject}
-        onClearRecents={clearRecentProjects}
       />
       {storageError && (
         <div className="storage-warning" role="alert">
@@ -4350,20 +4356,6 @@ export default function App() {
               onRemove={removeScene}
               onExport={exportScenesPdf}
             />
-          ) : leftPanel === "continuity" && workspaceView ? (
-            <aside className="library continuity-aside">
-              <SidebarTabs activePanel={leftPanel} onPanel={setLeftPanel} />
-              <ContinuityPanel
-                studio={workspaceView.studio}
-                continuity={workspaceView.continuity}
-                sceneId={workspaceView.plans.find((plan) => plan.id === workspaceView.activePlanId)?.sceneId}
-                objects={objects}
-                planId={workspaceView.activePlanId}
-                onChange={changeContinuity}
-                onNotice={setNotice}
-                onExportPdf={exportContinuityPdf}
-              />
-            </aside>
           ) : leftPanel === "library" ? (
             <Library scriptCharacters={sceneCharacterNames} onAddNamedPerson={addNamedPerson} onAdd={addObject} onCreateAxis={createActionAxis} onImportImage={() => requestImageImport()} tool={tool} onTool={setTool} activePanel={leftPanel} onPanel={setLeftPanel} />
           ) : (
@@ -4528,6 +4520,40 @@ export default function App() {
       )}
       {activeSheet === "export-settings" && (
         <ExportSettingsDialog settings={exportSettings} onSettings={setExportSettings} onClose={() => setActiveSheet(null)} />
+      )}
+      {view === "guion" && (
+        <ShotListDialog
+          inline
+          objects={objects}
+          actionAxes={actionAxes}
+          notes={project.metadata.notes}
+          onNotes={(notes) => changeProject((current) => ({ ...current, metadata: { ...current.metadata, notes } }))}
+          onUpdate={updateObject}
+          onUpdateMany={updateObjects}
+          onSelect={(id) => {
+            setSelectedId(id);
+            setSelectedIds([id]);
+            setView("planta");
+          }}
+          onExportPdf={exportPdf}
+          onClose={() => setView("planta")}
+        />
+      )}
+      {view === "continuidad" && workspaceView && (
+        <div className="view-page">
+          <div className="continuity-page">
+            <ContinuityPanel
+              studio={workspaceView.studio}
+              continuity={workspaceView.continuity}
+              sceneId={workspaceView.plans.find((plan) => plan.id === workspaceView.activePlanId)?.sceneId}
+              objects={objects}
+              planId={workspaceView.activePlanId}
+              onChange={changeContinuity}
+              onNotice={setNotice}
+              onExportPdf={exportContinuityPdf}
+            />
+          </div>
+        </div>
       )}
       {activeSheet === "shot-list" && (
         <ShotListDialog
