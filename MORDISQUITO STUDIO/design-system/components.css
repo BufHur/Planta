@@ -73,3 +73,30 @@
 
 /* Rótulo en mayúsculas espaciadas */
 .ms-rotulo { color: var(--piedra); font-size: var(--texto-xs); font-weight: 600; letter-spacing: var(--rotulo-espaciado); text-transform: uppercase; }
+
+/* Cinta (barra común de la suite), plegada por defecto: solo los nombres de las pestañas; un clic
+   abre los grupos de esa pestaña y otro la cierra, como en Word. Archivo, Edición, Ver y Ayuda son
+   comunes a todas las apps (.comun, en tinta); cada app pone sus pestañas entre medias, separadas
+   con .ms-cinta-sep. Estructura en design-system/README.md. */
+.ms-cinta { border-bottom: 1px solid var(--linea); background: var(--papel-claro); }
+.ms-cinta-pestanas { display: flex; align-items: stretch; flex-wrap: wrap; min-height: 28px; padding: 0 14px; }
+.ms-cinta-pestanas button { position: relative; padding: 0 11px; border: 0; background: none; color: var(--piedra); font: 600 var(--texto-s) var(--fuente-interfaz); cursor: pointer; }
+.ms-cinta-pestanas button.comun { color: var(--tinta); }
+.ms-cinta-pestanas button:hover { color: var(--tinta); }
+.ms-cinta-pestanas button.abierta { color: var(--mordisco); }
+.ms-cinta-pestanas button.abierta::after { content: ""; position: absolute; right: 8px; bottom: 0; left: 8px; border-bottom: 2px solid var(--mordisco); }
+.ms-cinta-sep { width: 1px; margin: 7px 6px; background: var(--linea); }
+.ms-cinta-pista { align-self: center; margin-left: auto; color: var(--piedra); font: italic 400 12px var(--fuente-titulos); }
+.ms-cinta-grupos { display: flex; flex-wrap: wrap; padding: 8px 14px 6px; border-top: 1px solid var(--linea-fina); }
+.ms-cinta-grupo { display: grid; grid-template-rows: 1fr 14px; padding: 0 14px; border-right: 1px solid var(--linea-fina); }
+.ms-cinta-grupo:last-child { border-right: 0; }
+.ms-cinta-botones { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; }
+.ms-cinta-botones button { display: grid; justify-items: center; gap: 3px; min-width: 54px; min-height: 44px; padding: 5px 8px; border: 1px solid transparent; background: none; color: var(--tinta); font: 400 11px var(--fuente-interfaz); cursor: pointer; }
+.ms-cinta-botones button:hover:not(:disabled) { border-color: var(--linea); background: var(--control); }
+.ms-cinta-botones button.activo { border-color: var(--mordisco); color: var(--mordisco); }
+.ms-cinta-botones button svg { color: var(--mordisco); }
+.ms-cinta-botones button:disabled { opacity: 0.28; cursor: not-allowed; }
+.ms-cinta-desplegable { display: grid; gap: 3px; color: var(--piedra); font-size: 11px; }
+.ms-cinta-desplegable select { min-height: 28px; border: 1px solid var(--linea); background: var(--papel); color: var(--tinta); font-size: var(--texto-s); }
+.ms-cinta-nota { max-width: 260px; margin: 0; color: var(--piedra); font-size: 11px; line-height: 1.4; }
+.ms-cinta-nombre { color: var(--piedra); font-size: 10px; letter-spacing: 0.08em; text-align: center; text-transform: uppercase; }

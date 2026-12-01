@@ -57,6 +57,39 @@ excepción: el modo concentración de TRAMA, que oscurece solo la página para e
 └──────────────┴──────────────────────────────────────────┴───────────────┘
 ```
 
+### Cinta (`.ms-cinta`), encima de la cabecera
+
+Barra común de la suite, **plegada por defecto**: solo se ven los nombres. Un clic abre los grupos de
+esa pestaña y otro clic la cierra, como en Word. Primera en usarla: TRAMA (01-12-2026). Ver
+`docs/TRAMA-INTERFAZ.md`.
+
+- **Pestañas comunes**, iguales en todas las apps y en este orden: Archivo · Edición · Ver ·
+  [las de la app] · Ayuda. Llevan la clase `.comun`.
+- **Pestañas de cada app**, en medio y separadas con `.ms-cinta-sep`:
+  - TRAMA: Inicio, Insertar, Formato, Documento, Herramientas, Producción.
+  - SET: Planta, Cámara, Continuidad…
+  - ORDEN: Plan, Desglose, Presupuesto…
+- **Sin botones muertos**: lo que aún no existe no sale.
+- Cada app tiene su pequeño componente (el design-system es solo CSS) con este marcado:
+
+```html
+<nav class="ms-cinta">
+  <div class="ms-cinta-pestanas" role="tablist">
+    <button class="comun abierta" role="tab">Archivo</button> … <span class="ms-cinta-sep"></span> …
+    <span class="ms-cinta-pista">Plegada: pulsa una pestaña para abrirla</span>   <!-- solo plegada -->
+  </div>
+  <div class="ms-cinta-grupos" role="tabpanel">                                 <!-- solo abierta -->
+    <div class="ms-cinta-grupo">
+      <div class="ms-cinta-botones"><button class="activo"><svg …/><span>Buscar</span></button> …</div>
+      <div class="ms-cinta-nombre">Buscar</div>
+    </div>
+  </div>
+</nav>
+```
+
+Para desplegables, `.ms-cinta-desplegable` (una `label` con su `span` y su `select`). Para un texto
+breve, `.ms-cinta-nota`.
+
 ## Logos (`icons/`)
 
 Cada app: su nombre en Cormorant Garamond 600, mayúsculas, espaciado 0,105em, seguido del
