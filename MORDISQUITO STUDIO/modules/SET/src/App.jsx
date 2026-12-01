@@ -90,6 +90,8 @@ import { axisLabelPoints } from "./axisLabels";
 import { PROJECT_FILE_TYPES, PROJECT_MIME, ProjectFileError } from "../../../core/shared-data/projectFile.js";
 import { PLACED_TYPES, freeSpot } from "./placement";
 import ContinuityPanel from "./ContinuityPanel";
+import Ribbon from "./Ribbon";
+import { Maximize2, PanelLeft, PanelRight, PenTool, Video } from "lucide-react";
 import { continuitySheet, scenesOfStoryDay } from "./continuity";
 import { buildContinuityPdf } from "./continuityPdf";
 import { decodePhoto } from "./continuityPhoto";
@@ -317,85 +319,9 @@ function Header({
   onFeedback, onShotList, animationOpen, onToggleAnimation,
   recentProjects, onOpenRecent, onDeleteRecent, onClearRecents, embedded = false,
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef(null);
-
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const closeOutside = (event) => {
-      if (!menuRef.current?.contains(event.target)) setMenuOpen(false);
-    };
-    const closeWithEscape = (event) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("keydown", closeWithEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("keydown", closeWithEscape);
-    };
-  }, [menuOpen]);
-
-  const runMenuAction = (action) => {
-    setMenuOpen(false);
-    action();
-  };
-
   return (
     <header className="topbar">
-      <div className="brand-area" ref={menuRef}>
-        <button
-          className={`icon-button menu-button ${menuOpen ? "active" : ""}`}
-          aria-label="Abrir menú Archivo"
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
-        ><Menu size={19} /></button>
-        {menuOpen && (
-          <div className="file-menu" role="menu" aria-label="Archivo">
-            <div className="file-menu-heading"><span>Archivo</span><small>Proyecto actual</small></div>
-            {!embedded && <div className="file-menu-group">
-              <button role="menuitem" onClick={() => runMenuAction(onNew)}><FilePlus2 size={15} /><span>Nueva planta</span><kbd>Ctrl+N</kbd></button>
-              <button role="menuitem" onClick={() => runMenuAction(onOpenExample)}><PanelsTopLeft size={15} /><span>Abrir el ejemplo</span></button>
-              <button role="menuitem" onClick={() => runMenuAction(onLoad)}><FolderOpen size={15} /><span>Abrir proyecto...</span><kbd>Ctrl+O</kbd></button>
-              <button role="menuitem" onClick={() => runMenuAction(onDuplicateProject)}><Copy size={15} /><span>Duplicar proyecto</span></button>
-              <button role="menuitem" onClick={() => runMenuAction(onCloseProject)}><X size={15} /><span>Cerrar proyecto</span></button>
-            </div>}
-            {!embedded && <div className="file-menu-recent">
-              <div className="file-menu-section-title">
-                <span>Archivos recientes</span>
-                {!!recentProjects.length && <button onClick={onClearRecents}>Limpiar</button>}
-              </div>
-              {recentProjects.length ? recentProjects.map((recent) => (
-                <div key={recent.id} className="recent-project-row">
-                  <button className="recent-project" role="menuitem" onClick={() => runMenuAction(() => onOpenRecent(recent))}>
-                    <FileJson size={14} />
-                    <span><strong>{recent.scene}</strong><small>{recent.savedLabel}</small></span>
-                  </button>
-                  <button className="recent-project-delete" aria-label={`Eliminar ${recent.scene} de recientes`} onClick={() => onDeleteRecent(recent.id)}><X size={12} /></button>
-                </div>
-              )) : <p>No hay proyectos recientes.</p>}
-            </div>}
-            {!embedded && <div className="file-menu-group">
-              <button role="menuitem" title="Guarda el proyecto completo en un archivo .mordi: el mismo que abren las demás apps y que puedes llevar a otro ordenador" onClick={() => runMenuAction(onSave)}><Save size={15} /><span>Guardar en archivo</span><kbd>Ctrl+S</kbd></button>
-              <button role="menuitem" onClick={() => runMenuAction(onSaveAs)}><SaveAll size={15} /><span>Guardar como...</span><kbd>Ctrl+Mayús+S</kbd></button>
-              <button role="menuitem" disabled={!canRecover} onClick={() => runMenuAction(onRecover)}><RotateCcw size={15} /><span>Recuperar versión anterior</span><kbd>+5 min</kbd></button>
-            </div>}
-            <div className="file-menu-group">
-              <button role="menuitem" onClick={() => runMenuAction(onProjectInfo)}><Info size={15} /><span>Obra y escena...</span></button>
-              <button role="menuitem" onClick={() => runMenuAction(onExportSettings)}><Settings2 size={15} /><span>Configurar exportación...</span></button>
-            </div>
-            <div className="file-menu-group">
-              <button role="menuitem" onClick={() => runMenuAction(onImportImage)}><FileImage size={15} /><span>Añadir imagen...</span></button>
-            </div>
-            <div className="file-menu-group file-menu-exports">
-              <span className="file-menu-section-title">Exportar planta</span>
-              <button role="menuitem" onClick={() => runMenuAction(onExport)}><FileImage size={15} /><span>Imagen PNG</span></button>
-              <button role="menuitem" onClick={() => runMenuAction(onExportJpg)}><FileImage size={15} /><span>Imagen JPG</span></button>
-              <button role="menuitem" onClick={() => runMenuAction(onExportPdf)}><FileText size={15} /><span>Documento PDF</span></button>
-            </div>
-          </div>
-        )}
+      <div className="brand-area">
         {!embedded && <div className="brand">
           <div className="brand-title"><span>SET</span><BrandMark /></div>
           <div className="brand-subtitle">
@@ -424,13 +350,7 @@ function Header({
       <div className="header-actions">
         <button className="icon-button" aria-label="Deshacer" title="Deshacer · Ctrl+Z" onClick={onUndo} disabled={!canUndo}><Undo2 size={17} /></button>
         <button className="icon-button" aria-label="Rehacer" title="Rehacer · Ctrl+Y" onClick={onRedo} disabled={!canRedo}><Redo2 size={17} /></button>
-        <button
-          className={`animate-button ${animationOpen ? "active" : ""}`}
-          aria-pressed={animationOpen}
-          onClick={onToggleAnimation}
-        ><Diamond size={14} fill={animationOpen ? "currentColor" : "none"} /> {animationOpen ? "Cerrar animación" : "Animar"}</button>
         <button className="feedback-button" title="Guion técnico de la escena" aria-label="Guion técnico" onClick={onShotList}><ListOrdered size={15} /> Guion técnico</button>
-        <button className="feedback-button" title="Enviar comentarios" aria-label="Enviar comentarios" onClick={onFeedback}><MessageSquare size={15} /> Enviar comentarios</button>
         <button className="export-button" onClick={() => onExport()}><ImageDown size={16} /> Exportar PNG</button>
       </div>
     </header>
@@ -4243,6 +4163,112 @@ export default function App() {
     );
   }
 
+  // Cinta plegada común (design-system/README.md): Archivo · Edición · Ver | Planta · Cámara · Continuidad | Ayuda.
+  // Solo funciones que ya existen. En modo incrustado el archivo es de la carcasa: no hay nuevo, abrir ni guardar.
+  const zoomTo = (zoom) => setViewport({ ...viewport, zoom });
+  const hasSelection = selectedIds.length > 0;
+  const lockedSelection = selected?.locked && selectedIds.length === 1;
+  const toolItem = (id, label, icon, title) => ({ label, icon, active: tool === id, title: title ?? label, onClick: () => setTool(id) });
+  const ribbonTabs = [
+    { key: "archivo", label: "Archivo", common: true, groups: [
+      { name: "Proyecto", items: EMBEDDED ? [] : [
+        { label: "Nueva planta", icon: <FilePlus2 size={18} />, onClick: newProject, title: "Nueva planta (Ctrl+N)" },
+        { label: "Abrir proyecto", icon: <FolderOpen size={18} />, onClick: openProject, title: "Abrir proyecto (Ctrl+O)" },
+        { label: "Duplicar", icon: <Copy size={18} />, onClick: duplicateProject, title: "Duplicar proyecto" },
+        { label: "Cerrar", icon: <X size={18} />, onClick: closeProject, title: "Cerrar proyecto" },
+      ] },
+      { name: "Guardar", items: EMBEDDED ? [] : [
+        { label: "Guardar copia", icon: <Save size={18} />, onClick: saveProject, title: "Guarda el proyecto completo en un archivo .mordi: el mismo que abren las demás apps (Ctrl+S)" },
+        { label: "Guardar como", icon: <SaveAll size={18} />, onClick: saveProjectAs, title: "Guardar como… (Ctrl+Mayús+S)" },
+        { label: "Versión anterior", icon: <RotateCcw size={18} />, onClick: recoverLastVersion, disabled: !hasRecovery, title: "Recuperar versión anterior (+5 min)" },
+      ] },
+      { name: "Recientes", items: EMBEDDED ? [] : [
+        ...recentProjects.map((recent) => ({ label: recent.scene, icon: <FileJson size={18} />, onClick: () => openRecentProject(recent), title: `${recent.scene} · ${recent.savedLabel}` })),
+        ...(recentProjects.length ? [{ label: "Limpiar", icon: <Trash2 size={18} />, onClick: clearRecentProjects, title: "Vaciar la lista de recientes" }] : []),
+      ] },
+      { name: "Obra", items: [
+        { label: "Obra y escena", icon: <Info size={18} />, onClick: () => setActiveSheet("project-info"), title: "Obra y escena…" },
+        { label: "Exportación", icon: <Settings2 size={18} />, onClick: () => setActiveSheet("export-settings"), title: "Configurar exportación…" },
+      ] },
+      { name: "Importar y exportar", items: [
+        { label: "Añadir imagen", icon: <FileImage size={18} />, onClick: () => requestImageImport(), title: "Añadir imagen…" },
+        { label: "Imagen PNG", icon: <FileImage size={18} />, onClick: () => exportPlan() },
+        { label: "Imagen JPG", icon: <FileImage size={18} />, onClick: () => exportPlan("jpg") },
+        { label: "Documento PDF", icon: <FileText size={18} />, onClick: exportPdf },
+      ] },
+    ] },
+    { key: "edicion", label: "Edición", common: true, groups: [
+      { name: "Deshacer", items: [
+        { label: "Deshacer", icon: <Undo2 size={18} />, onClick: undo, disabled: !canUndo, title: "Deshacer · Ctrl+Z" },
+        { label: "Rehacer", icon: <Redo2 size={18} />, onClick: redo, disabled: !canRedo, title: "Rehacer · Ctrl+Y" },
+      ] },
+      { name: "Selección", items: [
+        { label: "Duplicar", icon: <Copy size={18} />, onClick: duplicateSelectedObjects, disabled: !hasSelection },
+        { label: lockedSelection ? "Desbloquear" : "Bloquear", icon: lockedSelection ? <Unlock size={18} /> : <Lock size={18} />, onClick: toggleSelectedLock, disabled: !hasSelection },
+        { label: "Borrar", icon: <Trash2 size={18} />, onClick: removeSelectedObjects, disabled: !hasSelection, title: "Borrar la selección (Supr)" },
+      ] },
+    ] },
+    { key: "ver", label: "Ver", common: true, groups: [
+      { name: "Lienzo", items: [
+        { label: "Cuadrícula", icon: <Eye size={18} />, active: showGrid, onClick: () => setShowGrid((value) => !value) },
+        { label: "Imán", icon: <Magnet size={18} />, active: snapToGrid, onClick: () => setSnapToGrid((value) => !value), title: "Imán a la cuadrícula" },
+        { label: "Capas", icon: <Layers3 size={18} />, active: leftPanel === "layers", onClick: () => setLeftPanel((current) => (current === "layers" ? "library" : "layers")) },
+      ] },
+      { name: "Paneles", items: [
+        { label: "Panel izquierdo", icon: <PanelLeft size={18} />, active: !panelLayout.leftCollapsed, onClick: () => setPanelLayout((current) => ({ ...current, leftCollapsed: !current.leftCollapsed })) },
+        { label: "Propiedades", icon: <PanelRight size={18} />, active: !panelLayout.rightCollapsed, onClick: () => setPanelLayout((current) => ({ ...current, rightCollapsed: !current.rightCollapsed })) },
+      ] },
+      { name: "Zoom", items: [
+        { label: "Acercar", icon: <ZoomIn size={18} />, onClick: () => zoomTo(viewport.zoom * 1.2) },
+        { label: "Alejar", icon: <ZoomOut size={18} />, onClick: () => zoomTo(viewport.zoom / 1.2) },
+        { label: "Encuadrar", icon: <Maximize2 size={18} />, onClick: fitContent, title: "Ver toda la planta" },
+      ] },
+    ] },
+    null,
+    { key: "planta", label: "Planta", groups: [
+      { name: "Herramientas", items: [
+        toolItem("select", "Seleccionar", <MousePointer2 size={18} />, "Seleccionar (V)"),
+        toolItem("pan", "Mover lienzo", <Hand size={18} />, "Mover lienzo (H)"),
+        toolItem("shape-rectangle", "Forma", <Square size={18} />, "Formas (U)"),
+        toolItem("freehand", "A mano alzada", <Pencil size={18} />, "Dibujo a mano alzada (B)"),
+        toolItem("vector-pen", "Por puntos", <PenTool size={18} />, "Línea por puntos (P)"),
+        toolItem("text", "Texto", <Type size={18} />, "Texto (T)"),
+      ] },
+      { name: "Muros", items: [
+        toolItem("wall-fixed", "Muro fijo", <BrickWall size={18} />),
+        toolItem("wall-mobile", "Muro móvil", <PanelTop size={18} />),
+        toolItem("wall-split", "Dividir muro", <Scissors size={18} />),
+      ] },
+      { name: "Animación", items: [
+        { label: timelineOpen ? "Cerrar animación" : "Animar", icon: <Diamond size={18} />, active: timelineOpen, onClick: toggleAnimationMode, title: "Animar los movimientos de la escena" },
+      ] },
+    ] },
+    { key: "camara", label: "Cámara", groups: [
+      { name: "Cámara", items: [
+        { label: "Añadir cámara", icon: <Video size={18} />, onClick: () => addObject("camera") },
+        { label: "Eje de acción", icon: <Move size={18} />, onClick: createActionAxis, title: "Eje de acción (180°) entre los dos personajes seleccionados" },
+      ] },
+      { name: "Planos", items: [
+        { label: "Guion técnico", icon: <ListOrdered size={18} />, onClick: () => setActiveSheet("shot-list"), title: "Guion técnico de la escena" },
+      ] },
+    ] },
+    { key: "continuidad", label: "Continuidad", groups: [
+      { name: "Raccord", items: [
+        { label: "Abrir continuidad", icon: <NotebookPen size={18} />, onClick: () => setLeftPanel("continuity"), title: "Fichas de personaje, atrezo y notas por plano" },
+        { label: "PDF de la escena", icon: <FileText size={18} />, onClick: () => exportContinuityPdf("scene") },
+        { label: "PDF del día", icon: <FileText size={18} />, onClick: () => exportContinuityPdf("day"), title: "Hoja de continuidad de todas las escenas del mismo día de ficción" },
+      ] },
+    ] },
+    null,
+    { key: "ayuda", label: "Ayuda", common: true, groups: [
+      { name: "Ayuda", items: [
+        ...(EMBEDDED ? [] : [{ label: "Ejemplo «La cena»", icon: <PanelsTopLeft size={18} />, onClick: openExampleProject, title: "Abre un salón con dos personajes y tres cámaras" }]),
+        { label: "Dar mi opinión", icon: <MessageSquare size={18} />, onClick: () => setActiveSheet("feedback"), title: "Enviar comentarios" },
+        { type: "note", label: "V seleccionar · H mover lienzo · R gira 90° · Ctrl+Z deshacer · Ctrl+S guardar copia · Espacio + arrastrar: mover el lienzo" },
+      ] },
+    ] },
+  ];
+
   return (
     <div className={`app-shell ${embeddedState.status === "ready" ? "incrustada" : ""} ${timelineOpen ? "animation-open" : "animation-closed"}`}>
       <aside className="small-screen-notice" role="status">
@@ -4250,6 +4276,7 @@ export default function App() {
         <strong>SET está optimizado para escritorio</strong>
         <span>Para crear y editar una planta con precisión, abre la aplicación en un ordenador o amplía la ventana.</span>
       </aside>
+      <Ribbon tabs={ribbonTabs} />
       <Header
         embedded={EMBEDDED}
         onNew={newProject}
