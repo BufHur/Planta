@@ -29,6 +29,20 @@ export const isBreakdownCategory = (key) => BY_KEY.has(key);
 export const breakdownCategory = (key) => BY_KEY.get(key) ?? BY_KEY.get("production");
 export const breakdownCss = (key) => `rgb(${breakdownCategory(key).rgb.join(", ")})`;
 
-// Nombre de un elemento para compararlo: «La pistola » y «la Pistola» son el mismo elemento.
-export const breakdownNameKey = (name) => String(name ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es")
-  .normalize("NFD").replace(/[̀-ͯ]/g, "");
+// Nombre de un elemento para compararlo: «La pistola », «pistola» y «una Pistola» son el mismo
+// elemento (sin mayúsculas, tildes, espacios de más ni artículo delante).
+const LEADING_ARTICLE = /^(el|la|los|las|un|una|unos|unas|lo)\s+/;
+export const breakdownNameKey = (name) => {
+  const plain = String(name ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es")
+    .normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const bare = plain.replace(LEADING_ARTICLE, "");
+  return bare || plain;
+};
+
+// Nombre que se propone al etiquetar un texto: sin artículo delante y con mayúscula inicial
+// («una pistola vieja» → «Pistola vieja»).
+export const breakdownSuggestedName = (text) => {
+  const clean = String(text ?? "").trim().replace(/\s+/g, " ");
+  const bare = clean.replace(/^(el|la|los|las|un|una|unos|unas|lo)\s+/i, "") || clean;
+  return bare.charAt(0).toLocaleUpperCase("es") + bare.slice(1);
+};
